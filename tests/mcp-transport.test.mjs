@@ -41,7 +41,7 @@ test('real stdio MCP imports a Shotcraft templateId through the HTTP server', { 
     assert.ok(tools.includes('workspace_info'));
     assert.ok(tools.includes('asset_import'));
     assert.deepEqual(await call('workspace_info'), {
-      url: app.url, designUrl: `${app.url}/?view=design`, canvasUrl: `${app.url}/?view=canvas`,
+      url: app.url, productionUrl: `${app.url}/?view=workflow`, designUrl: `${app.url}/?view=design`, canvasUrl: `${app.url}/?view=canvas`,
     });
     const project = await call('project_create', { title: 'MCP template transport', width: 320, height: 180, fps: 12 });
     const imported = await call('asset_import', { projectId: project.id, templateId: 'sc-blur-slide' });

@@ -1,6 +1,6 @@
 # Architecture decision record
 
-Date: 2026-12-05. ADR-001–017 are accepted; implementation ownership is in the
+Date: 2026-12-05. ADR-001–018 are accepted; implementation ownership is in the
 [canonical table](canonical-implementations.md), run evidence in [progress](progress.md),
 and unresolved work in the [backlog](backlog.md). Detailed historical review
 transcripts remain in Git at `830003b`; this file keeps decisions and their limits.
@@ -154,3 +154,19 @@ transcripts remain in Git at `830003b`; this file keeps decisions and their limi
 - Entry cases first passed 3 / failed 13, then 16/16 plus three platform cases; independent source/isolation review accepted.
   Build/Python checks and full Node 22/26 evidence are in [progress](progress.md); no real demo/font/preview generation is claimed.
 - Delete two completed unreferenced plans; correct retained lock, Design availability and recommendation visibility guides.
+
+## ADR-018 — Native shot planning reuses the existing production engine
+
+- Reference OpenMontage's artifact-derived board and review checkpoints at the fixed SHA in
+  [production-workflow.md](production-workflow.md); independently implement the behavior, with no upstream code,
+  runtime, assets or dependency imports. Keep Store revisions, media execution and the existing job queue.
+- Persist shot intent and explicit review records; derive the five stages from projects/jobs/outputs.
+  Bind approval to plan content and rendering to plan, cut and quality. Verify output/review file metadata on
+  board reads and delivery confirmation; preserve stale outputs and previous cuts rather than deleting evidence.
+- AI tools can get/save/assemble, while plan/delivery confirmation remains an explicit workspace action.
+  Require a written delivery note and current technical QA; neither a tool result nor QA establishes human approval.
+- Existing sequential cuts can seed local shot drafts after a replacement dialog. Keep saving, approval and
+  assembly separate; reject nonrepresentable overlap/gap/speed structures, and link to native assets/timeline/jobs.
+- Reject a second scheduler, copied upstream pipelines and caller-supplied approval booleans. Existing projects
+  without shot plans retain their workflow. File metadata is not immutable media versioning or authenticated identity.
+- Backend and UI static reviews accepted; executed checks and unresolved A28/A32 failures are recorded in progress.

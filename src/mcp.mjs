@@ -9,7 +9,7 @@ import { VERSION } from './version.mjs';
 
 export const workspaceTools = [...toolDefinitions, {
   name: 'workspace_info',
-  description: '返回 EAC 可视化工作台、设计编辑器和画布地址；可在浏览器中打开查看同一后端的项目。',
+  description: '返回 EAC 可视化工作台、分镜制作流程、设计编辑器和画布地址；可在浏览器中打开查看同一后端的项目。',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false }
 }];
 
@@ -23,6 +23,8 @@ export function mcpRoute(name, args = {}) {
     status: () => ['GET', '/api/state'],
     project_create: () => ['POST', '/api/projects', args],
     project_get: () => ['GET', project],
+    production_workflow: () => args.action === 'get'
+      ? ['GET', `${project}/production`] : ['POST', `${project}/production`, args],
     asset_import: () => ['POST', `${project}/assets`, {
       projectId: args.projectId,
       ...(args.path !== undefined ? { path: args.path } : {}),
@@ -54,7 +56,7 @@ export function createMcpServer({ endpoint = process.env.EAC_URL || 'http://127.
   server.setRequestHandler(CallToolRequestSchema, async (rpcRequest) => {
     try {
       if (rpcRequest.params.name === 'workspace_info') {
-        return { content: [{ type: 'text', text: JSON.stringify({ url: endpoint, designUrl: `${endpoint}/?view=design`, canvasUrl: `${endpoint}/?view=canvas` }) }] };
+        return { content: [{ type: 'text', text: JSON.stringify({ url: endpoint, productionUrl: `${endpoint}/?view=workflow`, designUrl: `${endpoint}/?view=design`, canvasUrl: `${endpoint}/?view=canvas` }) }] };
       }
       const route = mcpRoute(rpcRequest.params.name, rpcRequest.params.arguments || {});
       if (!route) throw new Error('Unknown tool');

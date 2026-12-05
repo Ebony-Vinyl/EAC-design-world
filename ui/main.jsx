@@ -16,7 +16,9 @@ import TemplatePickerGallery from './TemplatePickerGallery';
 import { TemplateDetail } from './TemplatePreview';
 import MaintenancePanel from './MaintenancePanel';
 import AudioTemplates from './AudioTemplates';
+import ProductionBoard from './ProductionBoard';
 import Dialog from './Dialog';
+import ThemeControl from './ThemeControl';
 import './styles.css';
 import './polish.css';
 
@@ -173,7 +175,7 @@ function PickerView({ templates, designSystems, selectedId, connected, onSelect,
   const design = mode === 'design';
   const count = design ? designSystems.length + templates.length : templates.length;
   return <main ref={shell} className={`picker-shell ${inline ? 'inline-picker inline-bounded' : ''} ${window.parent !== window && !inline ? 'embedded-picker' : ''}`} data-presentation={presentation}>
-    <header className="picker-header"><Brand /><span className="picker-title">{design ? '设计库' : '选择视觉模板'}</span>{!inline && <span className="tag">{count} {design ? 'ITEMS' : 'STYLES'}</span>}</header>
+    <header className="picker-header"><Brand /><ThemeControl /><span className="picker-title">{design ? '设计库' : '选择视觉模板'}</span>{!inline && <span className="tag">{count} {design ? 'ITEMS' : 'STYLES'}</span>}</header>
     <div className="picker-body" style={inline ? { display: 'flex', flex: '1 1 0%', minHeight: 0, overflow: 'hidden' } : undefined}><TemplateGallery templates={templates} selectedId={selectedId} onSelect={select} compact inline={inline} onBrowseAll={onBrowseAll} designSystems={designSystems} mode={mode} kind={kind} onKindChange={onKindChange} selectedSystemId={selectedSystemId} onSelectSystem={onSelectSystem} /></div>
     {!inline && <footer className="picker-footer"><span><span className={`availability ${connected ? 'available' : ''}`} />{connected ? '模板库已同步' : '本地模板目录'}</span><span role="status">{notice || 'DeepSeek Harness'}</span></footer>}
   </main>;
@@ -525,7 +527,7 @@ function WorkflowView({ project, busy, onJob, onPlan, jobs, capabilities, connec
     || !speechAsset?.transcript?.segments?.length || !project?.clips?.some(clip => clip.assetId === speechAsset?.id);
   return <div className="workflow-layout"><div className="workflow-main">
     {!project && <div className="inline-notice"><CircleAlert size={16} />先创建或选择项目，再开始制作。</div>}
-    <div className="production-command"><div><Sparkles size={18} /><div><h2>一键制作</h2><p>录制 / 导入 → 编排 → 旁白 → 配乐 → 渲染</p></div></div><Button icon={Play} variant="primary" busy={busy === 'produce'} disabled={!project || !connected || Boolean(busy)} onClick={produce}>开始完整制作</Button></div>
+    <div className="production-command"><div><Sparkles size={18} /><div><h2>一键制作</h2><p>{project?.production ? '本项目使用分镜方案，请在上方面板按阶段制作。' : '录制 / 导入 → 编排 → 旁白 → 配乐 → 渲染'}</p></div></div><Button icon={Play} variant="primary" busy={busy === 'produce'} disabled={!project || Boolean(project.production) || !connected || Boolean(busy)} onClick={produce}>开始完整制作</Button></div>
     {error && <p className="inline-error workflow-error" role="alert">{error}</p>}
     <section className="workflow-step"><div className="step-heading"><span>01</span><div><h2>录制产品界面</h2><p>导入真实网页交互，作为制作素材</p></div><Monitor size={20} /></div><form onSubmit={record}><label>网页地址<input type="url" required placeholder="https://your-product.com" value={url} onChange={event => setUrl(event.target.value)} /></label><label>交互操作 <span className="muted">可选 · JSON 数组</span><textarea rows={3} className="mono" placeholder='[{"type":"click","selector":"#start"}]' value={actions} onChange={event => setActions(event.target.value)} /></label>{error && <p className="inline-error">{error}</p>}<Button icon={Radio} disabled={!project} busy={busy === 'record-browser'} type="submit">开始录制</Button></form></section>
     <section className="workflow-step"><div className="step-heading"><span>02</span><div><h2>编排镜头与节拍</h2><p>按素材时长与节拍编排实际画面</p></div><Layers3 size={20} /></div><form onSubmit={event => { event.preventDefault(); onPlan({ duration: Number(duration), bpm: Number(bpm) }); }}><div className="form-row"><label>目标时长 / 秒<input type="number" min={1} max={600} required value={duration} onChange={event => setDuration(event.target.value)} /></label><label>节拍 / BPM<input type="number" min={30} max={240} required value={bpm} onChange={event => setBpm(event.target.value)} /></label></div><Button icon={WandSparkles} busy={busy === 'plan'} disabled={!project || !project.assets?.some(asset => asset.kind !== 'audio')} type="submit">生成制作计划</Button></form></section>
@@ -574,7 +576,7 @@ function FileRow({ path, name, onPreview }) {
 
 function App() {
   const picker = pickerPage;
-  const [view, setView] = useState(picker ? 'templates' : maintenancePage ? 'maintenance' : pickerQuery.get('view') === 'audio' ? 'audio' : 'studio');
+  const [view, setView] = useState(picker ? 'templates' : maintenancePage ? 'maintenance' : pickerQuery.get('view') === 'workflow' ? 'workflow' : pickerQuery.get('view') === 'audio' ? 'audio' : 'studio');
   const [data, setData] = useState({ projects: [], jobs: [], templates: [], settings: {}, capabilities: [], gradingPresets: [] });
   const [library, setLibrary] = useState({ templates: [], designSystems: [] });
   const [connected, setConnected] = useState(false);
@@ -703,6 +705,7 @@ function App() {
     const result = await mutate(type, () => api('/jobs', { method: 'POST', body: { type, projectId: project.id, params: { ...(type === 'render-template' ? { templateId } : {}), ...params } } }), `${jobNames[type]}任务已提交`);
     if (result?.id) setData(current => current.jobs.some(item => item.id === result.id)
       ? current : { ...current, jobs: [result, ...current.jobs] });
+    return result;
   };
   const planProject = async (params = {}) => {
     if (!project) return;
@@ -735,6 +738,7 @@ function App() {
       <Brand compact />
       <nav className="topnav-items" aria-label="工作空间导航">{navEntries.map(([id, Icon, label]) => <button key={id} className={`topnav-item ${view === id ? 'active' : ''}`} onClick={() => changeView(id)}><Icon size={16} strokeWidth={1.7} /><span>{label}</span>{id === 'jobs' && activeJobs.length > 0 && <span className="nav-badge">{activeJobs.length}</span>}{id === 'templates' && <span className="nav-count">{templates.length}</span>}{id === 'audio' && <span className="nav-count">2</span>}</button>)}</nav>
       <div className="topnav-right">
+        <ThemeControl />
         {project && !['settings', 'maintenance'].includes(view) && <span className="current-project"><Folder size={13} />{project.title}</span>}
         <span className="harness-label"><span className="tiny-dot" />DEEPSEEK HARNESS</span>
         <IconButton icon={RefreshCw} label="刷新服务状态" onClick={refresh} />
@@ -762,7 +766,10 @@ function App() {
       {view === 'templates' && <TemplateGallery templates={templates} selectedId={templateId} onSelect={selectTemplate} onImportShots={project ? importShots : undefined} />}
       {view === 'audio' && <AudioTemplates onChanged={refresh} notify={notify} />}
       {view === 'design' && <DesignWorkspace sessionId={appSessionId} initialView="library" embedded={window.parent !== window} library={library} />}
-      {view === 'workflow' && <WorkflowView key={project?.id || 'none'} project={project} template={templateId ? selectedTemplate : null} busy={busy} onJob={runJob} onPlan={planProject} jobs={projectJobs} capabilities={data.capabilities} connected={connected} settings={data.settings} exportFocus={exportFocus} />}
+      {view === 'workflow' && <><ProductionBoard key={`production-${project?.id || 'none'}`} project={project} jobs={projectJobs}
+        busy={busy} connected={connected} quality={data.settings.quality} onProject={updateProject} onJob={runJob}
+        onNavigate={target => { if (target === 'assets') changeView('assets'); else { setStudioTab(target); changeView('studio'); } }} />
+        <WorkflowView key={`workflow-${project?.id || 'none'}`} project={project} template={templateId ? selectedTemplate : null} busy={busy} onJob={runJob} onPlan={planProject} jobs={projectJobs} capabilities={data.capabilities} connected={connected} settings={data.settings} exportFocus={exportFocus} /></>}
       {view === 'jobs' && <><div className="jobs-toolbar"><div className="filter-tabs">{[['all', '全部任务'], ['active', '进行中'], ['completed', '已完成'], ['failed', '失败']].map(([id, label]) => <button key={id} className={jobFilter === id ? 'selected' : ''} onClick={() => setJobFilter(id)}>{label}{id === 'active' && <span className="count">{activeJobs.length}</span>}</button>)}</div><IconButton icon={RefreshCw} label="刷新任务" onClick={refresh} /></div><JobList jobs={data.jobs.filter(job => jobFilter === 'all' || (jobFilter === 'active' ? isActive(job) : job.status === jobFilter))} onCancel={cancelJob} busy={busy} projects={data.projects} /></>}
       {view === 'assets' && <AssetsView project={project} jobs={data.jobs} onImport={importAsset} busy={busy === 'asset'} />}
       {view === 'settings' && <SettingsView settings={data.settings} capabilities={data.capabilities} connected={connected} onSave={draft => mutate('settings', () => api('/settings', { method: 'PUT', body: draft }), '设置已保存')} busy={busy === 'settings'} />}

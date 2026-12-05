@@ -10,6 +10,7 @@ domain concepts or transport adapters must share one implementation.
 | Local MCP user-data directory | `src/local-runtime.mjs`: `localDataDirectory` | Platform user data; distinct from the installation root and Store's standalone default |
 | Project operations and queued work | `src/engine.mjs`: `createEngine`, `engine.handle` | Native/HTTP/MCP adapters delegate; keep revision/conflict/cancellation behavior |
 | Video-project persistence | `src/store.mjs`: `Store` | Engine owns mutations; UI never writes project files |
+| Shot plans, production stages and review records | `src/production.mjs` via engine `production_workflow`; `ui/ProductionBoard.jsx` | Derive stages from existing projects/jobs/outputs; preserve revision checks, explicit human review and content-based invalidation; reuse the existing queue/media operations, with no reference-repository runtime or copied code |
 | Design projects and immutable artifact revisions | `src/design-store.mjs` | Use engine design operations; infer selected revision kind from its immutable path, not current aggregate kind; session creation/query share normalization; no storage format migration |
 | AI tool names and schemas | `src/tools.mjs` | Share definitions across native and MCP adapters; engine implements behavior |
 | HTTP endpoint/method/status policy | `src/server.mjs` | Keep authorization/origin/preview policy at this boundary |
@@ -35,7 +36,7 @@ domain concepts or transport adapters must share one implementation.
 | Routed UI request ownership | Root dispatch in `ui/main.jsx`; `DesignWorkspace` / `DesignCanvas` own their effects | Mount only the selected routed view; canvas reads `/state?templates=0`; keep session and embedded presentation |
 | Busy action controls | Existing local `Button` helpers | Destructure `disabled` before spreading props so busy always disables the action; no new button framework |
 | Template selection/presentation | `ui/templates.js`, `ui/library-selection.mjs` | Normalize library views and validate selection here; source adapters retain their own formats and licensing |
-| UI styling | `ui/styles.css` and feature styles imported by each feature | Existing cascade is the current product design; do not normalize semantic differences blindly |
+| UI styling and theme preference | `ui/styles.css` and feature styles; `ui/theme.js`, `ui/ThemeControl.jsx`; host theme bridge in `plugin/client.js` | Default follows the host when embedded, otherwise the system; manual light/dark choices stay in browser storage. Sync only owned frames with exact origin/source checks; preserve preview/media colors and the forced-dark extension lock |
 | Architecture and behavioral regression discovery | `scripts/check-architecture.mjs`, `tests/*.test.mjs`, `package.json` and `.github/workflows/local-mcp.yml` | Use the parser/resolver guard and real negative cases; CI discovers all test files serially on Node 22; npm test uses the same pattern with concurrency 2; report optional/platform skips |
 
 ## Architecture changes

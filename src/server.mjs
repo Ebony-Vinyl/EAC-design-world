@@ -229,6 +229,15 @@ export async function startServer({ engine: suppliedEngine, port = Number(proces
         }
         if (url.pathname === '/api/projects' && request.method === 'POST') return json(response, 201, await engine.handle('project_create', await body(request)));
         if (url.pathname === '/api/jobs' && request.method === 'POST') return json(response, 202, await engine.handle('job_submit', await body(request)));
+        const productionMatch = /^\/api\/projects\/([^/]+)\/production(\/review)?$/.exec(url.pathname);
+        if (productionMatch) {
+          const projectId = decodeURIComponent(productionMatch[1]);
+          if (request.method === 'GET' && !productionMatch[2]) return json(response, 200,
+            await engine.handle('production_workflow', { projectId, action: 'get' }));
+          if (request.method !== 'POST') return json(response, 405, { error: '请求方法不支持' });
+          return json(response, 200, await engine.handle(productionMatch[2] ? 'production_review' : 'production_workflow',
+            { ...await body(request), projectId }));
+        }
         if (url.pathname === '/api/stock/search' && request.method === 'POST') return json(response, 200, await engine.handle('stock_search', await body(request)));
         const projectMatch = /^\/api\/projects\/([^/]+)(?:\/(assets|plan|timeline|color))?$/.exec(url.pathname);
         if (projectMatch) {

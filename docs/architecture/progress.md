@@ -3,7 +3,7 @@
 ## Scope and baseline
 
 Started 2026-12-05 at `5ec9898` (v0.6.1), in isolated branch `refactor/architecture-governance`
-at `G:/EAC-design-world-architecture`; original checkout untouched. No push, merge, release or running DSH update.
+at `G:/EAC-design-world-architecture`; original checkout untouched. Initially kept local; the user-authorized PR handoff is recorded below. No merge, release or running DSH update.
 Windows: Node 26.7.0, npm 11.19.0, Python 3.12; FFmpeg/FFprobe
 `2026-10-29-git-31ba826726-essentials_build-www.gyan.dev`. Other builds/hosts need their own device evidence.
 
@@ -11,14 +11,14 @@ Windows: Node 26.7.0, npm 11.19.0, Python 3.12; FFmpeg/FFprobe
 
 - [Canonical implementations](canonical-implementations.md): what callers reuse.
 - [System map](system-map.md): ownership and dependency rules; [audit inventory](audit-inventory.md): B01–B22.
-- [Decisions](decisions.md): ADR-001–017 and rejected alternatives; [backlog](backlog.md): A01–A30 status/next steps.
+- [Decisions](decisions.md): ADR-001–018 and rejected alternatives; [backlog](backlog.md): A01–A32 status/next steps.
 - [Before/after](before-after.md): observable changes; [Agent trials](agent-trials.md): three fresh plans/four rejection probes.
 
 A15 checked `c05937c` plus caller/test edits later committed as `830003b`; only docs changed afterward.
 Use `git log --oneline 5ec9898..HEAD` for the commit index. Full earlier narrative is retained at `830003b`;
 current documents do not repeat each other's batch tables. Open transaction/product work remains in backlog.
 
-## Final integration evidence
+## Governance integration evidence before the production workflow
 
 Commands: local Node 26 uses `npm test` (concurrency 2); pinned Node 22.23.5 uses
 `npx --yes --package=node@22.23.5 -- node --test --test-concurrency=1 tests/*.test.mjs`.
@@ -45,7 +45,7 @@ Evidence paths are relative to ignored `artifacts/architecture/`; rows are execu
 The original 13 skips remain: macOS voice/capture (3), real Harness/client dependencies (5),
 legal optional motion bundles (2), local ASR (3). The passive diagnostic's extra skip was npm
 archive CLI discovery when directly invoking cached Node; it is not the standard npx environment.
-Latest full runs add 125 tests to baseline; cleanup-validation.json checks native exits, counts,
+The final governance full runs add 125 tests to baseline; cleanup-validation.json checks native exits, counts,
 16 isolated launcher cases and 13 named skips. The reviewer inspected those logs/JSONs without rerunning them.
 
 npm ci, build, Python AST and architecture passed for A15; raw evidence is
@@ -56,6 +56,113 @@ Entry tests stop at mock launch; they do not run mutation-heavy demos or generat
 
 Docs-only compaction after `830003b`: npm ci, build, architecture and 22 Node 22 guard/path tests passed;
 no full-suite rerun. prune-docs-{checks,validation}.json records preserved titles/links/evidence and unchanged tested source.
+
+## Native production workflow integration
+
+Implemented against `b4b6738`, initially left unstaged and uncommitted for user review. See
+[scope/reference decisions](production-workflow.md) and ADR-018. Independent backend and UI static reviews
+accepted the final changes; they are not additional executed integration runs. No running service was redeployed.
+
+The current feature checks are in ignored `artifacts/architecture/`:
+
+| Executed check | Result | Raw evidence |
+| --- | --- | --- |
+| npm ci / Vite build | Passed; no dependency or lockfile change | openmontage-npm-ci.log, openmontage-build.log |
+| Architecture | 85 modules / 455 imports / 0 cycles / 0 violations | openmontage-architecture.log |
+| Backend production workflow | 6 passed, including real render failure/retry, restart, stale approval, quality race and changed/deleted output files | openmontage-plan-fingerprint.log |
+| Chromium production UI | 10 passed, including real temporary HTTP plan → review → timeline → render → video playback/review-image decode → delivery; desktop, 390px and 320px screenshots | openmontage-ui-e2e.log, openmontage-ui/ |
+| Node 26.7.0 npm test | 561 total / 547 passed / 1 failed / 13 skipped | openmontage-npm-full.log, openmontage-npm-result.json |
+| Node 22.23.5 serial full suite | 561 total / 547 passed / 1 failed / 13 skipped | openmontage-node22-resumed-full.log, openmontage-node22-resumed-result.json |
+| Original Node 22 browser cancellation test, one focused recheck | 1 passed; does not resolve the preceding full-suite failure | openmontage-node22-cancel-focused.log, openmontage-node22-cancel-focused-result.json |
+
+The Node 26 failure is PNG `Page.captureScreenshot: Unable to capture screenshot` in the existing
+design exporter, matching unresolved A28. Node 22 instead failed the browser cancellation assertion:
+PID 13960 still existed when checked. The post-run process snapshot found it absent, so it cannot prove
+the failed process's identity, a lasting leak, or a repair. The unchanged focused test then passed 1/1;
+retain the full failure as A32. Exporter/browser/media/cancellation-test/lockfile were not changed.
+Neither full run passed. The original 13 optional/platform skips remain; named results and source hashes
+are retained with the validation record. An earlier Node 22 serial attempt was interrupted by the server restart after top-level test 357,
+without a final TAP summary; openmontage-node22-full.log and openmontage-node22-interrupted.json are
+retained and excluded from full-pass evidence. No retry, process wait, assertion relaxation or media
+production fix was introduced to obtain a passing result.
+
+### Local workbench continuity follow-up
+
+The user requested the workflow inside EAC's usable interface. Added existing-cut
+draft extraction and native project assets/timeline/job shortcuts. Draft extraction
+requires an explicit replacement dialog and never saves, approves or changes the
+cut/output. Nonsequential or speed-adjusted cuts remain in the timeline editor.
+
+- Follow-up production/backend UI checks: 18/18 passed, including the mounted real
+  HTTP workflow, playback, review-image decode and 390/320 layouts. Evidence:
+  `openmontage-workbench-links-tests-v3.log`.
+- Workspace/request-ownership regressions: 5/5 passed in
+  `openmontage-workbench-links-workspace.log`. Vite build and architecture passed
+  (`openmontage-workbench-links-{build,architecture}.log`); architecture remains
+  85 modules / 455 imports / 0 cycles / 0 violations.
+- The first two new UI-check runs failed at the busy-button assertion; logs
+  `openmontage-workbench-links-tests.log` and `-tests-v2.log` remain. The final check
+  waits for React to apply the directly disabled action button; no production retry
+  or assertion relaxation was introduced.
+- The isolated sample workbench at loopback port 4173 serves the rebuilt UI. No DSH
+  host deployment, dependency change, staging or commit. No follow-up full-suite
+  rerun: the earlier A28/A32 failures and optional/platform skips remain unresolved.
+
+## Native light/dark theme follow-up (2026-12-05)
+
+The plugin now forwards resolved host theme changes only to its owned picker,
+recommendation, canvas and maintenance frames. The browser UI follows the host
+when embedded and the system otherwise; its native theme selector supports a
+persistent light/dark override and returning to automatic mode. Changes update
+styles without navigation, project mutation or draft replacement. Parent messages
+require the exact parent window and referrer origin, and only light/dark values.
+
+Palette tokens now cover the workbench, design editor, production board, template
+search/filters/pagination, dialogs, loading feedback and maintenance. Preview
+iframes and media keep their authored colors. The Dark Reader lock remains; the
+color-scheme metadata now reflects the chosen native theme.
+
+- `npm ci`, production build, syntax checks and `git diff --check` passed. Evidence:
+  `native-theme-npm-ci.log`, `native-theme-build-final.log`.
+- Related browser/plugin checks passed **48/48, 0 failures, 0 skips**, in
+  `native-theme-tests-v5.log`. Coverage includes system changes, persisted manual
+  choices, storage synchronization, all four host frame types, forged-message
+  rejection, no iframe reload, preserved editor/composer drafts, 320/390 layouts,
+  real Shotcraft picking, maintenance, request ownership and the production board.
+- Architecture passed: 87 modules / 459 imports / 0 cycles / 0 violations, in
+  `native-theme-architecture-final.log`. The theme modules are browser-only.
+- Screenshots under `native-theme/` were visually reviewed, including the plugin
+  template dialog, design library and 320px workbench. Visual review caught and
+  removed remaining white search/pagination surfaces and the dialog shell.
+- Initial failures remain in `native-theme-focused-tests.log`,
+  `native-theme-ui-tests-v2.log`, `native-theme-ui-diagnostic.log` and
+  `native-theme-focused-tests-final.log`. The checks now wait for frame navigation
+  and the focused editor's actual white background. Hidden recommendation frames
+  deliberately stop animation-frame polling, so their theme check polls the
+  attribute directly. No production retry or relaxed theme assertion was added.
+
+No new dependencies, vendor edits, staging, commit or running DSH host installation.
+The rebuilt local workbench was verified separately; a real installed DSH session
+was not exercised. No full-suite rerun or repair claim for A28/A29/B21/A32.
+## PR handoff validation (2026-12-05)
+
+The user explicitly authorized committing and submitting the current isolated branch
+as a pull request. This includes the prior 20 architecture-governance commits and
+the native production/theme changes; no merge, release or running DSH installation.
+
+A fresh Windows / Node 26 `npm test` completed with **565 total / 551 passed /
+1 failed / 13 skipped / 0 cancelled**. The failure was PNG export in
+`tests/design-export.test.mjs:11`: `Page.captureScreenshot: Unable to capture screenshot`,
+matching retained A28. It remains unresolved; no export retry, assertion relaxation
+or production change was applied for this submission. The 13 optional/platform
+skips remain explicit. Current feature/browser checks passed 48/48 with no skips;
+build and architecture checks passed (87 modules / 459 imports / no cycles or violations).
+
+Raw local evidence: `artifacts/architecture/pr-current-npm-tests.log` and
+`pr-current-validation.json`; PR text is prepared in `pr-body.md`. Artifacts,
+sample media, project data and generated dist remain ignored and are not published
+in the source PR. The upstream is read-only for the current GitHub account; the
+branch is submitted from its fork. GitHub CI results are separate from local results.
 
 ## Retained failures and diagnostic limits
 
