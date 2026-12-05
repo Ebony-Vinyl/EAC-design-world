@@ -9,6 +9,7 @@ import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { removeScalarOverride, resolveGradingValues } from '../ui/grading-values.mjs';
 
 const CUBE = 'LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n';
@@ -54,7 +55,7 @@ before(async () => {
   // through Vite's dev server instead made every load pay a 30-60 s transform of main.jsx and
   // pushed these cases past their waits.
   base = `${app.url}/`;
-  browser = await chromium.launch({ headless: true, ...(process.env.EAC_BROWSER ? { executablePath: process.env.EAC_BROWSER } : process.platform === 'win32' ? { channel: 'msedge' } : {}) });
+  browser = await chromium.launch(browserLaunchOptions(chromium));
 });
 
 after(async () => {
@@ -479,3 +480,162 @@ test('dragging a timeline block moves it and edge handles trim without breaking 
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
+
+async function openTimelineFixture(context, page, clip) {
+  const scratch = await engine.handle('project_create', { title: 'Timeline draft regression', width: 160, height: 90, fps: 12 });
+  const imported = await engine.handle('asset_import', { projectId: scratch.id, path: shot });
+  const seeded = await engine.handle('timeline_update', {
+    projectId: scratch.id, revision: imported.revision,
+    clips: [{ ...fixtureClips('draft')[0], assetId: imported.assets[0].id, ...clip }],
+  });
+  await context.addInitScript(id => localStorage.setItem('eac:project', id), scratch.id);
+  await page.goto(base, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('tab', { name: '时间线编辑', exact: true }).click();
+  await page.getByRole('heading', { name: '多轨时间线', exact: true }).waitFor();
+  return seeded;
+}
+
+for (const outcome of ['success', 'failure', 'conflict']) {
+  test(`timeline locks every draft input during a delayed save and preserves it after ${outcome}`, { timeout: 120000 }, async () => {
+    const { context, page, errors } = await openPage();
+    const gate = Promise.withResolvers();
+    const received = Promise.withResolvers();
+    try {
+      const seeded = await openTimelineFixture(context, page, {
+        start: 0.4, duration: 1, sourceIn: 0.5,
+        motion: { type: 'zoom-in', amount: 0.12 }, grading: { exposure: 0.15 },
+      });
+      await page.getByText('高级：相机输入 LUT / 创意 LUT').click();
+      const start = page.getByRole('spinbutton', { name: '片段 1 开始 / 秒', exact: true });
+      await start.fill('0.5');
+      const save = page.getByRole('button', { name: '保存编排', exact: true });
+      const endpoint = `**/api/projects/${seeded.id}/timeline`;
+      let submitted;
+      await page.route(endpoint, async route => {
+        submitted = route.request().postDataJSON();
+        const response = outcome === 'failure' ? null : await route.fetch();
+        received.resolve();
+        await gate.promise;
+        if (response) await route.fulfill({ response });
+        else await route.fulfill({ status: 503, json: { error: 'Delayed timeline failure' } });
+      });
+      if (outcome === 'conflict') {
+        await engine.handle('timeline_update', {
+          projectId: seeded.id, revision: seeded.revision, clips: seeded.clips, look: { preset: 'golden-hour' },
+        });
+      }
+      // Keep an actual pointer gesture active when the keyboard submits the save.
+      await save.focus();
+      const box = await page.locator('.timeline-block').first().boundingBox();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 30, y, { steps: 6 });
+      assert.ok(Number(await start.inputValue()) > 0.5);
+      const draft = () => page.locator('.timeline-editor input, .timeline-editor select').evaluateAll(nodes => nodes.map(node => node.value));
+      const snapshot = await draft();
+      await page.keyboard.press('Enter');
+      await received.promise;
+      const controls = await page.locator('.timeline-editor input, .timeline-editor select, .timeline-clip-editor button, .timeline-block')
+        .evaluateAll(nodes => nodes.map(node => ({ label: node.getAttribute('aria-label') || node.className, disabled: node.matches(':disabled') })));
+      assert.deepEqual(controls.filter(node => !node.disabled), [], 'all draft mutations must be disabled until the save settles');
+      assert.equal(await save.isDisabled(), true);
+      await page.mouse.move(x + 60, y, { steps: 6 });
+      assert.deepEqual(await draft(), snapshot, 'an in-flight drag must not change the submitted draft');
+      gate.resolve();
+      if (outcome === 'success') await page.getByText(/时间线已保存/).waitFor();
+      else await page.getByText(outcome === 'failure' ? 'Delayed timeline failure' : /修订|revision|冲突/i).first().waitFor();
+      await page.waitForFunction(() => !document.querySelector('.timeline-clip-editor input')?.disabled);
+      // Releasing the save must not revive a gesture that began before it.
+      await page.mouse.move(x + 90, y, { steps: 6 });
+      await page.mouse.up();
+      assert.deepEqual(await draft(), snapshot, 'success, failure and conflict must retain the submitted values');
+      assert.equal(await save.isDisabled(), outcome === 'success', 'only success clears dirty');
+      const current = await engine.handle('project_get', { projectId: seeded.id });
+      assert.equal(current.revision, seeded.revision + (outcome === 'failure' ? 0 : 1));
+      assert.deepEqual(current.clips, outcome === 'success' ? submitted.clips : seeded.clips);
+      await page.unroute(endpoint);
+      if (outcome === 'failure') {
+        await saveTimeline(page);
+        assert.equal(await save.isDisabled(), true, 'a failed save can be retried with its draft');
+        assert.equal((await engine.handle('project_get', { projectId: seeded.id })).clips[0].start, submitted.clips[0].start);
+      }
+      if (outcome === 'conflict') {
+        await page.getByText(/当前未保存编排仍保留/).waitFor();
+        await start.fill('0.7');
+        assert.equal(await start.inputValue(), '0.7', 'a conflict leaves the retained draft editable');
+      }
+      assert.deepEqual(errors, []);
+    } finally { gate.resolve(); await context.close(); }
+  });
+}
+
+for (const speed of [0.5, 1, 2]) {
+  test(`timeline head trims use source seconds at ${speed}x and save at both boundaries`, { timeout: 120000 }, async () => {
+    const { context, page, errors } = await openPage();
+    try {
+      const seeded = await openTimelineFixture(context, page, { start: 3, duration: 1, sourceIn: 1, speed });
+      const start = page.getByRole('spinbutton', { name: '片段 1 开始 / 秒', exact: true });
+      const duration = page.getByRole('spinbutton', { name: '片段 1 保留时长 / 秒', exact: true });
+      const sourceIn = page.getByRole('spinbutton', { name: '片段 1 素材入点 / 秒', exact: true });
+      const values = async () => ({ start: Number(await start.inputValue()), duration: Number(await duration.inputValue()), sourceIn: Number(await sourceIn.inputValue()) });
+      const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 0.025, `${label}: ${actual} vs ${expected}`);
+      const drag = async (edge, delta) => {
+        const before = await values();
+        const track = await page.locator('.timeline-track > div').first().boundingBox();
+        const handle = await page.locator(`.timeline-handle-${edge}`).first().boundingBox();
+        const x = handle.x + handle.width / 2;
+        const y = handle.y + handle.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + delta * track.width / Math.max(1, before.start + before.duration), y, { steps: 8 });
+        await page.mouse.up();
+        return values();
+      };
+      const saveAndCheck = async expected => {
+        await saveTimeline(page);
+        await page.waitForFunction(() => {
+          const button = [...document.querySelectorAll('button')].find(node => node.textContent?.includes('保存编排'));
+          const motion = document.querySelector('.timeline-clip-editor select');
+          return button?.disabled && motion && !motion.disabled;
+        });
+        const saved = await engine.handle('project_get', { projectId: seeded.id });
+        for (const key of ['start', 'duration', 'sourceIn']) near(saved.clips[0][key], expected[key], `saved ${key}`);
+        assert.equal(saved.clips[0].speed, speed);
+        assert.equal(await page.getByRole('button', { name: '保存编排', exact: true }).isDisabled(), true);
+      };
+      let before = await values();
+      let after = await drag('start', 0.25);
+      near(after.start - before.start, 0.25, 'head trim uses the frozen gesture scale');
+      near(after.sourceIn - before.sourceIn, 0.25 * speed, 'head trim converts timeline to source seconds');
+      near(after.start + after.duration, before.start + before.duration, 'head trim preserves the timeline out-point');
+      near(after.sourceIn + after.duration * speed, before.sourceIn + before.duration * speed, 'head trim preserves the source out-point');
+      await saveAndCheck(after);
+      before = after;
+      after = await drag('start', -0.15);
+      near(before.start - after.start, 0.15, 'head extension moves left');
+      near(before.sourceIn - after.sourceIn, 0.15 * speed, 'head extension converts timeline to source seconds');
+      await saveAndCheck(after);
+      after = await drag('start', -10);
+      near(after.sourceIn, 0, 'head extension stops at the source beginning');
+      near(after.start, 3 - 1 / speed, 'source beginning bounds timeline extension by speed');
+      near(after.duration, 1 + 1 / speed, 'head extension keeps the out-point');
+      await saveAndCheck(after);
+      after = await drag('start', 10);
+      near(after.duration, 0.1, 'head trim keeps the minimum duration');
+      await saveAndCheck(after);
+      await start.fill('0.2');
+      await sourceIn.fill('2');
+      await duration.fill('0.5');
+      after = await drag('start', -10);
+      near(after.start, 0, 'head extension cannot create a negative timeline start');
+      near(after.sourceIn, 2 - 0.2 * speed, 'timeline beginning preserves the source conversion');
+      await saveAndCheck(after);
+      after = await drag('end', 10);
+      near(after.duration, (seeded.assets[0].duration - after.sourceIn) / speed, 'tail trim still honours sourceLimitFor');
+      await saveAndCheck(after);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}

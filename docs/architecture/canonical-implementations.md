@@ -26,7 +26,7 @@ domain concepts or transport adapters must share one implementation.
 | Signed package update and rollback | `src/maintenance-updater.mjs` | Reuse signature/protected-path/backup verification; preserve legacy update contracts |
 | UI dialogs | `ui/Dialog.jsx` | Reuse the existing native UI primitive and accessibility behavior |
 | Browser result/file links and request errors | `ui/api.js` | Keep file URL encoding, download flags, warning extraction and HTTP errors here |
-| Unsaved video timeline | `ui/TimelineEditor.jsx` | Component owns draft/baseRevision; engine and Store own accepted revisions; source seconds and timeline seconds differ when speed is not 1 |
+| Unsaved video timeline | `ui/TimelineEditor.jsx` | Component owns draft/baseRevision; lock every draft mutation and clear active drag while saving; engine/Store own accepted revisions; head trim converts timeline delta to source seconds using gesture-start speed |
 | Routed UI request ownership | Root dispatch in `ui/main.jsx`; `DesignWorkspace` / `DesignCanvas` own their effects | Mount only the selected routed view; canvas reads `/state?templates=0`; keep session and embedded presentation |
 | Busy action controls | Existing local `Button` helpers | Destructure `disabled` before spreading props so busy always disables the action; no new button framework |
 | Template selection/presentation | `ui/templates.js`, `ui/library-selection.mjs` | Normalize library views and validate selection here; source adapters retain their own formats and licensing |

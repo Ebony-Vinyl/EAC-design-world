@@ -57,8 +57,8 @@ libraries are outside the first-party cycle graph.
 
 | ID | Finding | Evidence / regression target | State |
 | --- | --- | --- | --- |
-| B01 | Timeline save acknowledgement loses edits made while request is pending | Function-level reproduction; `tests/export-ui.test.mjs` needs delayed-response case | Open |
-| B02 | Head trim at 0.5x/2x changes the source endpoint and can fail backend bounds | Function-level reproduction; existing drag test covers only 1x | Open |
+| B01 | Timeline save acknowledgement loses edits made while request is pending | Delayed HTTP success/503/conflict, retry and old-drag browser regressions | Fixed; independently reviewed |
+| B02 | Head trim at 0.5x/2x changes the source endpoint and can fail backend bounds | Real drags and accepted saves at 0.5x/1x/2x; source/start/min-duration/tail bounds | Fixed; independently reviewed |
 | B03 | HTTP preview allows arbitrary loopback resource ports unlike shared policy | HTTP/local policy comparison; add actual response/resource tests | Open |
 | B04 | Canvas/design routes execute parent workspace polling/library effects | Real-browser fetch log and clock confirm route-local polling/catalog loads | Fixed; independently reviewed |
 | B05 | Explicit disabled=false/undefined overrides busy at two button helpers | Actual JSX helper combinations and delayed settings PUT; 10 focused tests passed | Fixed; independently reviewed |

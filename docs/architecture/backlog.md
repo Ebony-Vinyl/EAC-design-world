@@ -12,7 +12,7 @@ the old implementation has gone, checks pass, and the result is independently re
 | A05 | P1 / planned | Baseline/full regression evidence not yet captured on this machine | Record actual build, pass/fail/skip counts and environment limits; separate pre-existing failures |
 | A06 | P2 / planned | Large engine, media, NLE export, updater and UI modules | Evaluate cohesion/deletion test; file size alone does not justify splitting |
 | A07 | P1 / done | Runtime version literal could drift from package metadata | Package owns version; module-load snapshot preserves maintenance/reload semantics; failing-then-passing fixture; ADR-003 |
-| A08 | P1 / ready | Timeline save can erase in-flight edits; speed-aware head trim is wrong | Preserve drafts/revision checks; delayed HTTP browser case; 0.5x/1x/2x drag and actual save |
+| A08 | P1 / done | Timeline save erased in-flight edits; speed-aware head trim was wrong | Busy locks drafts and cancels old drag; source/timeline conversion; 14 browser tests passed and independent 57-assertion review; ADR-006 |
 | A09 | P1 / ready | HTTP preview duplicates shared CSP with arbitrary loopback ports | Delete private policy; actual HTTP/resource regression; preserve optional asset base and opaque origins |
 | A10 | P2 / done | Canvas/design ran parent workspace effects; busy props overrode disabled | Root route dispatch; canvas omits templates; 10 focused tests passed; independent review; ADR-005 |
 | A11 | P1 / ready | Maintenance settings partially mutate before a later validation fails; feed ignores injected fetch | Validate all settings then commit; wire existing feed dependency; entry-level rejection/injection tests |

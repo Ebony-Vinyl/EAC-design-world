@@ -101,3 +101,22 @@
   Independent review verified route equivalence and 12 helper input combinations.
 - Boundaries: browser tests use mocked API payloads and a built UI. Embedded styling
   and picker/maintenance equivalence were inspected statically in this batch.
+
+## ADR-006 — Lock the existing draft during save; convert at the gesture boundary
+
+- Date: 2026-12-05
+- Status: accepted after independent timeline review
+- Decision: reuse busy to disable all timeline draft mutation controls and handlers.
+  Clear an active drag when saving starts. Keep dirty drafts on failure/conflict;
+  only an accepted save clears dirty. Capture speed with the drag-start snapshot;
+  head trim changes sourceIn by timeline delta times speed, with left source bound
+  minus sourceIn divided by speed.
+- Alternatives rejected: replay/merge state adds conflict semantics not required
+  when controls can be locked; changing backend time units breaks existing source
+  consumption and export contracts. Preserve frozen drag geometry and tail limits.
+- Evidence: six added browser cases first reported 1 pass / 5 failures; afterwards
+  all 14 export/UI tests passed on Node 22. Delayed success, 503, real revision
+  conflict, retry, stale drag and 0.5x/1x/2x actual saves are covered. Build and
+  architecture checks passed. Independent review added 57 direct assertions.
+- Boundary: project switching and an external revision after save acceptance were
+  checked through callers, not new browser cases. No persistence format changed.

@@ -96,6 +96,7 @@ export default function TimelineEditor({ project, onSave, busy, presets = [], on
   useEffect(() => {
     if (!dirty) { setClips(structuredClone(project.clips || [])); setLook(structuredClone(project.look ?? null)); setBaseRevision(project.revision); }
   }, [project.revision, dirty]);
+  useEffect(() => { if (busy) setDrag(null); }, [busy]);
   const update = (index, key, value) => { setDirty(true); setClips(rows => rows.map((row, current) => current === index ? { ...row, [key]: value } : row)); };
   const updateGrading = (index, grading) => {
     setDirty(true);
@@ -131,6 +132,7 @@ export default function TimelineEditor({ project, onSave, busy, presets = [], on
   const beginDrag = (event, index, mode) => {
     event.preventDefault();
     event.stopPropagation();
+    if (busy) return;
     const track = event.currentTarget.closest('.timeline-track > div');
     if (!track) return;
     const width = track.getBoundingClientRect().width;
@@ -143,11 +145,11 @@ export default function TimelineEditor({ project, onSave, busy, presets = [], on
     // step on top of the previous one and compound the edit.
     setDrag({ index, mode, x: event.clientX, width, total,
       start: Number(clip.start), duration: Number(clip.duration),
-      sourceIn: Number(clip.sourceIn || 0), sourceLimit: sourceLimitFor(clip, project.assets) });
+      sourceIn: Number(clip.sourceIn || 0), speed: Number(clip.speed || 1), sourceLimit: sourceLimitFor(clip, project.assets) });
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const continueDrag = event => {
-    if (!drag) return;
+    if (!drag || busy) return;
     // The timeline length is frozen at the gesture start: it is derived from the clips being
     // edited, so reading it live would rescale the px→seconds mapping under the cursor and make
     // the same pixel movement speed up as the clip grows.
@@ -162,13 +164,13 @@ export default function TimelineEditor({ project, onSave, busy, presets = [], on
       if (drag.mode === 'move') {
         next.start = Math.max(0, Math.round((drag.start + delta) * 100) / 100);
       } else if (drag.mode === 'trim-start') {
-        // Trimming the head moves the source in-point by the same amount, so the same
+        // Trimming the head converts timeline seconds to source seconds at the captured speed, so the same
         // footage stays under the cursor instead of sliding. It can only move right into the
         // clip's own footage or left over footage the clip still has before its in-point.
-        const shift = Math.min(Math.max(delta, Math.max(-drag.start, -drag.sourceIn)), drag.duration - 0.1);
+        const shift = Math.min(Math.max(delta, Math.max(-drag.start, -drag.sourceIn / drag.speed)), drag.duration - 0.1);
         next.start = Math.round((drag.start + shift) * 100) / 100;
         next.duration = Math.round((drag.duration - shift) * 100) / 100;
-        next.sourceIn = Math.round((drag.sourceIn + shift) * 100) / 100;
+        next.sourceIn = Math.round((drag.sourceIn + shift * drag.speed) * 100) / 100;
       } else {
         // A trailing trim cannot run past the end of the source material, which the service
         // rejects on save as a clip longer than its asset.
@@ -191,6 +193,7 @@ export default function TimelineEditor({ project, onSave, busy, presets = [], on
     setDirty(true); event.target.value = '';
   };
   const save = async () => {
+    if (busy) return;
     setError(''); setNotice('');
     if (clips.some(clip => !Number.isFinite(Number(clip.start)) || Number(clip.start) < 0 || !Number.isFinite(Number(clip.duration)) || Number(clip.duration) <= 0)) {
       setError('每个片段需要有效的开始时间和正时长。'); return;
@@ -208,10 +211,10 @@ export default function TimelineEditor({ project, onSave, busy, presets = [], on
     onExport?.(baseRevision);
   };
   return <section className="timeline-editor">
-    <div className="section-toolbar"><div className="section-title"><Scissors size={16} /><h2>多轨时间线</h2><span className="count">{clips.length} 个片段 · {total.toFixed(2)}s</span></div><div className="button-row"><button className="button secondary" onClick={exportSaved}><ExternalLink size={14} />导出续剪工程</button><button className="button primary" disabled={!dirty || busy} onClick={save}><Check size={14} />保存编排</button></div></div>
+    <div className="section-toolbar"><div className="section-title"><Scissors size={16} /><h2>多轨时间线</h2><span className="count">{clips.length} 个片段 · {total.toFixed(2)}s</span></div><div className="button-row"><button className="button secondary" disabled={busy} onClick={exportSaved}><ExternalLink size={14} />导出续剪工程</button><button className="button primary" disabled={!dirty || busy} onClick={save}><Check size={14} />保存编排</button></div></div>
     {notice && <p className="timeline-notice" role="status">{notice}</p>}
     {presets.length > 0 && <div className="project-look-bar"><Palette size={14} /><span>项目 look</span>
-      <select aria-label="项目级调色 look" value={look?.preset || (hasGradeFields(look) ? CUSTOM_GRADE : '')} onChange={event => {
+      <select aria-label="项目级调色 look" value={look?.preset || (hasGradeFields(look) ? CUSTOM_GRADE : '')} disabled={busy} onChange={event => {
         setDirty(true);
         const value = event.target.value;
         if (value === CUSTOM_GRADE) return;
@@ -225,7 +228,7 @@ export default function TimelineEditor({ project, onSave, busy, presets = [], on
     </div>}
     {project.revision !== baseRevision && dirty && <p className="inline-error" role="alert">项目已被其他操作更新。当前未保存编排仍保留；请重新打开时间线以使用最新版本。</p>}
     <div className="timeline-ruler"><span>0s</span><span>{(total / 2).toFixed(1)}s</span><span>{total.toFixed(1)}s</span></div>
-    <div className="timeline-tracks">{[...new Set(clips.map(clip => Number(clip.track || 0)))].sort((a, b) => a - b).map(track => <div key={track} className="timeline-track"><span>轨 {track + 1}</span><div onPointerMove={continueDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>{clips.map((clip, index) => Number(clip.track || 0) === track && <button key={clip.id || index} className={`timeline-block ${selected === index ? 'selected' : ''} ${drag?.index === index ? 'dragging' : ''}`} title={`${clip.path?.split(/[\\/]/).pop()} ${clip.start}s / ${clip.duration}s${clip.grading?.preset ? ` · ${clip.grading.preset}` : ''}（拖动移动，拖两端裁剪）`} style={{ left: `${Number(clip.start) / total * 100}%`, width: `${Number(clip.duration) / total * 100}%` }}
+    <div className="timeline-tracks">{[...new Set(clips.map(clip => Number(clip.track || 0)))].sort((a, b) => a - b).map(track => <div key={track} className="timeline-track"><span>轨 {track + 1}</span><div onPointerMove={continueDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>{clips.map((clip, index) => Number(clip.track || 0) === track && <button key={clip.id || index} disabled={busy} className={`timeline-block ${selected === index ? 'selected' : ''} ${drag?.index === index ? 'dragging' : ''}`} title={`${clip.path?.split(/[\\/]/).pop()} ${clip.start}s / ${clip.duration}s${clip.grading?.preset ? ` · ${clip.grading.preset}` : ''}（拖动移动，拖两端裁剪）`} style={{ left: `${Number(clip.start) / total * 100}%`, width: `${Number(clip.duration) / total * 100}%` }}
       onPointerDown={event => beginDrag(event, index, 'move')}
       onClick={() => { if (dragged.current) return; setSelected(index); document.getElementById(`clip-${index}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }}>
       <span className="timeline-handle timeline-handle-start" role="separator" aria-label={`裁剪片段 ${index + 1} 开头`} aria-orientation="vertical"
@@ -234,24 +237,24 @@ export default function TimelineEditor({ project, onSave, busy, presets = [], on
       <span className="timeline-handle timeline-handle-end" role="separator" aria-label={`裁剪片段 ${index + 1} 结尾`} aria-orientation="vertical"
         onPointerDown={event => beginDrag(event, index, 'trim-end')} />
     </button>)}</div></div>)}</div>
-    <label className="timeline-add">添加项目素材<select aria-label="添加时间线素材" defaultValue="" onChange={add}><option value="">选择素材…</option>{project.assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.path.split(/[\\/]/).pop()} · {asset.kind}</option>)}</select></label>
-    <div className="timeline-clip-list">{clips.map((clip, index) => <article key={clip.id || index} id={`clip-${index}`} className="timeline-clip-editor"><header><strong>{String(index + 1).padStart(2, '0')} · {clip.path?.split(/[\\/]/).pop()}</strong><button className="icon-button" aria-label={`删除片段 ${index + 1}`} onClick={() => { setClips(rows => rows.filter((_, current) => current !== index)); setDirty(true); }}><Trash2 size={15} /></button></header><div className="timeline-fields">{[['start', '开始 / 秒', 0, 3600], ['sourceIn', '素材入点 / 秒', 0, 3600], ['duration', '保留时长 / 秒', 0.01, 3600], ['speed', '变速倍数', 0.25, 4], ['volume', '音量倍数', 0, 4], ['track', '轨道序号', 0, 100]].map(([key, label, min, max]) => <label key={key}>{label}<input type="number" aria-label={`片段 ${index + 1} ${label}`} min={min} max={max} step={key === 'track' ? 1 : 0.05} value={clip[key] ?? (key === 'volume' || key === 'speed' ? 1 : 0)} onChange={event => update(index, key, Number(event.target.value))} /></label>)}</div>
+    <label className="timeline-add">添加项目素材<select aria-label="添加时间线素材" defaultValue="" disabled={busy} onChange={add}><option value="">选择素材…</option>{project.assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.path.split(/[\\/]/).pop()} · {asset.kind}</option>)}</select></label>
+    <div className="timeline-clip-list">{clips.map((clip, index) => <article key={clip.id || index} id={`clip-${index}`} className="timeline-clip-editor"><header><strong>{String(index + 1).padStart(2, '0')} · {clip.path?.split(/[\\/]/).pop()}</strong><button className="icon-button" aria-label={`删除片段 ${index + 1}`} disabled={busy} onClick={() => { setClips(rows => rows.filter((_, current) => current !== index)); setDirty(true); }}><Trash2 size={15} /></button></header><div className="timeline-fields">{[['start', '开始 / 秒', 0, 3600], ['sourceIn', '素材入点 / 秒', 0, 3600], ['duration', '保留时长 / 秒', 0.01, 3600], ['speed', '变速倍数', 0.25, 4], ['volume', '音量倍数', 0, 4], ['track', '轨道序号', 0, 100]].map(([key, label, min, max]) => <label key={key}>{label}<input type="number" aria-label={`片段 ${index + 1} ${label}`} min={min} max={max} step={key === 'track' ? 1 : 0.05} disabled={busy} value={clip[key] ?? (key === 'volume' || key === 'speed' ? 1 : 0)} onChange={event => update(index, key, Number(event.target.value))} /></label>)}</div>
       {clip.kind !== 'audio' && <div className="grading-controls"><label>数字运镜<select aria-label={`片段 ${index + 1} 数字运镜`} value={clip.motion?.type || ''} disabled={busy}
         onChange={event => updateMotion(index, event.target.value ? { type: event.target.value, amount: clip.motion?.amount ?? 0.12 } : null)}>
         <option value="">无运镜</option>
         <option value="zoom-in">推近 zoom-in</option><option value="zoom-out">拉远 zoom-out</option>
         <option value="pan-left">左摇 pan-left</option><option value="pan-right">右摇 pan-right</option>
         <option value="pan-up">上摇 pan-up</option><option value="pan-down">下摇 pan-down</option>
-      </select></label>{clip.motion && <label>幅度<input type="number" aria-label={`片段 ${index + 1} 运镜幅度`} min={0} max={0.5} step={0.02} value={clip.motion.amount ?? 0.12}
+      </select></label>{clip.motion && <label>幅度<input type="number" aria-label={`片段 ${index + 1} 运镜幅度`} min={0} max={0.5} step={0.02} disabled={busy} value={clip.motion.amount ?? 0.12}
         onChange={event => updateMotion(index, { ...clip.motion, amount: Number(event.target.value) })} /></label>}</div>}
       {clip.kind !== 'audio' && <GradingControls grading={clip.grading} look={look} presets={presets} disabled={busy} onChange={grading => updateGrading(index, grading)} />}
       {clip.kind !== 'audio' && <details className="lut-paths" open={Boolean(advanced[index])} onToggle={event => setAdvanced(current => ({ ...current, [index]: event.target.open }))}>
         <summary>高级：相机输入 LUT / 创意 LUT</summary>
         <div className="lut-fields">
           <label>相机输入 LUT（Log → 显示）<input type="text" aria-label={`片段 ${index + 1} 相机输入 LUT`} spellCheck={false} placeholder="D:\luts\camera-log.cube"
-            value={clip.inputLut || ''} onChange={event => updateLut(index, 'inputLut', event.target.value)} /></label>
+            disabled={busy} value={clip.inputLut || ''} onChange={event => updateLut(index, 'inputLut', event.target.value)} /></label>
           <label>创意 LUT（风格）<input type="text" aria-label={`片段 ${index + 1} 创意 LUT`} spellCheck={false} placeholder="D:\luts\creative-look.cube"
-            value={clip.lut || ''} onChange={event => updateLut(index, 'lut', event.target.value)} /></label>
+            disabled={busy} value={clip.lut || ''} onChange={event => updateLut(index, 'lut', event.target.value)} /></label>
         </div>
         <p className="muted">输入 LUT 用于相机 Log 还原，创意 LUT 叠加风格；两者都是本地 .cube 文件，保存时由服务端校验，预设调色不能替代 Log 还原。</p>
       </details>}
