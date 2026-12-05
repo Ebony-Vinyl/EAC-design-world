@@ -23,9 +23,22 @@
 | --- | --- | --- |
 | 0. Inventory and behavioral baseline | In progress | Three independent read-only audits; existing docs/history/CI inspected; build passed, 407 baseline tests passed / 13 skipped |
 | 1. Remove confirmed cycles and establish enforceable boundaries | Planned | Select smallest complete migration after baseline; add executable negative checks |
+| 1a. Version metadata authority | Complete | Runtime snapshot from package.json; failing-then-passing fixture; Node 22/26 focused checks and independent reload/packaging review |
 | 2. Consolidate proven duplicate business/infrastructure logic | Planned | Verify callers, establish regression cases, migrate and delete replacements |
 | 3. Independent review and three fresh-session planning trials | Planned | Use recent real requests; check chosen standard and forbidden alternatives |
 | 4. Final regression, before/after and remaining task review | Planned | Commit each effective batch separately; report only verified results |
+
+## Verified intermediate regression
+
+- Paths, version and initial guardrails: production build passed; full Node 22.23.5
+  suite passed, 443 tests / 430 passed / 0 failed / 13 skipped (67.34 seconds).
+  Evidence: `artifacts/architecture/batch1-{build,node22-tests}.log` and
+  `batch1-results.json`. Subsequent guardrail review added two combination cases;
+  all 19 guardrail tests passed and Node 22 architecture scan reported 82 modules,
+  439 imports, 0 cycles, 0 violations.
+- Initial inventory scope excluded Vite config and the not-yet-created checker/paths
+  modules. Raw before/after module or edge totals therefore are not a complexity
+  reduction claim; the confirmed comparable improvement is one cycle to zero.
 
 ## Operating loop
 

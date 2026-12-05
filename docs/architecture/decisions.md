@@ -30,3 +30,24 @@
   import regex is less reliable. Neither is needed for the current modules.
 - Acceptance: tests must prove legitimate imports pass and forbidden imports,
   cycles, and syntax errors fail; CI must run the check on every change.
+
+## ADR-003 — Package metadata owns the version; runtime keeps a snapshot
+
+- Date: 2026-12-05
+- Status: accepted after independent review
+- Context: package.json and a handwritten runtime literal both contained 0.6.1.
+  Maintenance intentionally distinguishes code already running from files installed
+  by an update, so reading the disk version on every access would break that contract.
+- Decision: `src/version.mjs` reads package.json once when evaluated and retains its
+  existing `VERSION` export. Existing callers and reload cache-purge behavior remain.
+  package-lock metadata is validated against package.json by the release test.
+- Alternatives rejected: a generated checked-in literal adds a generation/sync step;
+  a live getter falsely relabels running code after files change; moving JSON reads
+  to every caller duplicates snapshot timing and file-location rules.
+- Evidence: the new fixture failed on the old literal (0.6.1 instead of 9.8.7), then
+  passed after the change. Writing 9.8.8 leaves the cached import at 9.8.7; a new
+  process reads 9.8.8. Node 22 and 26 focused tests passed. Independent review checked
+  host, maintenance, updater, reload and packaging callers; no browser import chain.
+- Boundary: a missing or corrupt package.json fails first import, as an incomplete
+  installation should. Real Harness cache reload remains subject to optional host
+  dependencies; contract harness tests do not replace that integration.
