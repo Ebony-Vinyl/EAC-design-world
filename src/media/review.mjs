@@ -1,17 +1,13 @@
 import { basename, dirname, join, resolve } from 'node:path';
-import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
-import { probeMedia, runMediaProcess } from './index.mjs';
+import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { outputAliasesInput, probeMedia, runMediaProcess } from './index.mjs';
 
 export async function createReviewSheet({ path, outputPath, duration, signal }) {
   if (!Number.isFinite(duration) || duration <= 0 || duration > 3600) throw new Error('Review sheet requires a valid duration.');
   const source = resolve(path), output = resolve(outputPath);
   if (source === output) throw new Error('Review sheet must not replace source media.');
   signal?.throwIfAborted();
-  const [inputFile, outputFile] = await Promise.all([source, output].map(path => stat(path, { bigint: true }).catch(error => {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  })));
-  if (inputFile && outputFile && inputFile.dev === outputFile.dev && inputFile.ino === outputFile.ino) {
+  if (await outputAliasesInput(output, [source])) {
     throw new Error('Review sheet must not replace source media.');
   }
   signal?.throwIfAborted();

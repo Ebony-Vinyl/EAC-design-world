@@ -16,6 +16,7 @@ domain concepts or transport adapters must share one implementation.
 | Standalone UI HTTP calls | `ui/api.js` | UI uses its existing API helper; do not introduce a second fetch wrapper |
 | Browser discovery and launch flags | `src/browser.mjs` | Reuse platform discovery; do not hard-code a C-drive browser |
 | Media execution | `src/media/index.mjs`: `runMediaProcess` and documented media operations | Template/review callers reuse this runner; preserve argument arrays, abort, wait-for-close and explicit deadlines; format-specific capture/QA remains with each operation |
+| Existing media input/output identity | `src/media/index.mjs`: `outputAliasesInput` | Timeline and review share BigInt dev/ino comparison before probing/staging/encoding; only ENOENT is absence; caller path validation, diagnostics and cancellation stay local; this is a startup check, not protection against later external link replacement |
 | Review-sheet publication | `src/media/review.mjs`: `createReviewSheet` | Check existing input/output physical identity with BigInt dev/ino; stage in output directory, probe/decode, check abort, rename and clean up; publication is not a rollback transaction |
 | Color math / LUT validation | `src/media/grading.mjs` | Preserve color-science semantics; UI presentation is a separate concern |
 | Clip motion type, amount and defaults | `src/clip-motion.mjs`: `validateClipMotion` | Pure save/render contract; finite numeric amount 0..0.5, omitted default 0.12; engine validates without rewriting persisted metadata, renderer consumes normalized result |

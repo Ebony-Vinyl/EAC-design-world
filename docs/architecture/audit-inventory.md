@@ -101,6 +101,7 @@ libraries are outside the first-party cycle graph.
 | B19 | A 201-character design session cannot find the project it just created | Shared creation/query normalization; long/coerced/default/unbound-session tests | Fixed; independently reviewed |
 | B20 | Review sheet same-source guard misses case/junction/hardlink aliases | Windows case/junction reproduced source replacement; hardlink output alias also replaced; four identity tests first 1 passed / 3 failed, then all passed | Fixed; independently reviewed |
 | B21 | Windows desktop capture can publish less than the requested usable duration | Original API produced 0.1 seconds / one decoded frame for 0.3 seconds / 10fps; later original/STARTPTS same-input comparison both healthy; no failure input trace | Open; cause unknown, no validated production fix; A29 |
+| B22 | Timeline string-path checks miss physical output aliases of clip/music/voice inputs | Junction replaces source at final rename; hardlink replaces alias only; 19 new cases red 6/13 then 19/19 green; focused 117 passed / 2 skipped; independent source review and 49 read-only probes | Fixed; independently reviewed; A24 / ADR-015 |
 
 The catalog cycle is a confirmed dependency problem, **not a proven TDZ failure**.
 Both baseline import orders succeeded with 517 templates because the return edge

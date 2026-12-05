@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createWriteStream, existsSync } from 'node:fs';
-import { access, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -53,6 +53,14 @@ function filePath(value, name = 'path') {
     throw new TypeError(`${name} must be a nonempty filesystem path`);
   }
   return resolve(value);
+}
+
+export async function outputAliasesInput(output, inputs) {
+  const [target, ...sources] = await Promise.all([output, ...new Set(inputs)].map(path => stat(path, { bigint: true }).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  })));
+  return Boolean(target && sources.some(source => source && source.dev === target.dev && source.ino === target.ino));
 }
 
 function run(command, args, { signal, timeout = 120_000, maxBytes = 2 ** 20, onStdout, processTree = false, cwd } = {}) {
@@ -820,9 +828,10 @@ export async function renderTimeline({ project, outputPath, onProgress, signal }
   for (const [key, gain] of [['musicPath', 0.22], ['voicePath', 1]]) {
     if (project[key] !== undefined && project[key] !== null) external.push({ path: filePath(project[key], key), gain, key });
   }
-  for (const path of [...timeline.clips, ...external].map((item) => item.path)) {
-    const samePath = process.platform === 'win32' ? path.toLowerCase() === output.toLowerCase() : path === output;
-    if (samePath) throw new Error('Output must differ from every input path');
+  const inputs = [...timeline.clips, ...external].map((item) => item.path);
+  const samePath = inputs.some(path => process.platform === 'win32' ? path.toLowerCase() === output.toLowerCase() : path === output);
+  if (samePath || await outputAliasesInput(output, inputs)) throw new Error('Output must differ from every input path');
+  for (const path of inputs) {
     if (signal?.aborted) throw abortError();
     if (!media.has(path)) media.set(path, await probeMedia(path, { signal }));
   }

@@ -37,8 +37,9 @@
 | 2h. Explicit host data-root identity | Complete | Nine new cases first 4 passed / 5 failed, then 9/9 passed; focused 41 passed / 1 skip; independent 34 passed / 1 skip plus 11 HTTP probes; ADR-012 |
 | 2i. Shared media execution and review publication | Complete | Two private runners deleted; 21 tests independently passed on Node 22, including real Windows aliases, plus 18 identity/error/abort probes; integrated media/render/review 47/47 passed; ADR-013 |
 | 2j. Automatic behavioral CI discovery | Complete | All 59 files discovered versus 27 previously covered; independent safety/platform review and 12 skip-condition probes; Node 22 guardrails 22/22 passed; full export failure retained for diagnosis; ADR-014 |
-| 2. Consolidate proven duplicate business/infrastructure logic | Complete for bounded batches | Callers migrated and replaced implementations deleted in 2a–2i; remaining transaction/product work explicitly scoped in backlog |
-| 3. Independent review and three fresh-session planning trials | In progress at integration | Three new planning sessions selected existing authorities; four real violation probes rejected; per-batch reviews accepted; final CI/report review active |
+| 2k. Timeline/review physical input identity | Complete | One shared guard; 19 new cases red 6/13, green 19/19; Node 22 focused 117 passed / 2 skipped plus engine 3/3; independent source review and 49 read-only probes accepted; ADR-015 |
+| 2. Consolidate proven duplicate business/infrastructure logic | Complete for bounded batches | Callers migrated and replaced implementations deleted in 2a–2k; remaining transaction/product work explicitly scoped in backlog |
+| 3. Independent review and three fresh-session planning trials | Complete for this pass | Three new planning sessions selected existing authorities; four real violation probes rejected; implementation, CI and report reviews accepted; platform/transaction limits remain explicit |
 | 4. Final regression, before/after and remaining task review | In progress | Comparison/trials committed and independently reviewed; Node 22 screenshot and desktop-duration failures retained; bounded output-alias follow-up active |
 
 ## Deliverable index
@@ -52,6 +53,18 @@
 
 ## Final integration evidence
 
+- After B22's shared identity change, production build and architecture checks
+  passed again: 83 modules, 440 imports, 0 cycles, 0 violations. Node 22.23.5
+  architecture/path regressions passed 22/22 with no skips. Evidence:
+  artifacts/architecture/closure-{build.log,architecture.log,build-result.json}
+  and closure-node22-guardrails.log. These focused checks are not a full-suite pass.
+- B22 independent review accepted the exact source/test diff and ran 49 read-only
+  Node 22 probes: 16 existing-file identities, 17 helper boundaries and 16 isolated
+  entry checks. The reviewer's first adapter attempt stopped; only remaining entry
+  checks resumed after its correction. No media process or independent 40-test
+  suite was run by that reviewer. The implementation's existing focused log
+  genuinely contains all 40 publication tests passing and is attributed to that
+  run, not relabeled as independent execution.
 - Clean npm install passed (180 packages); production build passed. The existing
   esbuild lifecycle-approval notice remains an environment notice; the actual
   build succeeded. No dependency or vendor changes were made.
@@ -135,6 +148,7 @@ checks. The last documentation batch records cross-batch evidence and limits.
 | `dded4ee` | Shared media runner and staged review publication |
 | `bfd6ba2` | Automatic full-suite CI discovery and explicit platform boundaries |
 | `2d9d29c` | Independently checked comparisons, ownership inventory and fresh Agent trials |
+| `b3c534e` | Capture/export assertion context and retained unresolved diagnosis evidence |
 
 ## Operating loop
 

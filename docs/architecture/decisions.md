@@ -287,3 +287,43 @@
 - Boundaries: no macOS or GitHub Actions run was performed here. Real DSH, local
   ASR and optional vendor skips remain explicit. A 20-minute hosted-run budget is
   configured, not proved sufficient by this local Windows review.
+
+## ADR-015 — Timeline and review share physical source identity protection
+
+- Date: 2026-12-05
+- Status: accepted after independent source review and 49 read-only probes
+- Context: timeline's existing Windows case-aware path comparison does not detect
+  directory aliases or hardlinks. Staging protects inputs during encoding but a
+  final rename through a junction can still replace the source entry. A hardlink
+  output is different: rename leaves source bytes intact and replaces the alias.
+  Junction rejection preserves the existing source-protection intent. Hardlink
+  rejection explicitly tightens timeline's boundary to the physical identity
+  rule already used by review; it is not claimed to repair hardlink source-byte loss.
+- Decision: reuse one small outputAliasesInput helper in the existing media module
+  for timeline and review. Compare stat bigint dev/ino and ignore only ENOENT.
+  Keep caller-specific validation, same-path rules, errors and cancellation.
+  Timeline checks all video/audio/image clip, music and voice input paths before
+  any probe, staging directory or encoder. Review's duplicate stat comparison is
+  removed. No new module, generic transaction layer or production option is added.
+- Alternatives rejected: lowercase strings cannot identify junctions; realpath
+  does not identify hardlinks; content hashes conflate distinct files with equal
+  bytes; staging alone still replaces the source at publication. Do not change
+  encoding, output lifecycle, cancellation or rename behavior to mask identity.
+- Evidence: disposable real Windows diagnosis on Node v26.7.0 captured hashes and
+  file identity at process spawn/close and after publication. Same spelling was
+  rejected; junction source bytes survived encoding and changed at rename;
+  hardlink source bytes survived while the alias was replaced. Separate FFmpeg
+  direct-output probes demonstrated why its own string check is not sufficient.
+  The Node 22.23.5 regression group first passed 6 / failed 13, then passed all 19
+  new cases. Seven focused files passed 117 / skipped 2, failed 0 (119 total);
+  engine queue/produce/missing-input checks passed 3/3. Different-inode equal-byte
+  targets and separate entries under aliased directories still render normally.
+  Independent review accepted the exact diff and completed 49 Node 22 read-only
+  checks (16 identities / 17 helper boundaries / 16 isolated entry checks), without
+  media processes. Its initial adapter attempt stopped and only remaining checks
+  resumed after correction. It inspected, but did not rerun, the 40-test publication
+  result inside the focused log; no independent media-suite execution is claimed.
+- Boundaries: identity is checked at startup and cannot prevent external link
+  replacement after that check. Other platforms and network filesystem identity
+  are not established by these Windows results. B21's intermittent short desktop
+  capture and A28's screenshot failure remain separate unresolved issues.
