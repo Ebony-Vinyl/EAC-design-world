@@ -38,9 +38,10 @@
 | 2i. Shared media execution and review publication | Complete | Two private runners deleted; 21 tests independently passed on Node 22, including real Windows aliases, plus 18 identity/error/abort probes; integrated media/render/review 47/47 passed; ADR-013 |
 | 2j. Automatic behavioral CI discovery | Complete | All 59 files discovered versus 27 previously covered; independent safety/platform review and 12 skip-condition probes; Node 22 guardrails 22/22 passed; full export failure retained for diagnosis; ADR-014 |
 | 2k. Timeline/review physical input identity | Complete | One shared guard; 19 new cases red 6/13, green 19/19; Node 22 focused 117 passed / 2 skipped plus engine 3/3; independent source review and 49 read-only probes accepted; ADR-015 |
+| 2l. Generation-aware cancellation-test ancestry | Complete | One deterministic red case then identity and original real browser-cancel checks passed 3/3; independent review accepted after 133 memory checks and CIM serialization sampling; production unchanged; ADR-016 |
 | 2. Consolidate proven duplicate business/infrastructure logic | Complete for bounded batches | Callers migrated and replaced implementations deleted in 2a–2k; remaining transaction/product work explicitly scoped in backlog |
-| 3. Independent review and three fresh-session planning trials | Complete for this pass | Three new planning sessions selected existing authorities; four real violation probes rejected; implementation, CI and report reviews accepted; platform/transaction limits remain explicit |
-| 4. Final regression, before/after and remaining task review | In progress | Comparison/trials committed and independently reviewed; Node 22 screenshot and desktop-duration failures retained; bounded output-alias follow-up active |
+| 3. Independent review and three fresh-session planning trials | Complete for this pass | Three new planning sessions and four actual rejection probes complete; product, CI, report and test-infrastructure reviews accepted; platform/transaction limits explicit |
+| 4. Final regression, before/after and remaining task review | In progress | Post-B22 runs retained; A30 accepted after red/green and independent checks; final uninstrumented full suites next, without claiming prior capture issues fixed |
 
 ## Deliverable index
 
@@ -114,6 +115,26 @@
 - Export's existing success assertion now includes the requested format in its
   failure message. Along with the desktop duration message, this changes only
   diagnostics; no test condition, retry, timeout or production behavior changed.
+- Post-B22 uninstrumented full runs at a269762 completed sequentially. Node
+  22.23.5 serial: 527 tests, 513 passed, 1 failed, 13 skipped (162.04 seconds).
+  Node v26.7.0 npm test: 527 tests, 514 passed, 0 failed, 13 skipped (79.50 seconds).
+  The sole Node 22 failure was the browser-cancellation ownership assertion.
+  Its alleged remaining child PID 3980 was an adb process created at 17:55:19,
+  predating the suite's 18:48:59 start. The process remained intact after focused
+  validation. This proves that PID was not a child of this recording; it does not
+  establish a production cancellation leak. Evidence: closure-node22-{tests.log,
+  result.json}, closure-npm-{tests.log,result.json}, process-identity-observation.json.
+- A30 corrects only that test's process-tree observation. Exact UTC birth ticks
+  reject older generations linked by reused parent IDs; missing times fail rather
+  than silently pass. A one-tick stale-generation fixture failed with the original
+  traversal, then both new pure cases plus the existing real capture cancellation
+  passed 3/3 on Node 22. Logs: process-identity-{red,green}.log. No production kill
+  behavior, exit assertion, timeout or retry was weakened.
+- A30 independent review accepted after 133 Node 22 memory checks, including 120
+  snapshot permutations, and native read-only CIM serialization sampling. It did
+  not rerun the browser test or either full suite. The original failed snapshot
+  was not retained, so PID 4816's exact role cannot be reconstructed; the earlier
+  birth of adb and the stale-generation counterexample establish the test defect.
 
 ## Verified intermediate regression
 
@@ -149,6 +170,7 @@ checks. The last documentation batch records cross-batch evidence and limits.
 | `bfd6ba2` | Automatic full-suite CI discovery and explicit platform boundaries |
 | `2d9d29c` | Independently checked comparisons, ownership inventory and fresh Agent trials |
 | `b3c534e` | Capture/export assertion context and retained unresolved diagnosis evidence |
+| `a269762` | Shared physical source identity, timeline input protection and 19 regressions |
 
 ## Operating loop
 

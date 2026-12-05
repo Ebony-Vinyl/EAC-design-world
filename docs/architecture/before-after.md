@@ -23,6 +23,7 @@
 | 本地服务身份 | MCP 已有 1 个 verifier；host 复用只检查 health/version，忽略显式 dataDir | 仍是 1 个 verifyLocalService；host 的显式目录分支复用它及 request 注入 | plugin/local-mcp/platform-paths 的真实 HTTP、目录/junction、错误码和 remote close | 明确指定的数据/安装根不匹配会拒绝复用；旧服务错误政策和远程所有权保留 |
 | Stock 缓存取消 | 1 份 checkAbort，但位于缓存读取之后 | 仍用原检查，移到 hit/miss 之前；无新缓存抽象 | providers 的已取消 hit/miss、fetch 次数和缓存保持测试 | 已取消调用不再以缓存命中返回成功；正常缓存继续可用 |
 | 架构与 CI | 无自动层次/循环门禁；CI 仅覆盖当前 59 个测试文件中的 27 个 | 复用 esbuild parser/resolver 的检查器与负例；Windows/macOS 自动发现所有 tests/*.test.mjs | check:architecture、architecture.test、push/PR workflow | 循环、跨层/浏览器后端依赖、解析/大小写/路径逃逸等违规会失败；补入其余 32 个文件，新增回归也不再漏名单 |
+| 取消验收的进程归属 | 1 个测试只串父 PID，不区分复用代次，曾把测试启动前的 adb 误当浏览器后代 | 仍为 1 条归属规则；CIM 提供 UTC 创建 ticks，私有纯函数用 BigInt 比较父子代次 | 一 tick 精度的旧代次反例、真实新子孙及缺失时间负例；原真实浏览器取消测试 | 排除已确认的旧代次误归属，真实后代仍必须退出；不改变生产终止逻辑、不延长等待、不减少断言 |
 
 “一份”不适用于不同语义。视频 Store 与 DesignStore 仍为两种持久化模型；
 HTTP、MCP、native 三种 transport 和各内容来源适配器继续保留。
@@ -57,6 +58,9 @@ macOS 设备枚举最长 15 秒同步阻塞，以及身份检查后外部并发�
 随后通过原始 API 单次复现了 0.3 秒 / 10fps 请求只产生 0.1 秒 / 一帧输出，
 因此另列为 B21。独立解码确认输出缺帧；随后原 filter 与 STARTPTS 同源对照
 都正常，尚无已验证修法。只补充断言的实际时长诊断，没有修改采集行为或边界。
+
+另修正了测试设施问题 A30：旧父 PID 关联把测试前已启动的 adb.exe 算进浏览器树。
+它不计入上述产品 bug 数，也没有被包装成生产进程泄漏修复。
 
 ## 验证入口与结果解释
 

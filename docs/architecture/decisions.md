@@ -327,3 +327,36 @@
   replacement after that check. Other platforms and network filesystem identity
   are not established by these Windows results. B21's intermittent short desktop
   capture and A28's screenshot failure remain separate unresolved issues.
+
+## ADR-016 — Cancellation-test ancestry includes the parent's PID generation
+
+- Date: 2026-12-05
+- Status: accepted after independent source/CIM review and 133 memory checks
+- Context: the post-B22 Node 22 full run failed the assertion that PID 3980 had
+  exited. Native inspection identified adb.exe born at 17:55:19, before the suite
+  started at 18:48:59 on 2026-12-05. Parent-PID-only traversal can join a historical
+  child to a later process reusing its parent's PID. The failed full snapshot was
+  not retained, so PID 4816's exact role is unknown; adb's birth and a deterministic
+  stale-generation counterexample establish the observation defect. This failure
+  is not evidence that this capture leaked an Edge descendant.
+- Decision: the same CIM query supplies IDs, parent IDs, exact UTC creation ticks
+  as strings and the existing root-path match. One private pure selector retains
+  the original recursive closure, accepting an ancestry edge only when the child
+  is not older than the observed parent. BigInt preserves one-tick differences.
+  Relevant missing creation times fail explicitly. The return remains a PID array;
+  genuine-descendant exit assertions and production termination are unchanged.
+- Alternatives rejected: ignore adb by name/PID, wait longer for the unrelated
+  process, weaken the descendant assertion, or change browser shutdown without
+  evidence of an owned process leak. The pure selector makes the actual rule
+  testable without constructing or terminating a user's process tree.
+- Evidence: the original traversal failed the new stale-parent fixture. The fixed
+  selector's generation/descendant case and missing-time case plus the unchanged
+  real launch/active-capture cancellation test passed 3/3 on Node 22.23.5. The
+  retained observation after that test still shows the original adb creation time.
+  Independent review completed 133 Node 22 memory checks (120 snapshot orders)
+  and native CIM sampling, confirming DateTime -> UTC Int64 ticks -> JSON string
+  retains exact precision. It did not repeat real media or full-suite execution.
+- Boundaries: this corrects ancestry in a test snapshot, not a production process
+  security primitive. The existing final liveness assertion still checks captured
+  PIDs; no universal claim about PID reuse after the snapshot is introduced.
+  B21 short desktop recordings and A28 screenshot failures remain unresolved.

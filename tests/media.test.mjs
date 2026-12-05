@@ -97,27 +97,61 @@ async function nestedFile(directory, predicate) {
   return null;
 }
 
+function processTree(snapshot) {
+  const byId = new Map(snapshot.map(item => [item.id, item]));
+  const ids = new Set(snapshot.filter(item => item.matchesRoot).map(item => item.id));
+  let changed;
+  do {
+    changed = false;
+    for (const item of snapshot) {
+      if (ids.has(item.parentId) && !ids.has(item.id)) {
+        const parent = byId.get(item.parentId);
+        if (!parent.created || !item.created) throw new Error('Cannot verify process creation time');
+        if (BigInt(item.created) < BigInt(parent.created)) continue;
+        ids.add(item.id);
+        changed = true;
+      }
+    }
+  } while (changed);
+  return [...ids];
+}
+
 async function windowsProcessTree(root) {
   const script = `
     $root = '${root.replaceAll("'", "''")}'
-    $all = @(Get-CimInstance Win32_Process)
-    $ids = New-Object 'System.Collections.Generic.HashSet[int]'
-    foreach ($item in $all) {
-      if ($item.CommandLine -and $item.CommandLine.Contains($root)) { [void]$ids.Add([int]$item.ProcessId) }
-    }
-    do {
-      $changed = $false
-      foreach ($item in $all) {
-        if ($ids.Contains([int]$item.ParentProcessId) -and $ids.Add([int]$item.ProcessId)) { $changed = $true }
+    @(Get-CimInstance Win32_Process | ForEach-Object {
+      [pscustomobject]@{
+        id = [int]$_.ProcessId
+        parentId = [int]$_.ParentProcessId
+        created = if ($_.CreationDate) { $_.CreationDate.ToUniversalTime().Ticks.ToString() } else { $null }
+        matchesRoot = [bool]($_.CommandLine -and $_.CommandLine.Contains($root))
       }
-    } while ($changed)
-    @($ids) | ConvertTo-Json -Compress
+    }) | ConvertTo-Json -Compress
   `;
   const result = await command('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive',
     '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]);
   const parsed = JSON.parse(result.toString('utf8').trim() || '[]');
-  return Array.isArray(parsed) ? parsed : [parsed];
+  return processTree(Array.isArray(parsed) ? parsed : [parsed]);
 }
+
+test('process ancestry excludes children from an earlier parent PID generation', () => {
+  const snapshot = [
+    { id: 2, parentId: 1, created: '638000000000000001', matchesRoot: false },
+    { id: 4, parentId: 3, created: '638000000000000004', matchesRoot: false },
+    { id: 5, parentId: 3, created: '638000000000000001', matchesRoot: false },
+    { id: 1, parentId: 0, created: '638000000000000002', matchesRoot: true },
+    { id: 3, parentId: 1, created: '638000000000000003', matchesRoot: false },
+    { id: 6, parentId: 9, created: '638000000000000005', matchesRoot: false },
+  ];
+  assert.deepEqual(processTree(snapshot).sort((a, b) => a - b), [1, 3, 4]);
+});
+
+test('process ancestry rejects missing creation times instead of claiming a clean tree', () => {
+  const parent = { id: 1, parentId: 0, created: '638000000000000002', matchesRoot: true };
+  const child = { id: 2, parentId: 1, created: '638000000000000003', matchesRoot: false };
+  assert.throws(() => processTree([{ ...parent, created: null }, child]), /process creation time/);
+  assert.throws(() => processTree([parent, { ...child, created: null }]), /process creation time/);
+});
 
 function fixture(args) {
   return command('ffmpeg', ['-hide_banner', '-nostdin', '-y', '-v', 'error', ...args]);

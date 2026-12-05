@@ -119,3 +119,14 @@ Excluded findings: probeMedia already provides top-level duration (no narration
 duration bug); the public grading signature intentionally excludes edit structure;
 cache reuse after removing credentials contains public stock metadata, not proven
 credential disclosure; the catalog cycle was not a reproduced TDZ crash.
+
+## Validation defects kept separate from product findings
+
+A30 is a test-observation defect, not evidence of a product browser-process leak.
+The post-B22 Node 22 full run flagged PID 3980 after cancellation. Native inspection
+identified adb.exe created at 17:55:19, before that full run began at 18:48:59 on
+2026-12-05. The old test connected parent IDs without checking their generation.
+Its new selection rule uses exact creation ticks; a stale-parent fixture failed
+first, then two identity cases and the existing real cancellation test passed.
+Production termination and the requirement that genuine descendants exit are
+unchanged. A30 does not increase the B01–B22 product-bug count; see ADR-016.
