@@ -24,6 +24,7 @@ domain concepts or transport adapters must share one implementation.
 | Local MCP service lifecycle and identity | `src/local-runtime.mjs` | Reuse matching installations/data roots only; never attach to a foreign process |
 | Version metadata | `package.json` -> `src/version.mjs`: `VERSION` | Capture the running version once at module load; maintenance separately reads the installed disk version; lock metadata is generated, not a second authority |
 | Signed package update and rollback | `src/maintenance-updater.mjs` | Reuse signature/protected-path/backup verification; preserve legacy update contracts |
+| Maintenance settings and announcement wiring | `src/maintenance.mjs`, `src/maintenance-feed.mjs` | Validate a complete next settings value, persist before publishing, then sync watcher; pass the existing injected fetch to the feed |
 | UI dialogs | `ui/Dialog.jsx` | Reuse the existing native UI primitive and accessibility behavior |
 | Browser result/file links and request errors | `ui/api.js` | Keep file URL encoding, download flags, warning extraction and HTTP errors here |
 | Unsaved video timeline | `ui/TimelineEditor.jsx` | Component owns draft/baseRevision; lock every draft mutation and clear active drag while saving; engine/Store own accepted revisions; head trim converts timeline delta to source seconds using gesture-start speed |

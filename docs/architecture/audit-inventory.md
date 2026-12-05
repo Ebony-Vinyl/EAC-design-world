@@ -63,9 +63,33 @@ libraries are outside the first-party cycle graph.
 | B04 | Canvas/design routes execute parent workspace polling/library effects | Real-browser fetch log and clock confirm route-local polling/catalog loads | Fixed; independently reviewed |
 | B05 | Explicit disabled=false/undefined overrides busy at two button helpers | Actual JSX helper combinations and delayed settings PUT; 10 focused tests passed | Fixed; independently reviewed |
 | B06 | Runtime version can drift from package metadata if only package is bumped | Snapshot fixture, cached/restarted semantics and independent packaging/reload review | Fixed; independently reviewed |
+| B07 | Maintenance settings reject a later field after changing earlier fields in memory | Seven failing-then-passing entry cases, real files and separate write/rename fault injection | Fixed; independently reviewed |
+| B08 | Maintenance entry ignores the injected announcement-feed fetch implementation | Entry-level refresh, coalescing, disk cache and failed refresh preservation | Fixed; independently reviewed |
+| B09 | Template encoder duplicates media runner and has no encoding deadline | Private spawn/once compared with runMediaProcess | Implementation in progress |
+| B10 | Review-sheet failure/cancellation can overwrite an existing final output | Direct ffmpeg -y publication; add staged-output failure/cancel tests | Implementation in progress |
+| B11 | Engine accepts coerced motion amounts that the renderer rejects | Original-function audit; string/null/boolean amount accepted before strict renderer | Implementation under independent review |
+| B12 | Historical artifact reads return the current artifact kind after a cross-type save | Original DesignStore reproduction: SVG r1 content labelled HTML after r2 | Implementation in progress |
+| B13 | Harness host ignores explicitly configured dataDir when reusing a service | Dependency-injected activate accepted another data root after health-only request | Implementation in progress |
+| B14 | Engine operation admitted before close can write after its data lock is released | Original engine functions with deferred template resolution and mocked I/O | Open; admission/drain protocol required |
+| B15 | Failed project persistence leaves mutated memory that a later unrelated save commits | Store rename failure injection; revision advanced despite API rejection | Open; serialized commit/publication protocol required |
+| B16 | Orphan immutable revision file blocks the next save after restart | DesignStore file succeeds, manifest rename fails, restart then EEXIST | Open; restart/fault recovery protocol required |
+| B17 | Background compose/download can replace newer human music selection | Deferred compose plus manual replacement/offset; completion overwrites both | Open; field-specific commit policy required |
+| B18 | Cached stock search succeeds despite an already-aborted signal | New cached/miss regression fails before moving existing abort check | Implementation under independent review |
+| B19 | A 201-character design session cannot find the project it just created | Creation truncates to 200; state lookup used the original query | Implementation in progress |
 
 The catalog cycle is a confirmed dependency problem, **not a proven TDZ failure**.
 Both baseline import orders succeeded with 517 templates because the return edge
 uses dynamic import. Regression tests retain both orders and shared library identity.
 Guardrail defects found during independent review belong to the new tooling batch,
 not to the product's baseline bug count.
+
+B14–B17 audit reproductions execute original code with controlled I/O/process stubs;
+they do not establish real-filesystem recovery or real-host shutdown acceptance.
+Keep asset-analysis merges, user-selected music replacement, rendered snapshot
+publication and immutable artifact commits distinct; a blanket revision check or
+whole-state rollback can lose unrelated concurrent changes.
+
+Excluded findings: probeMedia already provides top-level duration (no narration
+duration bug); the public grading signature intentionally excludes edit structure;
+cache reuse after removing credentials contains public stock metadata, not proven
+credential disclosure; the catalog cycle was not a reproduced TDZ crash.

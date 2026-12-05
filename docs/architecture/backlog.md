@@ -15,13 +15,24 @@ the old implementation has gone, checks pass, and the result is independently re
 | A08 | P1 / done | Timeline save erased in-flight edits; speed-aware head trim was wrong | Busy locks drafts and cancels old drag; source/timeline conversion; 14 browser tests passed and independent 57-assertion review; ADR-006 |
 | A09 | P1 / ready | HTTP preview duplicates shared CSP with arbitrary loopback ports | Delete private policy; actual HTTP/resource regression; preserve optional asset base and opaque origins |
 | A10 | P2 / done | Canvas/design ran parent workspace effects; busy props overrode disabled | Root route dispatch; canvas omits templates; 10 focused tests passed; independent review; ADR-005 |
-| A11 | P1 / ready | Maintenance settings partially mutate before a later validation fails; feed ignores injected fetch | Validate all settings then commit; wire existing feed dependency; entry-level rejection/injection tests |
+| A11 | P1 / done | Maintenance settings partially mutated before validation failed; feed ignored injected fetch | Validate next, persist, publish, then sync watcher; existing feed injection; seven regressions and independent review; ADR-007 |
 | A12 | P1 / ready | Template encoder has a private process runner; review sheet writes final target directly | Reuse media runner with explicit deadlines; staged/validated publish; preserve old output on failure/cancel |
 | A13 | P2 / investigate separately | Remote/local updater transactions repeat lock/backup/install/rollback flow | Keep remote manifest recheck timing, signed versus trusted-local distinction and recovery receipts; avoid nested locks |
 | A14 | P1 / unconfirmed | Two dead-lock reclaimers may remove a newly claimed lock | First establish controlled multi-process reproduction; do not rewrite lock ownership based on static suspicion |
 | A15 | P2 / planned | Some smoke/verification browser discovery differs from production helper | Inspect each intended browser contract before migration; no blanket replacement |
+| A16 | P1 / in progress | Engine motion amount coercion accepts values rejected during rendering | One pure rule shared by save/render; preserve other scalar and persisted default behavior; B11 |
+| A17 | P1 / in progress | Historical revision type follows current artifact; long session keys drift | Infer kind from immutable revision path; one session normalization; preserve old manifests; B12/B19 |
+| A18 | P1 / in progress | Host reuse ignores an explicitly configured data root | Reuse existing identity verification; preserve default unconfigured reuse and remote ownership; B13 |
+| A19 | P1 / bounded follow-up | Admitted async engine writes can outlive close and lock release | First add actual lock/write ordering regression; drain admitted writes before flush/release; B14 |
+| A20 | P1 / bounded follow-up | Failed Store save leaves changed memory publishable by a later save | Fault/restart/concurrent-write baselines, then serialize commit and memory publication; never blind whole-state rollback; B15 |
+| A21 | P1 / bounded follow-up | Orphan immutable revision files cause EEXIST after restart | Preserve wx and immutable history; design a compensation/recovery protocol tested across manifest failure/restart; B16 |
+| A22 | P1 / policy decision | A background music job overwrites later human music selection | Proposed human-selection-wins field comparison at commit; include compose and stock setAsMusic, not whole-project revision; B17 |
+| A23 | P2 / in review | Stock search checks cancellation only after cache lookup | Move the existing abort check before both cache paths; UI cancellation propagation remains a separate feature; B18 |
 
 ## Requires confirmation
 
-No product decision has yet been identified. Add concrete questions here only when
-code and callers establish that a safe behavior-preserving choice is unavailable.
+The proposed A22 human-selection-wins behavior needs a product decision because it
+changes automatic assignment semantics. Keep generated files even when assignment
+is declined. Default host reuse without an explicit dataDir remains unchanged;
+unifying the standalone/Harness and MCP default directories is a separate product
+decision and is not necessary to protect an explicit directory.

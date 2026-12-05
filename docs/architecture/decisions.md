@@ -120,3 +120,22 @@
   architecture checks passed. Independent review added 57 direct assertions.
 - Boundary: project switching and an external revision after save acceptance were
   checked through callers, not new browser cases. No persistence format changed.
+
+## ADR-007 — Validate and persist maintenance settings before publishing them
+
+- Date: 2026-12-05
+- Status: accepted after independent entry/caller review
+- Decision: build next from current settings, validate every requested field, write
+  and rename synchronously, publish the settings binding, then synchronize watcher.
+  Feed/updater retain their existing settings getters. Forward fetchImpl to the
+  existing AnnouncementFeed instead of adding a second network abstraction.
+- Alternatives rejected: mutate then roll back adds a failure path; a generalized
+  settings transaction framework or extra lock is unnecessary in this synchronous
+  no-await commit section. Same-instance acknowledgement updates retain all fields.
+- Evidence: seven new regressions failed first; all 11 entry tests then passed.
+  Implementation focused run: 70 passed / 5 host-dependent skips. Integrated
+  maintenance/http/feed/reload run: 38 passed / 5 skipped. Independent review
+  checked closures, timer reads, persistence faults and watcher failure behavior.
+- Boundaries: native watcher failure still logs a warning and can report watching
+  despite no effective listener. Acknowledge write failures, orphan temp cleanup
+  and cross-process serialization are separate pre-existing issues.

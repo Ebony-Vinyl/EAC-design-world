@@ -26,6 +26,7 @@
 | 1a. Version metadata authority | Complete | Runtime snapshot from package.json; failing-then-passing fixture; Node 22/26 focused checks and independent reload/packaging review |
 | 2a. UI request ownership and busy controls | Complete | Three new tests failed first; production build and 10 focused tests passed; independent route/helper review; ADR-005 |
 | 2b. Timeline draft and speed-aware head trim | Complete | New cases first 1 passed / 5 failed, then all 14 export/UI tests passed on Node 22; build/architecture passed; independent review plus 57 assertions; ADR-006 |
+| 2c. Maintenance settings and feed wiring | Complete | Seven new entry regressions failed first, then 11/11 passed; implementation focused 70 passed / 5 skipped; integrated 38 passed / 5 skipped; independent failure/timer review; ADR-007 |
 | 2. Consolidate proven duplicate business/infrastructure logic | Planned | Verify callers, establish regression cases, migrate and delete replacements |
 | 3. Independent review and three fresh-session planning trials | Planned | Use recent real requests; check chosen standard and forbidden alternatives |
 | 4. Final regression, before/after and remaining task review | Planned | Commit each effective batch separately; report only verified results |
