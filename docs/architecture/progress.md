@@ -33,13 +33,13 @@
 | 2d. Shared HTTP/browser preview policy | Complete | Private CSP removed; implementation 39 passed / 2 optional skips; independent Edge old/new failure proof plus 13 passed / 1 skip; ADR-008 |
 | 2e. Shared clip-motion contract | Complete | Save/render regression failed first; combined professional/provider/render-motion 49 passed; independent 118-case old-renderer equivalence review; ADR-009 |
 | 2f. Provider cancellation before cache | Complete | New cached-hit regression failed first; combined 49 tests passed; independent real-provider-function cache/cancellation checks; ADR-010 |
-| 2g. Historical artifact kind and session normalization | Complete | Five regressions failed first; independent old-generator manifest review; integrated 23 tests had 22 passed / 1 screenshot protocol failure, isolated export recheck 3/3 passed; final suite pending; ADR-011 |
+| 2g. Historical artifact kind and session normalization | Complete | Five regressions failed first; independent old-generator manifest review; 23-test integration had one screenshot protocol failure; isolated export 3/3 and local npm suite passed, original failure retained as A28; ADR-011 |
 | 2h. Explicit host data-root identity | Complete | Nine new cases first 4 passed / 5 failed, then 9/9 passed; focused 41 passed / 1 skip; independent 34 passed / 1 skip plus 11 HTTP probes; ADR-012 |
 | 2i. Shared media execution and review publication | Complete | Two private runners deleted; 21 tests independently passed on Node 22, including real Windows aliases, plus 18 identity/error/abort probes; integrated media/render/review 47/47 passed; ADR-013 |
 | 2j. Automatic behavioral CI discovery | Complete | All 59 files discovered versus 27 previously covered; independent safety/platform review and 12 skip-condition probes; Node 22 guardrails 22/22 passed; full export failure retained for diagnosis; ADR-014 |
 | 2. Consolidate proven duplicate business/infrastructure logic | Complete for bounded batches | Callers migrated and replaced implementations deleted in 2a–2i; remaining transaction/product work explicitly scoped in backlog |
 | 3. Independent review and three fresh-session planning trials | In progress at integration | Three new planning sessions selected existing authorities; four real violation probes rejected; per-batch reviews accepted; final CI/report review active |
-| 4. Final regression, before/after and remaining task review | In progress | First full Node 22 attempt exposed one deck screenshot failure; retained evidence and active diagnosis; before/after report drafted |
+| 4. Final regression, before/after and remaining task review | In progress | Comparison/trials committed and independently reviewed; Node 22 screenshot and desktop-duration failures retained; bounded output-alias follow-up active |
 
 ## Deliverable index
 
@@ -89,7 +89,18 @@
   0.3 seconds / 10fps. It reproduced a 0.1-second, one-frame video; FFprobe's
   decoded frame count agreed. The retained output and report are under
   artifacts/architecture/desktop-duration-diagnostic/. This establishes a real
-  duration defect for that Windows capture, not its root cause yet; A29 is active.
+  duration defect for that Windows capture, not its root cause.
+- Independent desktop diagnosis confirmed the original output has one packet and
+  one decoded frame. One instrumented original-API capture and one same-input
+  original-filter/STARTPTS split comparison were both healthy at 0.3 seconds /
+  three decoded frames. The healthy input was already normalized to zero before
+  the filter; this does not prove what occurred in the failed capture. No
+  timestamp/filter/encoding workaround was justified or applied. A29/B21 remains
+  open; the unchanged test bounds now print the observed duration if they fail.
+  Full evidence is desktop-duration-diagnostic/agent-{findings.md,summary.json}.
+- Export's existing success assertion now includes the requested format in its
+  failure message. Along with the desktop duration message, this changes only
+  diagnostics; no test condition, retry, timeout or production behavior changed.
 
 ## Verified intermediate regression
 
@@ -123,6 +134,7 @@ checks. The last documentation batch records cross-batch evidence and limits.
 | `8b8825a` | Explicit host data-root identity verification |
 | `dded4ee` | Shared media runner and staged review publication |
 | `bfd6ba2` | Automatic full-suite CI discovery and explicit platform boundaries |
+| `2d9d29c` | Independently checked comparisons, ownership inventory and fresh Agent trials |
 
 ## Operating loop
 

@@ -100,7 +100,7 @@ libraries are outside the first-party cycle graph.
 | B18 | Cached stock search succeeds despite an already-aborted signal | Failing-then-passing cache-hit/miss test; one fetch and cache preservation independently checked | Fixed; independently reviewed |
 | B19 | A 201-character design session cannot find the project it just created | Shared creation/query normalization; long/coerced/default/unbound-session tests | Fixed; independently reviewed |
 | B20 | Review sheet same-source guard misses case/junction/hardlink aliases | Windows case/junction reproduced source replacement; hardlink output alias also replaced; four identity tests first 1 passed / 3 failed, then all passed | Fixed; independently reviewed |
-| B21 | Windows desktop capture can publish less than the requested usable duration | Original recordDesktop API at 0.3 seconds / 10fps produced 0.1 seconds and one decoded frame; output/report retained | Open; bounded timestamp diagnosis active, A29 |
+| B21 | Windows desktop capture can publish less than the requested usable duration | Original API produced 0.1 seconds / one decoded frame for 0.3 seconds / 10fps; later original/STARTPTS same-input comparison both healthy; no failure input trace | Open; cause unknown, no validated production fix; A29 |
 
 The catalog cycle is a confirmed dependency problem, **not a proven TDZ failure**.
 Both baseline import orders succeeded with 517 templates because the return edge

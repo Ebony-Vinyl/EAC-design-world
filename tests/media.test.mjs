@@ -628,7 +628,7 @@ test('Windows desktop capture produces actual frames', { skip: process.platform 
   const result = await recordDesktop({ outputPath: join(directory, 'desktop.mp4'), duration: 0.3, fps: 10 });
   assert.equal(result.hasVideo, true);
   assert.ok(result.width >= 320);
-  assert.ok(result.duration >= 0.2 && result.duration < 2);
+  assert.ok(result.duration >= 0.2 && result.duration < 2, `Requested 0.3s at 10fps; recorded ${result.duration}s`);
 });
 
 test('macOS desktop capture produces actual frames', {

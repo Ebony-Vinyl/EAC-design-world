@@ -17,7 +17,7 @@ test('real HTML deck exports PDF, PNG and a two-slide PowerPoint with explicit i
     const artifact = await engine.handle('design_artifact_save', { projectId: project.id, name: '演示稿.html', content: '<!doctype html><style>body{margin:0}.slide{width:1280px;height:720px;background:#227b70;color:white;font:64px system-ui}</style><section class="slide">One</section><section class="slide" style="background:#222">Two</section>' });
     for (const format of ['pdf', 'png', 'pptx']) {
       const response = await fetch(`${app.url}/api/design/artifacts/${artifact.id}/export/${format}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ revision: 1 }) });
-      assert.equal(response.status, 201, await response.clone().text());
+      assert.equal(response.status, 201, `${format} export: ${await response.clone().text()}`);
       const result = await response.json();
       const download = await fetch(`${app.url}${result.url}`);
       assert.equal(download.status, 200);
