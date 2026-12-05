@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { mkdir, copyFile, writeFile, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { renderTemplate } from '../src/render-template.mjs';
@@ -42,7 +43,7 @@ do {
 if (captureJob.status !== 'completed') throw new Error(captureJob.error);
 await copyFile(captureJob.result.path, join(root, 'capture.mp4'));
 console.log('Actual product capture completed.');
-const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const browser = await chromium.launch(browserLaunchOptions(chromium));
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   await page.addInitScript((id) => localStorage.setItem('eac:project', id), project.id);

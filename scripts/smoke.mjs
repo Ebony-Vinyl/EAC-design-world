@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { createEngine } from '../src/engine.mjs';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { startServer } from '../src/server.mjs';
 
 const directory = resolve('artifacts/validation');
@@ -44,7 +45,7 @@ try {
   if (result.status !== 'completed') throw new Error(result.error || 'Validation timed out');
   console.log(`Actual output: ${result.result.path}`);
   const { chromium } = await import('playwright');
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch(browserLaunchOptions(chromium));
   try {
     for (const [name, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]]) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });

@@ -39,9 +39,10 @@
 | 2j. Automatic behavioral CI discovery | Complete | All 59 files discovered versus 27 previously covered; independent safety/platform review and 12 skip-condition probes; Node 22 guardrails 22/22 passed; full export failure retained for diagnosis; ADR-014 |
 | 2k. Timeline/review physical input identity | Complete | One shared guard; 19 new cases red 6/13, green 19/19; Node 22 focused 117 passed / 2 skipped plus engine 3/3; independent source review and 49 read-only probes accepted; ADR-015 |
 | 2l. Generation-aware cancellation-test ancestry | Complete | One deterministic red case then identity and original real browser-cancel checks passed 3/3; independent review accepted after 133 memory checks and CIM serialization sampling; production unchanged; ADR-016 |
-| 2. Consolidate proven duplicate business/infrastructure logic | Complete for bounded batches | Callers migrated and replaced implementations deleted in 2a–2k; remaining transaction/product work explicitly scoped in backlog |
+| 2m. Developer browser-policy duplication and obsolete plans | Complete | Eight launch sites delegate to browserLaunchOptions; two completed, unreferenced plans removed; corrected tests first failed 13 / passed 3, then passed 16/16 plus three platform cases; build/Python syntax/architecture passed; both full suites 545/532/0/13; independent source/isolation/evidence review accepted; ADR-017 |
+| 2. Consolidate proven duplicate business/infrastructure logic | Complete for bounded batches | Callers migrated and replaced implementations deleted in 2a–2m; remaining transaction/product work explicitly scoped in backlog |
 | 3. Independent review and three fresh-session planning trials | Complete for this pass | Three new planning sessions and four actual rejection probes complete; product, CI, report and test-infrastructure reviews accepted; platform/transaction limits explicit |
-| 4. Final regression, before/after and remaining task review | Evidence complete; Node 22 acceptance not passed | Latest uninstrumented local suite 529/516 passed/0 failed/13 skipped; Node 22 529/515 passed/1 PNG failure/13 skipped; A30 passes, A28/B21 remain open; complete comparison and task pool retained |
+| 4. Final regression, before/after and remaining task review | Complete for this pass | A15 Node 22/local full suites passed with the original 13 skips and independent review accepted; all earlier failed/invalid attempts retained; A28 has no captured native failure or justified production workaround |
 
 ## Deliverable index
 
@@ -54,25 +55,66 @@
 
 ## Final integration evidence
 
-The latest complete runs used committed source/tests at `7d3da94`, sequentially,
-without a preload or screenshot instrumentation. Final delivery edits are docs-only.
+The latest A15 cleanup checks used HEAD `c05937c` plus the eight caller edits and
+new isolated entry tests. Both complete suites ran sequentially without screenshot
+instrumentation. Only governance documentation changed afterward.
+
+| Latest command / runtime | Actual outcome | Raw local evidence under artifacts/architecture |
+| --- | --- | --- |
+| Pinned Node v22.23.5, serial `node --test --test-concurrency=1 tests/*.test.mjs` | 545 tests; 532 passed, 0 failed, 13 skipped, 0 cancelled; 158.17s; exit 0 | cleanup-node22-tests.log / cleanup-node22-result.json |
+| `npm test`, Node v26.7.0, concurrency 2 | 545 tests; 532 passed, 0 failed, 13 skipped, 0 cancelled; 81.71s; exit 0 | cleanup-npm-tests.log / cleanup-npm-result.json |
+
+The original 13 skips are unchanged; compared with baseline, 125 tests were added.
+cleanup-validation.json checks both final counts, native exit codes, all 16 launcher
+cases and the 13 named skips. npm ci, build, Python AST and architecture passed;
+the latter reports 83 modules / 446 imports / zero cycles or violations. Evidence:
+cleanup-{npm-ci.log,build.log,architecture.log,checks.json}. The eight launch tests
+use real entry source with side effects isolated and stop before browser launch;
+they do not establish successful demo rendering or font/preview generation.
+
+Independent read-only review accepted the eight migrations, fail-closed test
+isolation and two plan deletions, and checked both original full logs and result
+JSONs without rerunning them. Its remaining cleanup finding was corrected against
+plugin/client.js: the retained Harness guide now describes enabled Design mode
+and recommendations that do not disappear merely because the draft has text.
+
+A28's bounded follow-up did not reproduce the native screenshot failure. Two
+passive-v2 complete Node 22 runs, current exporter and baseline-exporter-only,
+each passed 529 tests / 516 passed / 13 skipped, with five successful captures.
+A later uninstrumented run also passed 529/516/0/13 (157.79s). The fixed six-round
+current-v4 / baseline-v4 / uninstrumented experiment passed all 18 original
+first-deck invocations; these are one-case samples, not full suites. Two earlier
+v4 CLI attempts exited zero without TAP execution and are explicitly invalid.
+The baseline control replaces only design-export.mjs in memory, not the checkout.
+
+The local v5 error-only probe passed the three exporter tests, attributing six
+exports/browser processes and five screenshots. Analyzer self-checks reject
+missing v5 IDs, owner loss and duplicate PPTX slides; v2/v4 remain aggregate-only.
+Bounded-detach and delayed-spawn ownership checks are synthetic diagnostics, not
+a reproduced screenshot failure. The probe supports serial exports only; failed
+page-session acquisition can prevent browser-level sampling. All raw evidence
+and draft probes remain ignored under artifacts/architecture/a28-cdp-20261205/.
+No production export, browser flag, viewport, retry or assertion was changed.
+
+The earlier closing runs below used source/tests at `7d3da94`, sequentially,
+without a preload or screenshot instrumentation. They remain historical evidence.
 
 | Command / runtime | Actual outcome | Raw local evidence under artifacts/architecture |
 | --- | --- | --- |
 | `npx --yes --package=node@22.23.5 -- node --test --test-concurrency=1 tests/*.test.mjs` | 529 tests; 515 passed, 1 failed, 13 skipped, 0 cancelled; 160.87 seconds; exit 1 | verified-node22-tests.log / verified-node22-result.json |
 | `npm test`; Node v26.7.0, concurrency 2 | 529 tests; 516 passed, 0 failed, 13 skipped, 0 cancelled; 80.95 seconds; exit 0 | verified-npm-tests.log / verified-npm-result.json |
 
-The sole final Node 22 failure is PNG export returning
+The sole failure in that earlier Node 22 run was PNG export returning
 `Protocol error (Page.captureScreenshot): Unable to capture screenshot`, not A30
 or a new claimed process leak. Both new
 ancestry cases and the real browser-cancellation case passed in that full run.
 The exporter and browser source remain unchanged from baseline; this is not proof
 that the failure is harmless or repaired. A28 stays open. B21's earlier one-frame
-capture also remains open despite passing this time. No further repeat-until-pass
-run or unvalidated production workaround was made.
+capture also remains open. The bounded follow-up above retains every valid,
+invalid and failed result; later healthy samples do not establish a repair.
 
-Compared with the same-runtime/concurrency baseline, the local suite adds 109 tests
-with the same 13 skips. Those skips still cover macOS-only voice/capture (3), real
+That earlier local suite added 109 tests with the same 13 skips; the latest count
+is above. The skips still cover macOS-only voice/capture (3), real
 Harness/client dependencies (5), legal optional motion bundles (2), and local ASR (3).
 Full-suite failure evidence from every earlier attempt is retained below and in
 the ignored raw logs. These are verified local outcomes, not macOS/DSH/release
@@ -196,6 +238,7 @@ checks. The last documentation batch records cross-batch evidence and limits.
 | `b3c534e` | Capture/export assertion context and retained unresolved diagnosis evidence |
 | `a269762` | Shared physical source identity, timeline input protection and 19 regressions |
 | `7d3da94` | PID-generation-aware test ancestry, deterministic regressions and native cancellation proof |
+| `c05937c` | Retained closing outcomes, unresolved Node 22 export failure and diagnostic boundaries |
 
 ## Operating loop
 

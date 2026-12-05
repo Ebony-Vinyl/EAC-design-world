@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { startServer } from '../src/server.mjs';
 import { templates } from '../src/catalog.mjs';
 import { createEngine } from '../src/engine.mjs';
@@ -17,15 +17,12 @@ const engine = await createEngine({ dataDir });
 engine.state = async () => state;
 engine.library = async () => ({ templates, designSystems: [] });
 const app = await startServer({ port: 0, engine });
-const executablePath = [process.env.EAC_BROWSER, chromium.executablePath(),
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(path => path && existsSync(path));
 let browser;
 const checks = [];
 const errors = [];
 const pass = message => { checks.push(message); console.log(`PASS ${message}`); };
 try {
-  browser = await chromium.launch({ headless: true, executablePath });
+  browser = await chromium.launch(browserLaunchOptions(chromium));
   const page = await browser.newPage({ viewport: { width: 1024, height: 650 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(5000);
   page.on('pageerror', error => errors.push(error.message));

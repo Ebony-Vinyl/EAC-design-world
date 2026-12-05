@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 import { composeMusic, remapTranscriptToTimeline, renderTimeline, synthesizeVoice } from '../src/media/index.mjs';
@@ -103,10 +104,7 @@ try {
   assert.ok(app.port > 0);
   assert.notEqual(app.port, 4173);
   record('temporary port:0 server serves the actual production build and API');
-  const executablePath = [process.env.EAC_BROWSER, chromium.executablePath(),
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(path => path && existsSync(path));
-  browser = await chromium.launch({ executablePath, headless: true });
+  browser = await chromium.launch(browserLaunchOptions(chromium));
   page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(20000);
   page.on('pageerror', error => pageErrors.push(error.message));

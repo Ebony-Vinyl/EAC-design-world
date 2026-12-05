@@ -9,6 +9,7 @@
 | --- | --- | --- | --- | --- |
 | 安装根路径 | 11 处 JS 根目录计算；路径消费者从 catalog 引入资产初始化；1 个 catalog/OpenDesign 循环 | 1 个纯 `src/paths.mjs`；移除原 11 处定义并迁移调用方；资产恢复保留在实际内容消费者 | architecture 的 catalog/层次/循环负例；paths、npm-assets、npm-install、server-startup | 单独访问路径/存储不再触发内容库初始化；中文、空格、特殊字符及两种导入顺序有回归 |
 | 版本元数据 | package.json 与 src/version.mjs 各有版本字面量 | package.json 唯一源；version 模块保留运行时快照接口；lock 仅是生成元数据 | release-source-hygiene 的改版本/模块缓存/重启夹具；maintenance/reload | 只更新包版本也不会留下另一份运行版本；运行中与磁盘已安装版本仍可区分 |
+| 浏览器选择 | 既有 runtime 权威之外，7 处 JS 开发入口和 1 处 Python 内嵌探针自选浏览器；两套路径列表、六个 Edge fallback | 8 处入口直接复用 browserLaunchOptions；删除私有策略，不增加封装 | developer-browser-policy 的真实入口隔离执行、中文空格路径和失效 override；platform-paths | 开发脚本与产品使用相同平台发现和显式路径校验；脚本自身的项目/资产副作用保持原样，测试在 launch 边界停止 |
 | 预览 CSP | 浏览器共享策略与 server 私有策略共 2 份；HTTP 放行任意 loopback 端口 | 1 个 previewCsp；删除 server 私有实现，三个 HTTP 入口全部迁移 | preview-policy-http、template-preview、template-preview-bridge；browser/shared 依赖规则 | 旧策略下实际执行的其他端口脚本被阻止，接收端零请求；同服务资源仍加载，API fetch 仍被阻止 |
 | Clip motion 规则 | engine/media 各 1 份类型及数值校验，engine 会接受 renderer 拒绝的 coercion | 1 个纯 clip-motion；删除两份私有校验/类型表；engine 校验原对象，renderer 消费归一值 | professional-workflow、render-motion；独立 118 组旧 renderer 对照 | 非法 amount 在保存前拒绝，项目快照/磁盘字节不变；合法默认值、metadata 和 null 格式保留 |
 | 媒体进程执行 | core、template、review 共 3 处 runner；template 没有编码期限 | 1 个既有 runMediaProcess，删除 template/review 两份私有执行流程；调用点保留各自编码期限 | media-publication 的真实子进程、超时/取消/close/PID 断言 | 编码可取消且等待退出；模板明确 600000ms，审片编码保留 120000ms；不是用取消冒充超时 |
@@ -50,11 +51,14 @@ HTTP、MCP、native 三种 transport 和各内容来源适配器继续保留。
 macOS 设备枚举最长 15 秒同步阻塞，以及身份检查后外部并发换链的竞态。
 这些均保持在 [任务池](backlog.md)，没有隐藏为“全部问题已解决”。
 
-另有 A28 未解决故障：最终 Node 22 全套再次在两页内容的 PNG 导出分支报
+另有 A28 未解决故障：先前 Node 22 全套在两页内容的 PNG 导出分支报
 Page.captureScreenshot 协议错误。原始失败没有格式信息，新增诊断消息现已明确为 PNG。
 导出与浏览器模块相对基线未改，当前/基线定向对照也曾成功，但这些成功不能
 否定全套中的失败。仍缺失败时的原生 layout/CDP 记录，尚无验证过的修法；
 不计入已修复的 17 项。
+后续两次 passive-v2 全套、一次未插桩全套和固定 18 次单用例采样均成功，
+v5 焦点测试也通过；没有捕获新的原生失败，仍不能建立根因或修复结论。
+两个退出码为零但未执行测试的 v4 尝试已标无效，不计入通过数。
 一次带被动诊断的 Node 22 全套中，五次导出截图均成功，但 Windows 桌面录制
 时长断言失败（A29）；该轮仍按失败记录，没有放宽断言或更换浏览器来取得绿灯。
 随后通过原始 API 单次复现了 0.3 秒 / 10fps 请求只产生 0.1 秒 / 一帧输出，
@@ -72,15 +76,22 @@ Page.captureScreenshot 协议错误。原始失败没有格式信息，新增诊
 | 完整运行 | 总数 | 通过 | 失败 | 跳过 |
 | --- | ---: | ---: | ---: | ---: |
 | 基线 npm test，Node v26.7.0 / 并发 2 | 420 | 407 | 0 | 13 |
-| 最终 npm test，Node v26.7.0 / 并发 2 | 529 | 516 | 0 | 13 |
-| 最终串行全套，Node v22.23.5 | 529 | 515 | 1（PNG 导出） | 13 |
+| 最新 npm test，Node v26.7.0 / 并发 2 | 545 | 532 | 0 | 13 |
+| 最新串行全套，Node v22.23.5 | 545 | 532 | 0 | 13 |
+| 保留的先前串行失败，Node v22.23.5 | 529 | 515 | 1（PNG 导出） | 13 |
 
-新增 109 项测试，跳过数未增加。两套最终全量均未插桩；A30 代次回归和真实取消用例
-已在全量中通过。当前不能宣称 Node 22 全套验收通过，也没有用定向重跑覆盖失败。
+新增 125 项测试，跳过数未增加。最新两套全量均未插桩；A15 的 16 个真实入口
+隔离回归、A30 代次回归和真实取消用例均在全量中通过。Node 22 本轮通过不等于
+已修复 A28；先前失败和无测试执行的无效尝试继续保留，未用成功样本覆盖。
 
 初始图为 79 模块/420 imports，后来扫描范围加入 Vite/checker/新纯模块，
 因此不以原始模块或边数变化作为复杂度降幅；可比结果是循环从 1 个降至 0 个。
 没有新增依赖，也没有修改 vendor 或数据格式。
+
+文档清理删除两份 2026-10-17 已完成且无引用的实施计划，去除“Design 即将推出”
+等过时指令；保留当前操作指南、许可和历史发布/审计记录，并修正旧锁恢复说明。
+独立复审另发现保留的 Harness 指南仍称 Design 不可选、输入后推荐收起；
+已按当前菜单和 recommendationVisible 实现修正这两处说明。
 
 所有有效迁移均单独提交，旧实现随调用方一起移除；具体提交在 progress。
 三次全新只读 Agent 实测与四个实际拒绝探针见 [agent-trials.md](agent-trials.md)。

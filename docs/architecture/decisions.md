@@ -360,3 +360,30 @@
   security primitive. The existing final liveness assertion still checks captured
   PIDs; no universal claim about PID reuse after the snapshot is introduced.
   B21 short desktop recordings and A28 screenshot failures remain unresolved.
+
+## ADR-017 — Developer runners share the existing browser policy
+
+- Date: 2026-12-05
+- Status: accepted after independent source, isolation and evidence review
+- Decision: seven JS development runners and the Python-embedded font probe call
+  the existing browserLaunchOptions. Delete their two private path lists and six
+  Edge channel fallbacks. Keep script workflows and runtime browser flags intact.
+- Compatibility: developer runners now honor the same explicit browser overrides,
+  missing-path rejection and platform discovery as production. Choosing bundled
+  Chromium ahead of a system browser is no longer a private script policy.
+- Evidence: isolated execution of every real entry to its launch boundary first
+  passed 3 / failed 13 cases, then passed all 16; platform-paths added three passes.
+  Fixtures replace HTTP, engine, media, filesystem writes and browser launch;
+  demos do not touch the running service or tracked preview assets in these tests.
+  Python AST, build and architecture checks passed. Uninstrumented full suites on
+  Node 22.23.5 serial and local Node 26.7.0 each passed 545/532/0/13; all 13 skips
+  retain their original platform/dependency boundaries. Raw cleanup logs and
+  cleanup-validation.json are retained under artifacts/architecture.
+- Alternatives rejected: another discovery wrapper, new dependencies, or running
+  mutation-heavy demo/generator workflows merely to check launch option selection.
+- Documentation: remove two completed, unreferenced 2026-10-17 implementation
+  plans containing superseded product/status instructions. Preserve current guides,
+  licensing and historical release/audit evidence; correct the stale lock-recovery
+  description against the existing engine implementation. Independent review also
+  found two stale retained-guide claims; update Design availability and draft-text
+  recommendation visibility against the actual client menu and predicate.

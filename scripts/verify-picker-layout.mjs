@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { chromium } from 'playwright';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { startServer } from '../src/server.mjs';
 const directory = resolve('artifacts/picker-redesign');
 await mkdir(directory, { recursive: true });
 const server = await startServer({ port: 0 });
-const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const browser = await chromium.launch(browserLaunchOptions(chromium));
 const errors = [];
 const checks = [];
 try {

@@ -448,6 +448,7 @@ import { mkdir, writeFile, realpath } from 'node:fs/promises';
 import { resolve, dirname, relative, isAbsolute, extname } from 'node:path';
 import vm from 'node:vm';
 import { chromium } from 'playwright';
+import { browserLaunchOptions } from './src/browser.mjs';
 import { ROOT } from './src/paths.mjs';
 import { templates } from './src/catalog.mjs';
 import { renderTemplate } from './src/render-template.mjs';
@@ -485,10 +486,7 @@ const server = http.createServer(async(req,res) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({
-  ...(process.env.EAC_BROWSER ? {executablePath:process.env.EAC_BROWSER} : {channel:'msedge'}),
-  headless:true
-});
+const browser = await chromium.launch(browserLaunchOptions(chromium));
 const results = [];
 const category = path => /\.(ttf|otf|woff2?)$/i.test(path) ? 'font'
   : /04-3d-render\/(?:out|assets\/mesh)\//.test(path) ? 'blender'
