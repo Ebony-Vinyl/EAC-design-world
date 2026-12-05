@@ -179,3 +179,17 @@
 - Compatibility: legal history remains intact. Previously persisted invalid
   amounts are still invalid at render and now rejected earlier when saving. Engine
   validation error type/text changes to the shared rule; renderer diagnostics stay.
+
+## ADR-010 — Cancellation is checked before cached stock results
+
+- Date: 2026-12-05
+- Status: accepted after independent provider/cache review
+- Decision: move the existing checkAbort before searchCache lookup. Both cache hit
+  and miss retain the existing AbortError / ABORT_ERR contract. No new cache layer,
+  retry machinery, credentials policy or UI cancellation feature.
+- Evidence: a cancelled cache hit reproduced success before the change. The new
+  regression now rejects hit and miss without fetching and preserves the good
+  cached result. Combined professional/provider/render-motion run: 49 passed.
+  Independent review exercised the actual provider with one mock fetch.
+- Boundary: the engine search entry still does not forward a UI cancellation signal.
+  Public cached metadata after credential removal remains existing cache policy.

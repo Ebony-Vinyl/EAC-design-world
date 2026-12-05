@@ -74,7 +74,7 @@ libraries are outside the first-party cycle graph.
 | B15 | Failed project persistence leaves mutated memory that a later unrelated save commits | Store rename failure injection; revision advanced despite API rejection | Open; serialized commit/publication protocol required |
 | B16 | Orphan immutable revision file blocks the next save after restart | DesignStore file succeeds, manifest rename fails, restart then EEXIST | Open; restart/fault recovery protocol required |
 | B17 | Background compose/download can replace newer human music selection | Deferred compose plus manual replacement/offset; completion overwrites both | Open; field-specific commit policy required |
-| B18 | Cached stock search succeeds despite an already-aborted signal | New cached/miss regression fails before moving existing abort check | Implementation under independent review |
+| B18 | Cached stock search succeeds despite an already-aborted signal | Failing-then-passing cache-hit/miss test; one fetch and cache preservation independently checked | Fixed; independently reviewed |
 | B19 | A 201-character design session cannot find the project it just created | Creation truncates to 200; state lookup used the original query | Implementation in progress |
 
 The catalog cycle is a confirmed dependency problem, **not a proven TDZ failure**.

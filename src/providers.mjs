@@ -518,14 +518,13 @@ export async function searchStock({
   const providerId = selectProvider(mediaKind, provider, settings);
   const limit = pageLimit(providerId, perPage);
   const cacheKey = `${providerId}|${mediaKind}|${text}|${limit}`;
+  checkAbort(signal);
 
   const cached = searchCache.get(cacheKey);
   if (cached && Date.now() - cached.createdAt < CACHE_TTL_MS) {
     return { provider: providerId, results: cloneResults(cached.results) };
   }
   if (cached) searchCache.delete(cacheKey);
-  checkAbort(signal);
-
   const options = { query: text, limit, kind: mediaKind, settings, fetchImpl, signal };
   let results;
   if (providerId === 'pexels') results = await searchPexels(options);

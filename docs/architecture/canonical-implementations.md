@@ -20,6 +20,7 @@ domain concepts or transport adapters must share one implementation.
 | Clip motion type, amount and defaults | `src/clip-motion.mjs`: `validateClipMotion` | Pure save/render contract; finite numeric amount 0..0.5, omitted default 0.12; engine validates without rewriting persisted metadata, renderer consumes normalized result |
 | Transcript and caption mapping | `src/transcript.mjs`, `src/media/captions.mjs` | Preserve source/timeline distinction and word alignment |
 | Template catalog | `src/catalog.mjs` | Aggregates distinct library adapters; path-only callers import `src/paths.mjs` |
+| Stock search, cache and cancellation | `src/providers.mjs`: `searchStock` | Keep provider rules, TTL and cloned results here; an aborted request rejects before cache hit or miss; UI cancellation propagation is separate |
 | OpenDesign / Shotcraft / optional motion indexes | `src/open-design-library.mjs`, `src/shotcraft-library.mjs`, `src/motion-libraries.mjs` | Adapters preserve different formats, licensing, readiness and availability |
 | Artifact preview bridge and trust policy | `src/template-preview-bridge.mjs`, `src/preview-policy.mjs`: `previewCsp` | Both HTTP and UI use the shared policy; same service port and aliases only; preserve opaque origin, blocked fetch/forms, optional asset bases and trusted classic-template behavior |
 | Local MCP service lifecycle and identity | `src/local-runtime.mjs` | Reuse matching installations/data roots only; never attach to a foreign process |

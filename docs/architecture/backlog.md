@@ -27,7 +27,7 @@ the old implementation has gone, checks pass, and the result is independently re
 | A20 | P1 / bounded follow-up | Failed Store save leaves changed memory publishable by a later save | Fault/restart/concurrent-write baselines, then serialize commit and memory publication; never blind whole-state rollback; B15 |
 | A21 | P1 / bounded follow-up | Orphan immutable revision files cause EEXIST after restart | Preserve wx and immutable history; design a compensation/recovery protocol tested across manifest failure/restart; B16 |
 | A22 | P1 / policy decision | A background music job overwrites later human music selection | Proposed human-selection-wins field comparison at commit; include compose and stock setAsMusic, not whole-project revision; B17 |
-| A23 | P2 / in review | Stock search checks cancellation only after cache lookup | Move the existing abort check before both cache paths; UI cancellation propagation remains a separate feature; B18 |
+| A23 | P2 / done | Stock search checked cancellation only after cache lookup | Existing abort check moved before both paths; failing-then-passing regression and independent cache review; ADR-010 |
 
 ## Requires confirmation
 
