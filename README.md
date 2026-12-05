@@ -70,7 +70,7 @@ https://github.com/user-attachments/assets/ca081273-1061-4656-a1b7-41d50af0aec7
 进入“制作流程”或 `/?view=workflow`，保存并确认方案后生成时间线；渲染完成后观看成片、检查审片图并填写交付结论。
 缺失素材、失败任务和过时成片会明确保留；机器质检不会自动确认交付。实现范围见[制作流程说明](docs/architecture/production-workflow.md)。
 
-<p align="center"><img src="docs/assets/templates.png" alt="EAC design world 两行模板推荐与真实页面封面" width="960" /><br /><sub>按创作类型推荐模板，保留真实封面与可移除的选择标签。</sub></p>
+<p align="center"><img src="docs/assets/templates.png" alt="视觉模板页：来源分类、镜头筛选与真实封面" width="960" /><br /><sub>视觉模板页汇总 MG STYLES、Shotcraft 与 OpenDesign 共 246 个镜头与动效，可按来源与分类筛选、加入选片单。</sub></p>
 
 ### 设计内容库
 
@@ -86,7 +86,7 @@ https://github.com/user-attachments/assets/ca081273-1061-4656-a1b7-41d50af0aec7
 
 517 个模板条目包含 188 个示例、115 个设计模板、63 个视频模板、45 个图片模板、58 个视频提示词和 48 个图片提示词。部分来自同一视觉主题的不同上游目录，保留独立条目与来源。**205 项需要外部生成服务**；模板中的素材占位符或 HyperFrames 子合成依赖会单独标示。
 
-<p align="center"><img src="docs/assets/design-systems.png" alt="设计体系的真实色板、字体与令牌" width="960" /></p>
+<p align="center"><img src="docs/assets/design-systems.png" alt="设计体系卡片：真实预览、色板、字体与设计令牌" width="960" /><br /><sub>设计体系卡片给出真实预览图、色板、display/body/mono 字体与设计令牌，可直接用它新建作品。</sub></p>
 
 ### Shotcraft 镜头库
 
