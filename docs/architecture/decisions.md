@@ -20,16 +20,23 @@
 ## ADR-002 — Parse dependencies using the installed build tool
 
 - Date: 2026-12-05
-- Status: proposed, pending implementation and negative tests
+- Status: accepted after implementation, rejection tests and independent review
 - Context: import grep alone misses re-exports/dynamic literal imports and can count
   comments. The repository already depends on esbuild for builds.
-- Proposal: use esbuild's parser/resolver hooks for first-party module inventory,
+- Decision: use esbuild's parser/resolver hooks for first-party module inventory,
   detect cycles, and enforce documented dependency direction without a new
   dependency. Inventory process/worker and variable imports separately.
 - Alternatives: a new lint/parser stack adds tooling and maintenance; handwritten
   import regex is less reliable. Neither is needed for the current modules.
 - Acceptance: tests must prove legitimate imports pass and forbidden imports,
   cycles, and syntax errors fail; CI must run the check on every change.
+- Evidence: 19 guardrail tests cover real module resolution, extensionless/case
+  combinations, self exports, file URLs, cross-drive escapes, Vite asset query
+  semantics, browser/runtime boundaries, cycles, missing files and invalid syntax.
+  Review also compared all 512 three-node graphs with independent reachability.
+  Windows/macOS CI runs the checker and rejection tests in separate failing steps.
+- Boundary: arbitrary computed loading and third-party dependency internals are not
+  claimed to be parsed. Runtime native cache loading stays at maintenance reload.
 
 ## ADR-003 — Package metadata owns the version; runtime keeps a snapshot
 
@@ -51,3 +58,27 @@
 - Boundary: a missing or corrupt package.json fails first import, as an incomplete
   installation should. Real Harness cache reload remains subject to optional host
   dependencies; contract harness tests do not replace that integration.
+
+## ADR-004 — Pure installation paths below catalog and infrastructure
+
+- Date: 2026-12-05
+- Status: accepted after independent packaging/startup review
+- Context: 11 JavaScript installation-root definitions and path-only catalog imports
+  coupled storage/maintenance/launch infrastructure to content loading. OpenDesign's
+  return import created the one confirmed first-party dependency cycle.
+- Decision: `src/paths.mjs` owns only `ROOT`, calculated from its own module URL.
+  All actual path-only consumers migrate; catalog no longer exports ROOT because
+  no actual public export or remaining caller requires it. Catalog and direct
+  OpenDesign imports retain explicit asset restoration before module-level reads.
+  The npm packer supplies paths alongside bootstrap when packaging older sources.
+- Alternatives rejected: copy path expressions (keeps drift), lazy catalog lookup
+  (retains upward ownership), compatibility re-export (no real caller), generic
+  path/config service (adds an interface for one immutable value).
+- Evidence: 14 path/npm tests passed, including lifecycle-disabled pack/unpack and
+  both library import orders; 142 related tests passed / 6 skipped. Independent
+  review exercised real detached startup, local service reuse, wrong-data-root
+  rejection, Unicode/space/#/% paths, and packaging historical 0.4.0/0.6.1 sources.
+- Consequences: installation root, standalone Store default and platform user data
+  remain different concepts. Python workers retain their own `__file__` location;
+  generated JavaScript imports paths. Undocumented external scripts deeply importing
+  `catalog.ROOT` must use paths; package exports and published transports are unchanged.

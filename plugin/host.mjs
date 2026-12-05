@@ -3,7 +3,7 @@ import net from 'node:net';
 import { VERSION } from '../src/version.mjs';
 import { selfReload } from '../src/maintenance-reload.mjs';
 import { pathToFileURL } from 'node:url';
-import { ROOT } from '../src/catalog.mjs';
+import { ROOT } from '../src/paths.mjs';
 import { designContextFor } from '../src/engine.mjs';
 import { toLosslessJson } from '../src/lossless-json.mjs';
 

@@ -1,15 +1,14 @@
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { ROOT } from './paths.mjs';
 import { createHash } from 'node:crypto';
 
-const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const inside = (root, file) => {
   const path = relative(root, file);
   return path === '' || (!path.startsWith('..') && !isAbsolute(path));
 };
 
-export function restoreNpmAssets(directory = packageRoot) {
+export function restoreNpmAssets(directory = ROOT) {
   const root = realpathSync(directory);
   const mapPath = resolve(root, 'npm-asset-map.json');
   if (!existsSync(mapPath)) return { restored: 0 };

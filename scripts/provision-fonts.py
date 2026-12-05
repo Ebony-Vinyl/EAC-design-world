@@ -448,7 +448,8 @@ import { mkdir, writeFile, realpath } from 'node:fs/promises';
 import { resolve, dirname, relative, isAbsolute, extname } from 'node:path';
 import vm from 'node:vm';
 import { chromium } from 'playwright';
-import { templates, ROOT } from './src/catalog.mjs';
+import { ROOT } from './src/paths.mjs';
+import { templates } from './src/catalog.mjs';
 import { renderTemplate } from './src/render-template.mjs';
 
 const mgRoot = resolve(ROOT, 'vendor/mg-styles-15');

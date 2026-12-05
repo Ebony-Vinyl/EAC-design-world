@@ -6,6 +6,8 @@ domain concepts or transport adapters must share one implementation.
 
 | Job / concept | Authority / public entry | Rules for callers |
 | --- | --- | --- |
+| Installation root | `src/paths.mjs`: `ROOT` | Pure installation identity; never use cwd, data directories or catalog initialization to derive it |
+| Local MCP user-data directory | `src/local-runtime.mjs`: `localDataDirectory` | Platform user data; distinct from the installation root and Store's standalone default |
 | Project operations and queued work | `src/engine.mjs`: `createEngine`, `engine.handle` | Native/HTTP/MCP adapters delegate; keep revision/conflict/cancellation behavior |
 | Video-project persistence | `src/store.mjs`: `Store` | Engine owns mutations; UI never writes project files |
 | Design projects and immutable artifact revisions | `src/design-store.mjs` | Separate concept from video timelines; use engine design operations |
@@ -16,13 +18,16 @@ domain concepts or transport adapters must share one implementation.
 | Media execution | `src/media/index.mjs` and documented exports in `src/media/README.md` | Preserve spawn argument arrays, abort, staging and atomic publish |
 | Color math / LUT validation | `src/media/grading.mjs` | Preserve color-science semantics; UI presentation is a separate concern |
 | Transcript and caption mapping | `src/transcript.mjs`, `src/media/captions.mjs` | Preserve source/timeline distinction and word alignment |
-| Template catalog | `src/catalog.mjs` | Aggregates distinct library adapters; install-path coupling is under audit (A01) |
+| Template catalog | `src/catalog.mjs` | Aggregates distinct library adapters; path-only callers import `src/paths.mjs` |
 | OpenDesign / Shotcraft / optional motion indexes | `src/open-design-library.mjs`, `src/shotcraft-library.mjs`, `src/motion-libraries.mjs` | Adapters preserve different formats, licensing, readiness and availability |
 | Artifact preview bridge and trust policy | `src/template-preview-bridge.mjs`, `src/preview-policy.mjs` | Browser-safe shared code; keep opaque origin and cross-origin messaging contract |
 | Local MCP service lifecycle and identity | `src/local-runtime.mjs` | Reuse matching installations/data roots only; never attach to a foreign process |
-| Version metadata | `src/version.mjs` | Check its relationship to package metadata before adding version literals |
+| Version metadata | `package.json` -> `src/version.mjs`: `VERSION` | Capture the running version once at module load; maintenance separately reads the installed disk version; lock metadata is generated, not a second authority |
 | Signed package update and rollback | `src/maintenance-updater.mjs` | Reuse signature/protected-path/backup verification; preserve legacy update contracts |
 | UI dialogs | `ui/Dialog.jsx` | Reuse the existing native UI primitive and accessibility behavior |
+| Browser result/file links and request errors | `ui/api.js` | Keep file URL encoding, download flags, warning extraction and HTTP errors here |
+| Unsaved video timeline | `ui/TimelineEditor.jsx` | Component owns draft/baseRevision; engine and Store own accepted revisions; source seconds and timeline seconds differ when speed is not 1 |
+| Template selection/presentation | `ui/templates.js`, `ui/library-selection.mjs` | Normalize library views and validate selection here; source adapters retain their own formats and licensing |
 | UI styling | `ui/styles.css` and feature styles imported by each feature | Existing cascade is the current product design; do not normalize semantic differences blindly |
 
 ## Architecture changes

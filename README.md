@@ -247,6 +247,9 @@ Harness 对话 / 设置 / 原生右侧画布
 ```
 
 - [架构说明](docs/architecture.md)
+- [实现选择与权威入口](docs/architecture/canonical-implementations.md)
+- [系统地图与模块边界](docs/architecture/system-map.md)
+- [架构治理进度、决策与任务池](docs/architecture/progress.md)
 - [OpenDesign 融合与能力边界](docs/open-design-integration.md)
 - [字体来源与安装](docs/fonts.md)
 - [AI 制作工作流](docs/harness-ai-workflow.md)
@@ -266,6 +269,7 @@ Harness 对话 / 设置 / 原生右侧画布
 ```powershell
 npm ci
 npm run build
+npm run check:architecture
 npm test
 node scripts/verify-picker-layout.mjs
 node scripts/verify-open-design.mjs

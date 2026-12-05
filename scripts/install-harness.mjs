@@ -3,9 +3,9 @@ import { lstat, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ROOT } from '../src/paths.mjs';
 
 const BUNDLE = 'eac-design-world';
-const defaultSource = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function optionalRead(path) {
@@ -39,7 +39,7 @@ function addBundle(bytes, source) {
 
 export async function installHarness({
   profile = join(homedir(), '.dsh', 'profiles', 'desktop'),
-  source = defaultSource, dryRun = false, check = true,
+  source = ROOT, dryRun = false, check = true,
 } = {}) {
   profile = await realpath(profile);
   source = await realpath(source);

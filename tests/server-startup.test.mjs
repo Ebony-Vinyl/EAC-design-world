@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { ROOT as root } from '../src/paths.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 async function installation(run) {
   const directory = await mkdtemp(join(tmpdir(), 'eac-startup-'));
   const modules = join(directory, 'node_modules');

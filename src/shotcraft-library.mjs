@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { resolve, dirname, relative, isAbsolute } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve, relative, isAbsolute } from 'node:path';
+import { ROOT } from './paths.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SHOTCRAFT_ROOT = 'vendor/video-shotcraft';
 export const SHOTCRAFT_SOURCE = 'video-shotcraft';
 const SAFE_ID = /^sc-[a-z0-9]+(?:-[a-z0-9]+)*$/;

@@ -18,6 +18,8 @@ and the [backlog](docs/architecture/backlog.md).
 - Preserve different concepts: video projects and design revisions, HTTP/native/MCP
   transports, and separate source-library adapters are not interchangeable.
 - Run `npm ci`, `npm run build`, and the focused `node --test` suites for a change.
+  Run `npm run check:architecture` for dependency/cycle rules; its parser includes
+  re-exports, literal dynamic imports, CommonJS and TypeScript module syntax.
   Run `npm test` before declaring a full regression pass. FFmpeg/FFprobe and an
   available Chromium are required for integration/UI tests; report actual skips.
 - Record evidence, rejected alternatives, and remaining risks. Do not call a test

@@ -6,7 +6,8 @@ import { resolve, join, dirname, relative, isAbsolute, extname } from 'node:path
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { ROOT, resolveTemplate } from './catalog.mjs';
+import { ROOT } from './paths.mjs';
+import { resolveTemplate } from './catalog.mjs';
 import { chromium } from 'playwright';
 
 const within = (root, file) => { const rel = relative(root, file); return !rel.startsWith('..') && !isAbsolute(rel); };

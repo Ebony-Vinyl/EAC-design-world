@@ -1,11 +1,9 @@
 import './npm-assets-restore.mjs';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { ROOT } from './paths.mjs';
 import { motionTemplates } from './motion-libraries.mjs';
 import { getShotcraftTemplate, shotcraftTemplates } from './shotcraft-library.mjs';
-
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const styles = [
   ['05-cel-boil', '逐帧手绘', '手绘', '线条沸腾、逐帧形变与手绘节奏'],

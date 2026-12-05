@@ -7,7 +7,7 @@
 //   node scripts/demo-merged.mjs export       导出剪映/XML/SRT/LUT
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { ROOT } from '../src/catalog.mjs';
+import { ROOT } from '../src/paths.mjs';
 
 const stateFile = resolve(ROOT, 'artifacts', 'demo-merged.json');
 const mountainFootage = process.env.EAC_DEMO_MOUNTAIN;

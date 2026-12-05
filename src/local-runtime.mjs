@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join, win32, posix } from 'node:path';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
-import { ROOT } from './catalog.mjs';
+import { ROOT } from './paths.mjs';
 import { VERSION } from './version.mjs';
 
 export function localDataDirectory({ platform = process.platform, env = process.env, home = homedir(), cwd = process.cwd() } = {}) {

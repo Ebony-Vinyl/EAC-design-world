@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ROOT } from './catalog.mjs';
+import { ROOT } from './paths.mjs';
 import { VERSION } from './version.mjs';
 import { MaintenanceUpdater, PINNED_MANIFEST_PUBLIC_KEY } from './maintenance-updater.mjs';
 import { AnnouncementFeed, DEFAULT_FEED_SOURCES } from './maintenance-feed.mjs';

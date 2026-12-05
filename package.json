@@ -49,6 +49,7 @@
     "start": "node src/server.mjs",
     "build": "vite build",
     "test": "node --test --test-concurrency=2 tests/*.test.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs",
     "mcp": "node src/mcp.mjs",
     "doctor": "node scripts/doctor.mjs",
     "smoke": "node scripts/smoke.mjs",

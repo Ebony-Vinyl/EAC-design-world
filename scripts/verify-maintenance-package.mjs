@@ -6,7 +6,7 @@ import { join, resolve, basename, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { ROOT } from '../src/catalog.mjs';
+import { ROOT } from '../src/paths.mjs';
 import { VERSION } from '../src/version.mjs';
 import { backupPackage, installStaged, restoreBackup, verifyInstalled } from '../src/maintenance-updater.mjs';
 

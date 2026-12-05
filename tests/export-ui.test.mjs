@@ -4,14 +4,13 @@ import { mkdtemp, rm, writeFile, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { ROOT } from '../src/paths.mjs';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 import { removeScalarOverride, resolveGradingValues } from '../ui/grading-values.mjs';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CUBE = 'LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n';
 const colorWorkflowReady = existsSync(join(ROOT, 'src', 'color-workflow.mjs'));
 
