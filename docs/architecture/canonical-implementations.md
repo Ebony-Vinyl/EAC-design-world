@@ -20,7 +20,7 @@ domain concepts or transport adapters must share one implementation.
 | Transcript and caption mapping | `src/transcript.mjs`, `src/media/captions.mjs` | Preserve source/timeline distinction and word alignment |
 | Template catalog | `src/catalog.mjs` | Aggregates distinct library adapters; path-only callers import `src/paths.mjs` |
 | OpenDesign / Shotcraft / optional motion indexes | `src/open-design-library.mjs`, `src/shotcraft-library.mjs`, `src/motion-libraries.mjs` | Adapters preserve different formats, licensing, readiness and availability |
-| Artifact preview bridge and trust policy | `src/template-preview-bridge.mjs`, `src/preview-policy.mjs` | Browser-safe shared code; keep opaque origin and cross-origin messaging contract |
+| Artifact preview bridge and trust policy | `src/template-preview-bridge.mjs`, `src/preview-policy.mjs`: `previewCsp` | Both HTTP and UI use the shared policy; same service port and aliases only; preserve opaque origin, blocked fetch/forms, optional asset bases and trusted classic-template behavior |
 | Local MCP service lifecycle and identity | `src/local-runtime.mjs` | Reuse matching installations/data roots only; never attach to a foreign process |
 | Version metadata | `package.json` -> `src/version.mjs`: `VERSION` | Capture the running version once at module load; maintenance separately reads the installed disk version; lock metadata is generated, not a second authority |
 | Signed package update and rollback | `src/maintenance-updater.mjs` | Reuse signature/protected-path/backup verification; preserve legacy update contracts |

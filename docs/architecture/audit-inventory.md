@@ -59,7 +59,7 @@ libraries are outside the first-party cycle graph.
 | --- | --- | --- | --- |
 | B01 | Timeline save acknowledgement loses edits made while request is pending | Delayed HTTP success/503/conflict, retry and old-drag browser regressions | Fixed; independently reviewed |
 | B02 | Head trim at 0.5x/2x changes the source endpoint and can fail backend bounds | Real drags and accepted saves at 0.5x/1x/2x; source/start/min-duration/tail bounds | Fixed; independently reviewed |
-| B03 | HTTP preview allows arbitrary loopback resource ports unlike shared policy | HTTP/local policy comparison; add actual response/resource tests | Open |
+| B03 | HTTP preview allows arbitrary loopback resource ports unlike shared policy | Real Edge executes other-port script on old server; shared policy blocks it with zero receiver requests | Fixed; independently reviewed |
 | B04 | Canvas/design routes execute parent workspace polling/library effects | Real-browser fetch log and clock confirm route-local polling/catalog loads | Fixed; independently reviewed |
 | B05 | Explicit disabled=false/undefined overrides busy at two button helpers | Actual JSX helper combinations and delayed settings PUT; 10 focused tests passed | Fixed; independently reviewed |
 | B06 | Runtime version can drift from package metadata if only package is bumped | Snapshot fixture, cached/restarted semantics and independent packaging/reload review | Fixed; independently reviewed |

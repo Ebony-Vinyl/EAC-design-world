@@ -139,3 +139,22 @@
 - Boundaries: native watcher failure still logs a warning and can report watching
   despite no effective listener. Acknowledge write failures, orphan temp cleanup
   and cross-process serialization are separate pre-existing issues.
+
+## ADR-008 — One shared preview policy for HTTP and browser views
+
+- Date: 2026-12-05
+- Status: accepted after independent HTTP and real-browser review
+- Decision: remove server.mjs's private previewCsp and use the existing pure shared
+  function at all three call sites. Only the service port and its loopback aliases
+  can serve local resources. Keep opaque sandbox origins, blocked connect/forms,
+  optional template asset bases, trusted classic templates, HEAD and downloads.
+- Alternative rejected: two implementations plus equality tests retain the drift
+  source. Global origin tightening would alter unrelated API/template contracts.
+- Evidence: new tests fail with the old server; Edge executes a foreign-port script
+  there. Current code loads scripts/styles/images from the current service aliases,
+  raises CSP violations for other ports, and sends zero requests to that receiver.
+  Implementation focused run: 39 passed / 2 optional skips. Independent review:
+  11 passed / 1 skip, plus two endpoint/revision tests passed. Build/architecture pass.
+- Compatibility: previews relying on another local port must serve assets through
+  the current service. Real optional motion bundles were absent; a fixture covers
+  assetBase. Form restrictions were inspected, not exercised by a submitted form.

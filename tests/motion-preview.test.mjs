@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 import { motionTemplates } from '../src/motion-libraries.mjs';
+import { previewCsp } from '../src/preview-policy.mjs';
 
 const optional = motionTemplates();
 test('optional templates preview and retain dynamic assets after design project creation', { skip: optional.length !== 8, timeout: 90000 }, async () => {
@@ -26,6 +27,10 @@ test('optional templates preview and retain dynamic assets after design project 
     await page.getByRole('button', { name: '预览Motion Web · 软体时钟', exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: /^预览Motion Web/ }).count(), 7);
     for (const item of optional) {
+      const source = await fetch(`${app.url}/${item.entry}`);
+      assert.equal(source.status, 200);
+      assert.equal(source.headers.get('content-security-policy'), previewCsp('html', app.url));
+      await source.arrayBuffer();
       await page.getByRole('textbox', { name: '搜索模板', exact: true }).fill(item.id);
       await page.getByRole('button', { name: `预览${item.name}`, exact: true }).click();
       const frame = page.frameLocator(`iframe[title="${item.name}模板源码预览"]`);
@@ -74,6 +79,13 @@ test('optional templates preview and retain dynamic assets after design project 
     const artifact = state.projects[0].artifacts[0];
     const content = await engine.designStore.readContent(artifact.id);
     assert.match(content.content, /<base href="\/vendor\/motion-web\/cases\/toy-flipbook\/">/);
+    for (const method of ['GET', 'HEAD']) {
+      const response = await fetch(`${app.url}${artifact.url}`, { method });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-security-policy'), previewCsp('html', app.url, app.url));
+      assert.equal(response.headers.get('content-length'), String(Buffer.byteLength(content.content)));
+      assert.equal(await response.text(), method === 'HEAD' ? '' : content.content);
+    }
     await page.goto(`${app.url}${artifact.url}`);
     await page.locator('img').first().waitFor();
     await page.evaluate(async () => { await Promise.all([...document.images].map(image => image.decode())); });
