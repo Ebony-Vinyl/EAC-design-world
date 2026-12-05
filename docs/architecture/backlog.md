@@ -16,7 +16,7 @@ the old implementation has gone, checks pass, and the result is independently re
 | A09 | P1 / done | HTTP preview duplicated shared CSP with arbitrary loopback ports | Private implementation deleted; 39 focused tests passed / 2 optional skips; independent HTTP/Edge old/new proof; ADR-008 |
 | A10 | P2 / done | Canvas/design ran parent workspace effects; busy props overrode disabled | Root route dispatch; canvas omits templates; 10 focused tests passed; independent review; ADR-005 |
 | A11 | P1 / done | Maintenance settings partially mutated before validation failed; feed ignored injected fetch | Validate next, persist, publish, then sync watcher; existing feed injection; seven regressions and independent review; ADR-007 |
-| A12 | P1 / ready | Template encoder has a private process runner; review sheet writes final target directly | Reuse media runner with explicit deadlines; staged/validated publish; preserve old output on failure/cancel |
+| A12 | P1 / done | Template encoder had a private runner; review directly overwrote final output and accepted source aliases | Two private runners removed; explicit deadlines, staged/validated publish and BigInt file identity; 21 independent tests / 47 integrated tests passed; ADR-013 |
 | A13 | P2 / investigate separately | Remote/local updater transactions repeat lock/backup/install/rollback flow | Keep remote manifest recheck timing, signed versus trusted-local distinction and recovery receipts; avoid nested locks |
 | A14 | P1 / unconfirmed | Two dead-lock reclaimers may remove a newly claimed lock | First establish controlled multi-process reproduction; do not rewrite lock ownership based on static suspicion |
 | A15 | P2 / planned | Some smoke/verification browser discovery differs from production helper | Inspect each intended browser contract before migration; no blanket replacement |
@@ -28,6 +28,9 @@ the old implementation has gone, checks pass, and the result is independently re
 | A21 | P1 / bounded follow-up | Orphan immutable revision files cause EEXIST after restart | Preserve wx and immutable history; design a compensation/recovery protocol tested across manifest failure/restart; B16 |
 | A22 | P1 / policy decision | A background music job overwrites later human music selection | Proposed human-selection-wins field comparison at commit; include compose and stock setAsMusic, not whole-project revision; B17 |
 | A23 | P2 / done | Stock search checked cancellation only after cache lookup | Existing abort check moved before both paths; failing-then-passing regression and independent cache review; ADR-010 |
+| A24 | P1 / bounded follow-up | renderTimeline rejects path strings but directory aliases / hardlinks are not covered | Static candidate only; reproduce on disposable media before choosing a shared identity invariant; do not claim physical-source protection from lowercase comparison |
+| A25 | P2 / real-host follow-up | macOS device discovery is synchronous for up to 15 seconds; desktop permission/Retina/task-publication boundaries need real-host evidence | Preserve avfoundation nonzero-listing semantics; deterministic failure/cancel cases and authorized macOS/DSH smoke before changing the device protocol |
+| A26 | P2 / release acceptance | Special-path and lifecycle-disabled npm tests are separate, not the complete candidate-package combination | Extend the existing candidate verifier if required; real legal optional source bundles and actual candidate package must be supplied, not a historical v0.6.0 acceptance result |
 
 ## Requires confirmation
 

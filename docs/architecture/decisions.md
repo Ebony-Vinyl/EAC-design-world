@@ -231,3 +231,31 @@
   responses, invalid paths, relative paths, junctions and remote-close ownership.
 - Boundary: unconfigured, null and empty dataDir retain health/version-only reuse.
   Identity is checked at startup, not continuously bound to a remote process.
+
+## ADR-013 — Reuse media execution and validate review output before publication
+
+- Date: 2026-12-05
+- Status: accepted after independent process/publication and file-identity reviews
+- Decision: delete template and review's private spawn/once lifecycles and call
+  runMediaProcess. Template encoding has an explicit 600000ms deadline; review
+  keeps 120000ms. Keep existing template FFmpeg arguments and full QA. Review
+  encodes in a same-directory temporary workspace, probes the image, strictly
+  decodes one frame, checks cancellation, renames and finally cleans the workspace.
+- Source protection: before directory/process creation, stat existing input and
+  output with bigint and compare both dev and ino. Reject physical aliases with
+  the existing same-source diagnostic. Only ENOENT is ignored; other stat errors
+  propagate. Do not lowercase arbitrary paths or introduce a file wrapper layer.
+- Alternatives rejected: leave duplicate runners plus matching tests; rely on
+  ffmpeg -y against final output; probe metadata without actual decode; compare
+  alias strings only; generalize all output transactions in this bounded batch.
+- Evidence: independent Node 22 execution passed all 21 tests, including real
+  children, timeout versus abort, process close/PID exit, failed/truncated output,
+  actual short-media success and old-output preservation. Four new identity cases
+  first passed 1 / failed 3; Windows case, junction and hardlink tests now preserve
+  both source/alias bytes without spawning or staging. Review added 18 separate
+  identity/error/cancellation probes. Integrated media/render/review: 47/47 passed.
+- Boundaries: the timeout fixture compresses time with a real blocked child; no
+  test waited ten minutes. Rename is the publication boundary: later cancellation,
+  reporting or cleanup failure does not roll it back. Stat is not interruptible
+  and cannot prevent external path replacement afterward. Real Unix/network-FS
+  identity acceptance and renderTimeline alias follow-up remain separate.

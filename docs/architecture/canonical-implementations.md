@@ -15,7 +15,8 @@ domain concepts or transport adapters must share one implementation.
 | HTTP endpoint/method/status policy | `src/server.mjs` | Keep authorization/origin/preview policy at this boundary |
 | Standalone UI HTTP calls | `ui/api.js` | UI uses its existing API helper; do not introduce a second fetch wrapper |
 | Browser discovery and launch flags | `src/browser.mjs` | Reuse platform discovery; do not hard-code a C-drive browser |
-| Media execution | `src/media/index.mjs` and documented exports in `src/media/README.md` | Preserve spawn argument arrays, abort, staging and atomic publish |
+| Media execution | `src/media/index.mjs`: `runMediaProcess` and documented media operations | Template/review callers reuse this runner; preserve argument arrays, abort, wait-for-close and explicit deadlines; format-specific capture/QA remains with each operation |
+| Review-sheet publication | `src/media/review.mjs`: `createReviewSheet` | Check existing input/output physical identity with BigInt dev/ino; stage in output directory, probe/decode, check abort, rename and clean up; publication is not a rollback transaction |
 | Color math / LUT validation | `src/media/grading.mjs` | Preserve color-science semantics; UI presentation is a separate concern |
 | Clip motion type, amount and defaults | `src/clip-motion.mjs`: `validateClipMotion` | Pure save/render contract; finite numeric amount 0..0.5, omitted default 0.12; engine validates without rewriting persisted metadata, renderer consumes normalized result |
 | Transcript and caption mapping | `src/transcript.mjs`, `src/media/captions.mjs` | Preserve source/timeline distinction and word alignment |
