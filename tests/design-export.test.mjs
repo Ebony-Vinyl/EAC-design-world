@@ -42,6 +42,42 @@ test('real HTML deck exports PDF, PNG and a two-slide PowerPoint with explicit i
   } finally { await app.close(); await engine.close(); await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
+test('historical revision exports use their own type after extensionless saves change kind', { timeout: 90000 }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'eac-design-history-export-'));
+  const engine = await createEngine({ dataDir: directory });
+  const app = await startServer({ engine, port: 0 });
+  try {
+    const project = await engine.handle('design_project_create', { title: 'Mixed exports', kind: 'document' });
+    let artifact;
+    for (const [index, content] of [
+      '# Original Markdown',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="red"/></svg>',
+      '<!doctype html><h1>Historical HTML</h1>',
+    ].entries()) {
+      artifact = await engine.handle('design_artifact_save', { projectId: project.id, name: 'Mixed', content, revision: index });
+    }
+    const request = (revision, format) => fetch(`${app.url}/api/design/artifacts/${artifact.id}/export/${format}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ revision }),
+    });
+    const markdown = await request(1, 'png');
+    assert.equal(markdown.status, 400);
+    assert.match((await markdown.json()).error, /Markdown/);
+    await engine.handle('design_artifact_save', { projectId: project.id, name: 'Mixed', content: '# Current Markdown', revision: 3 });
+    for (const [revision, format, signature] of [[2, 'png', 'PNG'], [3, 'pdf', '%PDF']]) {
+      const response = await request(revision, format);
+      assert.equal(response.status, 201, await response.clone().text());
+      const result = await response.json();
+      assert.equal(result.revision, revision);
+      const download = await fetch(`${app.url}${result.url}`);
+      assert.equal(download.status, 200);
+      const bytes = Buffer.from(await download.arrayBuffer());
+      assert.ok(bytes.length > 500);
+      assert.equal(bytes.subarray(format === 'png' ? 1 : 0, 4).toString(), signature);
+    }
+    assert.equal((await engine.designStore.readContent(artifact.id)).content, '# Current Markdown');
+  } finally { await app.close(); await engine.close(); await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+});
+
 test('export resolves relative vendor assets and blocks requests to the API', { timeout: 45000 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'eac-export-assets-'));
   const engine = await createEngine({ dataDir: directory });

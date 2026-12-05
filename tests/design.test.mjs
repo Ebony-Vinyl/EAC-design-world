@@ -125,6 +125,47 @@ test('artifact endpoints serve text, sandboxed preview and attachment download',
   assert.match(svgPreview.headers.get('content-security-policy'), /sandbox/);
 }));
 
+test('historical revision previews use the selected type and CSP after an extensionless type change', () => withServer(async (engine, app) => {
+  const sessionId = 's'.repeat(201);
+  const project = await engine.handle('design_project_create', { title: 'Mixed preview', kind: 'website', sessionId });
+  const versions = [
+    { kind: 'svg', type: 'image/svg+xml', content: '<svg xmlns="http://www.w3.org/2000/svg"><text>Original</text></svg>' },
+    { kind: 'html', type: 'text/html; charset=utf-8', content: '<!doctype html><h1>Latest</h1>' },
+  ];
+  let artifact;
+  for (const [index, version] of versions.entries()) {
+    artifact = await engine.handle('design_artifact_save', { projectId: project.id, name: '作品', content: version.content, revision: index });
+  }
+  for (const [index, version] of versions.entries()) {
+    const query = `?revision=${index + 1}`;
+    for (const method of ['GET', 'HEAD']) {
+      const preview = await fetch(`${app.url}${artifact.url}${query}`, { method });
+      assert.equal(preview.status, 200);
+      assert.equal(preview.headers.get('content-type'), version.type);
+      assert.equal(preview.headers.get('content-length'), String(Buffer.byteLength(version.content)));
+      assert.equal(preview.headers.get('x-content-type-options'), 'nosniff');
+      const csp = preview.headers.get('content-security-policy');
+      assert.match(csp, /sandbox/);
+      assert.doesNotMatch(csp, /allow-same-origin|allow-forms|allow-top-navigation/);
+      if (version.kind === 'svg') assert.doesNotMatch(csp, /allow-scripts|script-src/);
+      else assert.match(csp, /sandbox allow-scripts/);
+      assert.equal(await preview.text(), method === 'HEAD' ? '' : version.content);
+    }
+    const content = await (await fetch(`${app.url}${artifact.contentUrl}${query}`)).json();
+    assert.equal(content.kind, version.kind);
+    assert.equal(content.content, version.content);
+    const download = await fetch(`${app.url}${artifact.downloadUrl}${query}`);
+    assert.equal(download.status, 200);
+    assert.equal(download.headers.get('content-type'), version.type);
+    assert.match(download.headers.get('content-disposition'), /attachment/);
+    assert.equal(await download.text(), version.content);
+  }
+  const state = await (await fetch(`${app.url}/api/design/state?sessionId=${sessionId}`)).json();
+  assert.equal(state.sessionId, sessionId.slice(0, 200));
+  assert.equal(state.projects[0].id, project.id);
+  assert.equal(state.projects[0].artifacts[0].kind, 'html');
+}));
+
 test('composer state is session-scoped and edit/design selections yield current context', () => setup(async (engine) => {
   const normal = await engine.handle('composer_update', { sessionId: 's1', mode: 'normal' });
   assert.equal(normal.mode, 'normal');

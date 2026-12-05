@@ -10,7 +10,7 @@ domain concepts or transport adapters must share one implementation.
 | Local MCP user-data directory | `src/local-runtime.mjs`: `localDataDirectory` | Platform user data; distinct from the installation root and Store's standalone default |
 | Project operations and queued work | `src/engine.mjs`: `createEngine`, `engine.handle` | Native/HTTP/MCP adapters delegate; keep revision/conflict/cancellation behavior |
 | Video-project persistence | `src/store.mjs`: `Store` | Engine owns mutations; UI never writes project files |
-| Design projects and immutable artifact revisions | `src/design-store.mjs` | Separate concept from video timelines; use engine design operations |
+| Design projects and immutable artifact revisions | `src/design-store.mjs` | Use engine design operations; infer selected revision kind from its immutable path, not current aggregate kind; session creation/query share normalization; no storage format migration |
 | AI tool names and schemas | `src/tools.mjs` | Share definitions across native and MCP adapters; engine implements behavior |
 | HTTP endpoint/method/status policy | `src/server.mjs` | Keep authorization/origin/preview policy at this boundary |
 | Standalone UI HTTP calls | `ui/api.js` | UI uses its existing API helper; do not introduce a second fetch wrapper |

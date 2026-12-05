@@ -193,3 +193,23 @@
   Independent review exercised the actual provider with one mock fetch.
 - Boundary: the engine search entry still does not forward a UI cancellation signal.
   Public cached metadata after credential removal remains existing cache policy.
+
+## ADR-011 — Revision files own their type; session keys share normalization
+
+- Date: 2026-12-05
+- Status: accepted after independent historical-data review
+- Decision: readContent, fileFor and artifactView infer kind using existing
+  kindFromName on the selected immutable path. Share existing 200-character session
+  normalization between creation and lookup. Preserve cross-type saves, wx history,
+  v1 manifests, default all-session reads and unbound-project visibility.
+- Alternatives rejected: storing per-revision kind adds a migration although every
+  historical generator already writes typed paths; falling back to current kind
+  repeats the historical bug; banning type changes narrows an existing contract.
+- Evidence: five new tests failed before the fix. Review loaded an old generator's
+  v1 manifest into new code without modifying it and verified all three types.
+  HTTP tests cover historical bytes, CSP, HEAD and downloads; Chromium exports
+  cover old SVG/HTML and reject old Markdown. Integrated design run: 22 passed /
+  1 existing deck export failed with captureScreenshot protocol error; its isolated
+  export-file rerun passed all 3. This failure is retained, not relabelled as success.
+- Boundaries: export checks inspect signatures, not pixel/layout fidelity. Corrupt
+  or hand-edited manifest paths and orphan-revision recovery are separate concerns.

@@ -21,7 +21,7 @@ the old implementation has gone, checks pass, and the result is independently re
 | A14 | P1 / unconfirmed | Two dead-lock reclaimers may remove a newly claimed lock | First establish controlled multi-process reproduction; do not rewrite lock ownership based on static suspicion |
 | A15 | P2 / planned | Some smoke/verification browser discovery differs from production helper | Inspect each intended browser contract before migration; no blanket replacement |
 | A16 | P1 / done | Engine motion amount coercion accepted values rejected during rendering | One pure clip-motion rule; old private validators/type tables deleted; rejected saves preserve memory/disk; independent 118-case review; ADR-009 |
-| A17 | P1 / in progress | Historical revision type follows current artifact; long session keys drift | Infer kind from immutable revision path; one session normalization; preserve old manifests; B12/B19 |
+| A17 | P1 / done | Historical revision type followed current artifact; long session keys drifted | Infer kind from immutable path; shared session normalization; five regressions and old-generator review; ADR-011 |
 | A18 | P1 / in progress | Host reuse ignores an explicitly configured data root | Reuse existing identity verification; preserve default unconfigured reuse and remote ownership; B13 |
 | A19 | P1 / bounded follow-up | Admitted async engine writes can outlive close and lock release | First add actual lock/write ordering regression; drain admitted writes before flush/release; B14 |
 | A20 | P1 / bounded follow-up | Failed Store save leaves changed memory publishable by a later save | Fault/restart/concurrent-write baselines, then serialize commit and memory publication; never blind whole-state rollback; B15 |
