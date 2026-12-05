@@ -1,0 +1,33 @@
+# What to use for each job
+
+This is the first-party implementation and ownership index. Read the related module
+and tests before changing a contract. “One authority” does not mean that distinct
+domain concepts or transport adapters must share one implementation.
+
+| Job / concept | Authority / public entry | Rules for callers |
+| --- | --- | --- |
+| Project operations and queued work | `src/engine.mjs`: `createEngine`, `engine.handle` | Native/HTTP/MCP adapters delegate; keep revision/conflict/cancellation behavior |
+| Video-project persistence | `src/store.mjs`: `Store` | Engine owns mutations; UI never writes project files |
+| Design projects and immutable artifact revisions | `src/design-store.mjs` | Separate concept from video timelines; use engine design operations |
+| AI tool names and schemas | `src/tools.mjs` | Share definitions across native and MCP adapters; engine implements behavior |
+| HTTP endpoint/method/status policy | `src/server.mjs` | Keep authorization/origin/preview policy at this boundary |
+| Standalone UI HTTP calls | `ui/api.js` | UI uses its existing API helper; do not introduce a second fetch wrapper |
+| Browser discovery and launch flags | `src/browser.mjs` | Reuse platform discovery; do not hard-code a C-drive browser |
+| Media execution | `src/media/index.mjs` and documented exports in `src/media/README.md` | Preserve spawn argument arrays, abort, staging and atomic publish |
+| Color math / LUT validation | `src/media/grading.mjs` | Preserve color-science semantics; UI presentation is a separate concern |
+| Transcript and caption mapping | `src/transcript.mjs`, `src/media/captions.mjs` | Preserve source/timeline distinction and word alignment |
+| Template catalog | `src/catalog.mjs` | Aggregates distinct library adapters; install-path coupling is under audit (A01) |
+| OpenDesign / Shotcraft / optional motion indexes | `src/open-design-library.mjs`, `src/shotcraft-library.mjs`, `src/motion-libraries.mjs` | Adapters preserve different formats, licensing, readiness and availability |
+| Artifact preview bridge and trust policy | `src/template-preview-bridge.mjs`, `src/preview-policy.mjs` | Browser-safe shared code; keep opaque origin and cross-origin messaging contract |
+| Local MCP service lifecycle and identity | `src/local-runtime.mjs` | Reuse matching installations/data roots only; never attach to a foreign process |
+| Version metadata | `src/version.mjs` | Check its relationship to package metadata before adding version literals |
+| Signed package update and rollback | `src/maintenance-updater.mjs` | Reuse signature/protected-path/backup verification; preserve legacy update contracts |
+| UI dialogs | `ui/Dialog.jsx` | Reuse the existing native UI primitive and accessibility behavior |
+| UI styling | `ui/styles.css` and feature styles imported by each feature | Existing cascade is the current product design; do not normalize semantic differences blindly |
+
+## Architecture changes
+
+Consult [the system map](system-map.md), [decisions](decisions.md),
+[progress](progress.md), and [backlog](backlog.md). New standards require all callers
+to migrate and an automated regression check. Items still under audit are not claims
+that their behavior or boundaries are already ideal.

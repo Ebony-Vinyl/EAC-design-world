@@ -1,0 +1,35 @@
+# Architecture governance progress
+
+## Scope and baseline
+
+- Started: 2026-12-05, baseline commit `5ec9898` (v0.6.1).
+- Isolated worktree: `G:/EAC-design-world-architecture`.
+- Branch: `refactor/architecture-governance`; original checkout remains on `main`.
+- Environment: Windows, Node v26.7.0, npm 11.19.0; FFmpeg/FFprobe and Python 3.12 available.
+- `npm ci --no-audit --no-fund`: passed (180 packages). npm reported an esbuild
+  lifecycle-script approval notice; actual build/test results determine availability.
+- Baseline `npm run build`: passed. Baseline `npm test`: 420 tests, 407 passed,
+  0 failed, 13 skipped, 0 cancelled (68.85 seconds). Raw logs and timestamps are
+  in ignored `artifacts/architecture/baseline-{build,tests}.log` and
+  `baseline-results.json`; Node v26.7.0, not the CI Node 22 matrix.
+- Initial syntax-parsed inventory: 79 first-party JS/JSX modules, 420 literal import
+  edges across `src`, `ui`, `plugin`, and `scripts`; one cycle:
+  `src/catalog.mjs -> src/open-design-library.mjs -> src/catalog.mjs`.
+- Vendor assets are inventoried as external inputs, not first-party modules.
+
+## Batches
+
+| Batch | State | Evidence / next step |
+| --- | --- | --- |
+| 0. Inventory and behavioral baseline | In progress | Three independent read-only audits; existing docs/history/CI inspected; build passed, 407 baseline tests passed / 13 skipped |
+| 1. Remove confirmed cycles and establish enforceable boundaries | Planned | Select smallest complete migration after baseline; add executable negative checks |
+| 2. Consolidate proven duplicate business/infrastructure logic | Planned | Verify callers, establish regression cases, migrate and delete replacements |
+| 3. Independent review and three fresh-session planning trials | Planned | Use recent real requests; check chosen standard and forbidden alternatives |
+| 4. Final regression, before/after and remaining task review | Planned | Commit each effective batch separately; report only verified results |
+
+## Operating loop
+
+Scan -> inspect callers -> compare alternatives -> capture behavior -> migrate all
+callers -> delete replacement -> independent review -> validate -> enforce -> record.
+Product decisions and destructive migrations go to the backlog while independent
+safe work continues. No release, production update, or upstream push is authorized.
