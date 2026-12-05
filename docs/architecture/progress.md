@@ -24,6 +24,7 @@
 | 0. Inventory and behavioral baseline | In progress | Three independent read-only audits; existing docs/history/CI inspected; build passed, 407 baseline tests passed / 13 skipped |
 | 1. Remove confirmed cycles and establish enforceable boundaries | Complete | One pure paths authority; 11 superseded root definitions removed; all callers migrated; npm bootstrap preserved; 19 rejection tests and CI; independent path/guard reviews |
 | 1a. Version metadata authority | Complete | Runtime snapshot from package.json; failing-then-passing fixture; Node 22/26 focused checks and independent reload/packaging review |
+| 2a. UI request ownership and busy controls | Complete | Three new tests failed first; production build and 10 focused tests passed; independent route/helper review; ADR-005 |
 | 2. Consolidate proven duplicate business/infrastructure logic | Planned | Verify callers, establish regression cases, migrate and delete replacements |
 | 3. Independent review and three fresh-session planning trials | Planned | Use recent real requests; check chosen standard and forbidden alternatives |
 | 4. Final regression, before/after and remaining task review | Planned | Commit each effective batch separately; report only verified results |

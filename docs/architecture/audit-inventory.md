@@ -60,9 +60,9 @@ libraries are outside the first-party cycle graph.
 | B01 | Timeline save acknowledgement loses edits made while request is pending | Function-level reproduction; `tests/export-ui.test.mjs` needs delayed-response case | Open |
 | B02 | Head trim at 0.5x/2x changes the source endpoint and can fail backend bounds | Function-level reproduction; existing drag test covers only 1x | Open |
 | B03 | HTTP preview allows arbitrary loopback resource ports unlike shared policy | HTTP/local policy comparison; add actual response/resource tests | Open |
-| B04 | Canvas/design routes execute parent workspace polling/library effects | Actual hook and route ownership; add intercepted-request assertions | Open |
-| B05 | Explicit disabled=false/undefined overrides busy at two button helpers | React element reproduction; add delayed settings-save check | Open |
-| B06 | Runtime version can drift from package metadata if only package is bumped | New snapshot fixture failed on baseline literal, then passed on metadata snapshot | Implemented; independent review pending |
+| B04 | Canvas/design routes execute parent workspace polling/library effects | Real-browser fetch log and clock confirm route-local polling/catalog loads | Fixed; independently reviewed |
+| B05 | Explicit disabled=false/undefined overrides busy at two button helpers | Actual JSX helper combinations and delayed settings PUT; 10 focused tests passed | Fixed; independently reviewed |
+| B06 | Runtime version can drift from package metadata if only package is bumped | Snapshot fixture, cached/restarted semantics and independent packaging/reload review | Fixed; independently reviewed |
 
 The catalog cycle is a confirmed dependency problem, **not a proven TDZ failure**.
 Both baseline import orders succeeded with 517 templates because the return edge

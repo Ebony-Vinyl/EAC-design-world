@@ -50,7 +50,7 @@ const designPage = pickerQuery.get('view') === 'design';
 const maintenancePage = pickerQuery.get('view') === 'maintenance';
 const pickerMode = ['normal', 'edit', 'design'].includes(pickerQuery.get('mode')) ? pickerQuery.get('mode') : 'edit';
 const pickerKind = pickerQuery.get('kind') || 'website';
-const canvasSessionId = pickerQuery.get('sessionId') || '';
+const appSessionId = pickerQuery.get('sessionId') || '';
 const canvasMode = pickerQuery.get('mode') === 'edit' ? 'edit' : 'design';
 const pickerInitialPresentation = pickerQuery.get('layout') === 'inline' ? 'inline' : 'dialog';
 const pickerInitialTemplateId = pickerIdPattern.test(pickerQuery.get('selected') || '') ? pickerQuery.get('selected') : '';
@@ -86,8 +86,8 @@ function IconButton({ icon: Icon, label, className = '', ...props }) {
   return <button type="button" className={`icon-button ${className}`} title={label} aria-label={label} {...props}><Icon size={17} /></button>;
 }
 
-function Button({ icon: Icon, children, variant = 'secondary', className = '', busy, ...props }) {
-  return <button className={`button ${variant} ${className}`} disabled={busy || props.disabled} {...props}>
+function Button({ icon: Icon, children, variant = 'secondary', className = '', busy, disabled, ...props }) {
+  return <button className={`button ${variant} ${className}`} disabled={busy || disabled} {...props}>
     {busy ? <LoaderCircle size={15} className="spin" /> : Icon && <Icon size={15} />}
     {children}
   </button>;
@@ -597,7 +597,6 @@ function App() {
   const mounted = useRef(true);
   const stateController = useRef(null);
   const libraryLoaded = useRef(false);
-  const appSessionId = pickerQuery.get('sessionId') || '';
   const catalogTemplates = library.templates.length ? library.templates : data.templates;
   const allTemplates = useMemo(() => resolveTemplates(catalogTemplates), [catalogTemplates]);
   const templates = useMemo(() => picker && pickerModeState === 'design' ? allTemplates
@@ -726,8 +725,6 @@ function App() {
   const subtitle = { studio: '从一份简报，开始下一支作品。', templates: '找到适合表达的视觉语言。', audio: '选择声音，为下一段文案找到合适的表达。', design: '从设计库选择体系与模板，创作网站、幻灯片、文档与图片。', workflow: '连接素材、镜头、声音与最终成片。', jobs: '追踪每一次录制、生成与渲染。', assets: '项目素材与真实制作输出。', maintenance: '版本、更新、热重载与公告。', settings: '设置输出目录、制作画质与旁白声音。' }[view];
   const eyebrow = { studio: 'PRODUCTION STUDIO', templates: 'VISUAL LIBRARY', audio: 'AUDIO LIBRARY', design: 'DESIGN WORKSPACE', workflow: 'PRODUCTION CONTROL', jobs: 'PRODUCTION CONTROL', assets: 'PRODUCTION CONTROL', maintenance: 'PLUGIN MAINTENANCE', settings: 'WORKSPACE PREFERENCES' }[view];
   const newProject = () => { setForm({ ...initialForm, templateId: templateId || initialForm.templateId }); setDialog('project'); };
-  if (canvasPage) return <DesignCanvas sessionId={canvasSessionId} mode={canvasMode} />;
-  if (designPage) return <div className="route-page"><DesignWorkspace sessionId={appSessionId} embedded={window.parent !== window} /></div>;
   if (picker) return <PickerView templates={templates} designSystems={designSystems} selectedId={templateId} connected={connected} mode={pickerModeState} kind={pickerKindState} selectedSystemId={designSystemId}
     onSelect={selectTemplate} onSelectSystem={selectDesignSystem} onKindChange={setPickerKindState}
     onBrowseAll={() => pickerPost({ type: 'eac:open-picker' })}
@@ -787,4 +784,7 @@ function Toast({ toast, onClose }) {
   return <div className={`toast ${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>{toast.type === 'error' ? <CircleAlert size={18} /> : <CircleCheck size={18} />}<span>{toast.message}</span><IconButton icon={X} label="关闭提示" onClick={onClose} /></div>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(canvasPage
+  ? <DesignCanvas sessionId={appSessionId} mode={canvasMode} />
+  : designPage ? <div className="route-page"><DesignWorkspace sessionId={appSessionId} embedded={embeddedInHost} /></div>
+    : <App />);

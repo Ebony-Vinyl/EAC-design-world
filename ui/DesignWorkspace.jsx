@@ -46,8 +46,8 @@ function storeEditorDraft(key, draft) {
   } catch { /* Keep the in-memory draft when browser storage is full or blocked. */ }
 }
 
-function Button({ icon: Icon, children, variant = 'secondary', busy, className = '', ...props }) {
-  return <button className={`button ${variant} ${className}`} disabled={busy || props.disabled} {...props}>
+function Button({ icon: Icon, children, variant = 'secondary', busy, disabled, className = '', ...props }) {
+  return <button className={`button ${variant} ${className}`} disabled={busy || disabled} {...props}>
     {busy ? <LoaderCircle size={15} className="spin" /> : Icon && <Icon size={15} />}
     {children}
   </button>;
@@ -595,7 +595,7 @@ export function DesignCanvas({ sessionId = '', mode = 'design' }) {
     try {
       const [designState, engineState] = await Promise.all([
         api(`/design/state${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`),
-        api('/state'),
+        api('/state?templates=0'),
       ]);
       if (!mounted.current) return;
       const artifacts = (designState.projects || []).flatMap(project => (project.artifacts || []).map(artifact => ({

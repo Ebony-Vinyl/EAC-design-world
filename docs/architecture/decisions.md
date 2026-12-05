@@ -82,3 +82,22 @@
   remain different concepts. Python workers retain their own `__file__` location;
   generated JavaScript imports paths. Undocumented external scripts deeply importing
   `catalog.ROOT` must use paths; package exports and published transports are unchanged.
+
+## ADR-005 — Routed views own their requests; busy owns disabling
+
+- Date: 2026-12-05
+- Status: accepted after independent UI review
+- Context: canvas/design returned early inside App after workspace hooks had already
+  scheduled polling and catalog loads. Two button helpers let spread props overwrite
+  the computed busy disabling state.
+- Decision: dispatch canvas/design/App at the existing React root. Retain the same
+  route flags, session, embedded wrapper and canvas mode. Canvas requests engine
+  state without templates. Destructure disabled in the two actual button helpers.
+- Alternatives rejected: conditional hooks, extra effect flags and a request/cache
+  framework retain or spread route ownership; a shared component migration is not
+  necessary to fix prop precedence at two existing controls.
+- Evidence: the three new ownership/helper tests failed on the old implementation;
+  build and 10 focused tests passed after the fix, including delayed settings PUT.
+  Independent review verified route equivalence and 12 helper input combinations.
+- Boundaries: browser tests use mocked API payloads and a built UI. Embedded styling
+  and picker/maintenance equivalence were inspected statically in this batch.
