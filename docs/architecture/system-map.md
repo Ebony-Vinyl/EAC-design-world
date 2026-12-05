@@ -1,7 +1,8 @@
 # System and ownership map
 
-Baseline: `5ec9898`. Detailed audit is in progress; the map is updated with validated
-findings rather than an idealized replacement architecture.
+Baseline: `5ec9898`. The first governance audit and state/capability inventory are
+recorded in [the audit inventory](audit-inventory.md); remaining transaction and
+product decisions are explicit in [the backlog](backlog.md).
 
 ```mermaid
 flowchart TD
@@ -13,7 +14,11 @@ flowchart TD
   Engine --> Design[Design projects / artifact revisions]
   Engine --> Media[Media execution / external processes]
   Engine --> Catalog[Template and source-library indexes]
+  Engine --> Motion[Pure clip-motion contract]
+  Media --> Motion
   HTTP --> Maintenance[Maintenance / signed updates]
+  HTTP --> Policy[Shared preview policy]
+  UI --> Policy
   Media --> FFmpeg[FFmpeg / FFprobe]
   Media --> Browser[Chromium / deterministic template worker]
   Media --> Voice[Local SAPI / say / GPT-SoVITS]
@@ -34,6 +39,25 @@ flowchart TD
   noncommercial sources and external-generator templates are not silently usable.
 - `tests/`: Node test runner plus real media/browser integration. Release acceptance
   workflows additionally exercise original historical artifacts.
+
+## State ownership and public interfaces
+
+- Video: transports call engine operations; engine coordinates Store revisions and
+  the job queue. UI owns drafts only. Media reads validated job/project inputs and
+  publishes accepted outputs; it does not take over persisted project ownership.
+- Design: engine design operations delegate to DesignStore's immutable revisions.
+  Content/preview/export adapters use the selected revision and its typed path.
+  Session filtering is a convenience view, not an authorization boundary.
+- Maintenance: HTTP/host adapters delegate to maintenance, feed, updater and reload
+  lifecycles. Signed remote updates, trusted local packages and host cache reload
+  remain different contracts; no generic transaction facade was added.
+- Shared pure rules sit below consumers: paths, clip-motion and preview policy do
+  not acquire catalog/engine/framework dependencies. Preview policy is browser-safe;
+  clip-motion is currently a Node-side rule and is not an approved UI import.
+- Known limits: admitted engine writes can outlive close (B14), failed Store saves
+  can leave changed memory (B15), orphan revision recovery needs a protocol (B16),
+  and background music assignment needs an ownership decision (B17). Atomic file
+  replacement and a zero-cycle graph do not resolve those transaction questions.
 
 ## Dependency inventory
 

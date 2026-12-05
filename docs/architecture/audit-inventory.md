@@ -8,11 +8,11 @@ the baseline and focused audits, not an instruction to replace working subsystem
 
 | State | Owner / lifetime | Readers and mutation path | Preserved constraints |
 | --- | --- | --- | --- |
-| Video projects, assets, timeline, history, settings, jobs | `Store`, `<dataDir>/state.json` | `createEngine` / `engine.handle`; HTTP, MCP and Harness delegate | Snapshot copies; revision checks; serialized atomic saves; interrupted jobs become failed |
+| Video projects, assets, timeline, history, settings, jobs | `Store`, `<dataDir>/state.json` | `createEngine` / `engine.handle`; HTTP, MCP and Harness delegate | Snapshot copies; revision checks; serialized atomic file replacement; failed-save memory publication remains B15; interrupted jobs become failed |
 | Design projects and artifact revisions | `DesignStore`, `<dataDir>/design/projects.json` and `files/` | Engine design operations, HTTP content/preview/download adapters | Serialized artifact mutations; exclusive immutable revision files; size/name/path validation |
 | Session composer mode/template/type | Engine validation, `Store.state.composer` | `/api/composer`, native plugin session bridge | Session keys and selection independent of user message body; not exposed by general state snapshots |
-| In-flight jobs and cancellation | Per-engine queue/controllers and persisted job records | `job_submit`, `job_status`, `job_cancel`; media receives abort signals | One data-root writer; shutdown/update wait for cancellation and persistence |
-| UI server snapshot/project selection | Main App | `ui/api.js`; mutations followed by refresh | Snapshot is not an editable persistence authority |
+| In-flight jobs and cancellation | Per-engine queue/controllers and persisted job records | `job_submit`, `job_status`, `job_cancel`; media receives abort signals | One data-root writer; queue cancellation/persistence retained; draining separately admitted writes remains B14 |
+| Video workspace server snapshot/project selection | Main App | `ui/api.js`; mutations followed by refresh | Snapshot is not an editable persistence authority; routed design/canvas views own their separate requests |
 | Unsaved timeline and base revision | `TimelineEditor` component | Existing timeline update operation | Local draft must survive errors; revision conflict cannot silently overwrite |
 | Unsaved design files | `EditorPanel` drafts/read-version guards | Existing artifact save operation | Late reads cannot replace another file's draft; immutable server revisions |
 | Gallery selection, filters and playback preference | Gallery/session UI storage | `ui/library-selection.mjs`, plugin session bridge | Presentation preferences are distinct from server project state |
@@ -32,6 +32,8 @@ the baseline and focused audits, not an instruction to replace working subsystem
 | Timeline trimming | Head trim uses source seconds as timeline seconds at non-1 speed | Convert at the existing gesture boundary; keep backend source-consumption model |
 | UI polling | Parent workspace effects run even when returning canvas/design views | Each routed view owns its requests; no global state/cache library needed |
 | Busy buttons | Two local helpers spread disabled props after computing busy | Fix prop precedence at the two existing helpers; do not redesign all buttons |
+| Clip motion rules | Engine and renderer have different type/amount validators | Extract the renderer's strict pure rule; engine validates without rewriting persisted metadata; renderer uses normalized values |
+| Media process execution and review publication | Core/template/review have three process lifecycles; review writes final output directly | Reuse runMediaProcess, delete two private runners, keep encoding deadlines and format-specific QA; stage review output and reject existing physical source aliases |
 | Persistence | Video state and immutable design artifacts have separate stores | Keep both: their mutation, revision and file guarantees differ; shared storage abstraction would leak these differences |
 | Transports | Native Harness, HTTP and MCP adapters | Keep transport contracts; share tool schemas/engine behavior, not every adapter lifecycle |
 | Template adapters | OpenDesign, Shotcraft, optional motion sources and classic templates | Keep format/license/readiness differences explicit; aggregate only the common catalog view |
@@ -45,6 +47,27 @@ Node >=22 ESM; React 18 and Vite/esbuild; native Node test runner; Playwright fo
 actual browser checks; FFmpeg/FFprobe for real media; Python workers for transcription
 and optional local voice. Native Harness and MCP are existing delivery contracts.
 No dependency or framework replacement is required by the confirmed findings.
+
+## Coverage of the requested governance areas
+
+This is a responsibility and evidence index, not a claim that a read-only audit
+proves every possible defect absent. Concrete deferred findings stay in the backlog.
+
+| Area | Actual authority / inspected boundary | Outcome and relevant checks |
+| --- | --- | --- |
+| UI components and design system | main, DesignWorkspace, TimelineEditor, Dialog, feature/base CSS and host tokens | Fix routed effects and busy/draft ownership; preserve intended themes/cascade; workspace/UI/settings/export browser suites |
+| Domain model and business rules | engine operations, tools schemas, video Store versus DesignStore | Share motion validation; retain separate revision models and task snapshot semantics; engine/professional/design suites |
+| API and data contracts | tools, server, mcp, plugin host and lossless-json | Reuse tool schemas/engine, keep adapter status/error/lifecycle behavior; plugin-json/plugin/MCP/HTTP suites |
+| State and data flow | engine queue/controllers, Store, DesignStore, component drafts | Explicit state table above; B14–B17 remain distinct commit/recovery protocols |
+| Data access and cache | Store/DesignStore, providers search cache, source adapter indexes | Fix historical kind/session keys and cached cancellation; no common cache/storage facade; design/provider/library suites |
+| Configuration and environment | paths, version, local-runtime, maintenance and media platform overrides | One install root/version metadata; validate-persist-publish maintenance; preserve different data roots and device overrides; paths/version/maintenance/platform suites |
+| Errors, retry and cancellation | media runner, provider requests, Store rename retry, updater transactions | Reuse process close/abort/deadline handling; preserve transport errors and bounded retries; media/provider/update/fault regressions |
+| Logging and observability | persisted job errors/status, injected maintenance log callbacks, CLI stderr | Preserve distinct output consumers (especially stdio MCP); no evidence justifies a new logger framework; maintenance/MCP/engine suites |
+| Permissions and identity | server origin/preview boundaries, credential projection, local-runtime, updater trust root | One preview CSP, explicit-root host check; preserve opaque origins, secrets, signatures/protected paths; preview/secrets/host/update suites |
+| Naming, directories and dependency direction | module graph, canonical table, AGENTS/CLAUDE | Remove one cycle and path-only catalog imports; no cosmetic moves; parser/resolver checks and rejection tests |
+| Shared infrastructure | media runner, browser discovery, asset bootstrap, paths | Reuse existing authorities; retain format/license-specific adapters; browser-discovery drift A15 and updater consolidation A13 stay scoped |
+| Tests, builds and developer tools | Node tests, Playwright, FFmpeg, Vite/esbuild, Windows/macOS CI | Keep actual negative cases; build before UI tests; full-suite discovery prevents new regression files being silently omitted |
+| Production assets and releases | npm pack/restore, signed updates, vendor notices and optional bundles | Preserve lifecycle-disabled installs and historical packaging; no vendor edits, optional assets or new dependencies |
 
 The parser check scans first-party imports, re-exports, CommonJS global require and
 literal dynamic imports including TypeScript syntax. Computed imports, new process
@@ -65,8 +88,8 @@ libraries are outside the first-party cycle graph.
 | B06 | Runtime version can drift from package metadata if only package is bumped | Snapshot fixture, cached/restarted semantics and independent packaging/reload review | Fixed; independently reviewed |
 | B07 | Maintenance settings reject a later field after changing earlier fields in memory | Seven failing-then-passing entry cases, real files and separate write/rename fault injection | Fixed; independently reviewed |
 | B08 | Maintenance entry ignores the injected announcement-feed fetch implementation | Entry-level refresh, coalescing, disk cache and failed refresh preservation | Fixed; independently reviewed |
-| B09 | Template encoder duplicates media runner and has no encoding deadline | Private spawn/once compared with runMediaProcess | Implementation in progress |
-| B10 | Review-sheet failure/cancellation can overwrite an existing final output | Direct ffmpeg -y publication; add staged-output failure/cancel tests | Implementation in progress |
+| B09 | Template encoder duplicates media runner and has no encoding deadline | Shared runner and explicit 600000ms bound; real blocked process/close/PID timeout tests | Fixed; independently reviewed |
+| B10 | Review-sheet failure/cancellation can overwrite an existing final output | Same-directory staging, probe/decode QA and last abort check; real existing-output failure/cancel/cleanup tests | Fixed; independently reviewed |
 | B11 | Engine accepts coerced motion amounts that the renderer rejects | Save/render contract regression, rejected state/disk unchanged; 118 old/new renderer comparisons in review | Fixed; independently reviewed |
 | B12 | Historical artifact reads return the current artifact kind after a cross-type save | Immutable-path kind inference; old-generator manifest review, HTTP and actual exports | Fixed; independently reviewed |
 | B13 | Harness host ignores explicitly configured dataDir when reusing a service | Nine real HTTP/directory regressions; old host 4 passed / 5 failed; matching aliases and remote close covered | Fixed; independently reviewed |
@@ -76,6 +99,8 @@ libraries are outside the first-party cycle graph.
 | B17 | Background compose/download can replace newer human music selection | Deferred compose plus manual replacement/offset; completion overwrites both | Open; field-specific commit policy required |
 | B18 | Cached stock search succeeds despite an already-aborted signal | Failing-then-passing cache-hit/miss test; one fetch and cache preservation independently checked | Fixed; independently reviewed |
 | B19 | A 201-character design session cannot find the project it just created | Shared creation/query normalization; long/coerced/default/unbound-session tests | Fixed; independently reviewed |
+| B20 | Review sheet same-source guard misses case/junction/hardlink aliases | Windows case/junction reproduced source replacement; hardlink output alias also replaced; four identity tests first 1 passed / 3 failed, then all passed | Fixed; independently reviewed |
+| B21 | Windows desktop capture can publish less than the requested usable duration | Original recordDesktop API at 0.3 seconds / 10fps produced 0.1 seconds and one decoded frame; output/report retained | Open; bounded timestamp diagnosis active, A29 |
 
 The catalog cycle is a confirmed dependency problem, **not a proven TDZ failure**.
 Both baseline import orders succeeded with 517 templates because the return edge

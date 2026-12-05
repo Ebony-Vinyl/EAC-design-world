@@ -1,5 +1,10 @@
 # 制作架构与验收
 
+本文说明产品制作流程与验收边界。修改代码前，先查
+[权威实现表](architecture/canonical-implementations.md) 和
+[模块、依赖与状态所有权地图](architecture/system-map.md)；治理结果见
+[前后对照](architecture/before-after.md)。
+
 ## 一套工程，两种操作入口
 
 ```text

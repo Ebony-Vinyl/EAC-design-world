@@ -6,6 +6,9 @@
 - Isolated worktree: `G:/EAC-design-world-architecture`.
 - Branch: `refactor/architecture-governance`; original checkout remains on `main`.
 - Environment: Windows, Node v26.7.0, npm 11.19.0; FFmpeg/FFprobe and Python 3.12 available.
+- Media diagnostics use the installed FFmpeg/FFprobe
+  `2026-10-29-git-31ba826726-essentials_build-www.gyan.dev`; results do not establish
+  identical device behavior on another FFmpeg build or a macOS host.
 - `npm ci --no-audit --no-fund`: passed (180 packages). npm reported an esbuild
   lifecycle-script approval notice; actual build/test results determine availability.
 - Baseline `npm run build`: passed. Baseline `npm test`: 420 tests, 407 passed,
@@ -58,12 +61,35 @@
 - First final Node 22.23.5 serial full-suite attempt: 508 tests, 494 passed,
   1 failed, 13 skipped, 0 cancelled (162.85 seconds). The existing two-slide deck
   export hit Page.captureScreenshot's "Unable to capture screenshot" protocol
-  error. Investigation is active; this attempt is not a regression pass.
+  error. Bounded diagnosis did not establish a cause; this attempt is not a regression pass.
   Evidence: artifacts/architecture/final-node22-tests.log and final-node22-result.json.
 - Those 13 skips: macOS-only voice/capture (3), unavailable real Harness/client
   dependencies (5), absent legal optional motion bundles (2), local ASR model (3).
   Mock hosts, synthetic optional fixtures and Windows checks do not establish
   macOS, real DSH, full optional bundles or real ASR acceptance.
+- Required npm test run on local Node v26.7.0, concurrency 2: passed, 508 tests,
+  495 passed, 0 failed, 13 skipped, 0 cancelled (86.07 seconds). This uses the same
+  Node version/discovery/concurrency as the baseline, adding 88 tests without
+  increasing skips. Evidence: artifacts/architecture/final-npm-tests.log and
+  final-npm-result.json. This success does not erase the retained Node 22 failure.
+- One Node 22.23.5 serial diagnostic full follow-up used the existing passive
+  in-memory export preload: 508 tests, 493 passed, 1 failed, 14 skipped, no
+  cancellations (194.70 seconds). All five exporter screenshot calls succeeded,
+  including PNG and both PPTX slides. Windows desktop capture instead failed its
+  duration assertion; that assertion did not print the observed value, so the
+  failed file's duration is unknown. No production workaround or assertion
+  relaxation was made. This is another failed run, not a Node 22 acceptance pass.
+  The extra skip was the npm archive round trip: directly invoking the cached
+  Node executable did not provide npm CLI discovery as the original npx run did.
+  Evidence: final-node22-diagnostic-{tests.log,result.json},
+  final-node22-capture-summary.json and export-diagnostics-20261205/final-full-preload/
+  under artifacts/architecture. The preload can affect timing; its successful
+  screenshots do not resolve the original uninstrumented failure.
+- Follow-up desktop diagnosis executed the original public API once at the same
+  0.3 seconds / 10fps. It reproduced a 0.1-second, one-frame video; FFprobe's
+  decoded frame count agreed. The retained output and report are under
+  artifacts/architecture/desktop-duration-diagnostic/. This establishes a real
+  duration defect for that Windows capture, not its root cause yet; A29 is active.
 
 ## Verified intermediate regression
 
@@ -76,6 +102,27 @@
 - Initial inventory scope excluded Vite config and the not-yet-created checker/paths
   modules. Raw before/after module or edge totals therefore are not a complexity
   reduction claim; the confirmed comparable improvement is one cycle to zero.
+
+## Commit index
+
+Every implementation batch contains its caller migration and focused regression
+checks. The last documentation batch records cross-batch evidence and limits.
+
+| Commit | Completed batch |
+| --- | --- |
+| `e48680c` | Baseline, ownership inventory and governance entry points |
+| `00ac281` | Package-owned version metadata and running snapshot |
+| `c93e003` | Pure installation paths, removed cycle and enforceable boundaries |
+| `07d6113` | Routed request ownership and busy controls |
+| `ca40e6c` | Pending timeline saves and speed-aware head trimming |
+| `babc132` | Maintenance validate/persist/publish and feed injection |
+| `a1e7f62` | Shared HTTP/browser preview policy |
+| `7d0e34c` | Shared save/render motion contract |
+| `d8eb484` | Cancellation before stock-cache lookup |
+| `7a84481` | Immutable historical content kinds and session normalization |
+| `8b8825a` | Explicit host data-root identity verification |
+| `dded4ee` | Shared media runner and staged review publication |
+| `bfd6ba2` | Automatic full-suite CI discovery and explicit platform boundaries |
 
 ## Operating loop
 
