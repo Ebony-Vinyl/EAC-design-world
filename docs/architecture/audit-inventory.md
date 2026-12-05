@@ -69,7 +69,7 @@ libraries are outside the first-party cycle graph.
 | B10 | Review-sheet failure/cancellation can overwrite an existing final output | Direct ffmpeg -y publication; add staged-output failure/cancel tests | Implementation in progress |
 | B11 | Engine accepts coerced motion amounts that the renderer rejects | Save/render contract regression, rejected state/disk unchanged; 118 old/new renderer comparisons in review | Fixed; independently reviewed |
 | B12 | Historical artifact reads return the current artifact kind after a cross-type save | Immutable-path kind inference; old-generator manifest review, HTTP and actual exports | Fixed; independently reviewed |
-| B13 | Harness host ignores explicitly configured dataDir when reusing a service | Dependency-injected activate accepted another data root after health-only request | Implementation in progress |
+| B13 | Harness host ignores explicitly configured dataDir when reusing a service | Nine real HTTP/directory regressions; old host 4 passed / 5 failed; matching aliases and remote close covered | Fixed; independently reviewed |
 | B14 | Engine operation admitted before close can write after its data lock is released | Original engine functions with deferred template resolution and mocked I/O | Open; admission/drain protocol required |
 | B15 | Failed project persistence leaves mutated memory that a later unrelated save commits | Store rename failure injection; revision advanced despite API rejection | Open; serialized commit/publication protocol required |
 | B16 | Orphan immutable revision file blocks the next save after restart | DesignStore file succeeds, manifest rename fails, restart then EEXIST | Open; restart/fault recovery protocol required |

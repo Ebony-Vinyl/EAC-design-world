@@ -213,3 +213,21 @@
   export-file rerun passed all 3. This failure is retained, not relabelled as success.
 - Boundaries: export checks inspect signatures, not pixel/layout fidelity. Corrupt
   or hand-edited manifest paths and orphan-revision recovery are separate concerns.
+
+## ADR-012 — Explicit host directories use the existing service identity check
+
+- Date: 2026-12-05
+- Status: accepted after independent HTTP/path/lifecycle review
+- Decision: retain the host's existing health/version error policy, then delegate
+  to verifyLocalService whenever config.dataDir is explicitly nonempty. Add only
+  an optional third request parameter to the existing verifier; two-argument MCP
+  callers retain default fetch. Compare installation/data paths using realpath.
+- Alternatives rejected: duplicate path identity rules in host; add host-specific
+  stale-runtime policies to the shared verifier; silently merge different MCP and
+  Store defaults. The one extra health request occurs only during explicit reuse.
+- Evidence: old host passed 4 and failed 5 of the nine new real HTTP/temporary-dir
+  tests; new host passed all nine. Focused 41 passed / 1 macOS skip. Independent
+  review passed 34 / skipped 1 plus 11 probes, including default request, bad
+  responses, invalid paths, relative paths, junctions and remote-close ownership.
+- Boundary: unconfigured, null and empty dataDir retain health/version-only reuse.
+  Identity is checked at startup, not continuously bound to a remote process.

@@ -31,6 +31,7 @@
 | 2e. Shared clip-motion contract | Complete | Save/render regression failed first; combined professional/provider/render-motion 49 passed; independent 118-case old-renderer equivalence review; ADR-009 |
 | 2f. Provider cancellation before cache | Complete | New cached-hit regression failed first; combined 49 tests passed; independent real-provider-function cache/cancellation checks; ADR-010 |
 | 2g. Historical artifact kind and session normalization | Complete | Five regressions failed first; independent old-generator manifest review; integrated 23 tests had 22 passed / 1 screenshot protocol failure, isolated export recheck 3/3 passed; final suite pending; ADR-011 |
+| 2h. Explicit host data-root identity | Complete | Nine new cases first 4 passed / 5 failed, then 9/9 passed; focused 41 passed / 1 skip; independent 34 passed / 1 skip plus 11 HTTP probes; ADR-012 |
 | 2. Consolidate proven duplicate business/infrastructure logic | Planned | Verify callers, establish regression cases, migrate and delete replacements |
 | 3. Independent review and three fresh-session planning trials | Planned | Use recent real requests; check chosen standard and forbidden alternatives |
 | 4. Final regression, before/after and remaining task review | Planned | Commit each effective batch separately; report only verified results |

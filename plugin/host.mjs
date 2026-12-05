@@ -4,6 +4,7 @@ import { VERSION } from '../src/version.mjs';
 import { selfReload } from '../src/maintenance-reload.mjs';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from '../src/paths.mjs';
+import { verifyLocalService } from '../src/local-runtime.mjs';
 import { designContextFor } from '../src/engine.mjs';
 import { toLosslessJson } from '../src/lossless-json.mjs';
 
@@ -166,6 +167,8 @@ export function activate(ctx, config = {}, dependencies = {}) {
           stale.code = 'EAC_STALE_RUNTIME';
           throw stale;
         }
+        // Host and MCP data defaults differ; preserve implicit-directory reuse.
+        if (config.dataDir) await verifyLocalService(`http://127.0.0.1:${port}`, config.dataDir, dependencies.request);
         existing = true;
       }
       if (disposed) return;

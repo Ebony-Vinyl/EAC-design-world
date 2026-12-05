@@ -24,19 +24,19 @@ async function occupied(port) {
   });
 }
 
-export async function verifyLocalService(url, dataDir) {
+export async function verifyLocalService(url, dataDir, request = fetch) {
   const conflict = message => Object.assign(new Error(message), { code: 'EAC_SERVICE_CONFLICT' });
-  const request = async path => {
-    const response = await fetch(`${url}${path}`, { signal: AbortSignal.timeout(1500) });
+  const read = async path => {
+    const response = await request(`${url}${path}`, { signal: AbortSignal.timeout(1500) });
     if (!response.ok) throw conflict(`端口上的服务返回 HTTP ${response.status}`);
     try { return await response.json(); }
     catch { throw conflict('端口上的服务没有返回 EAC 状态'); }
   };
-  const health = await request('/api/health');
+  const health = await read('/api/health');
   if (health.ok !== true || health.name !== 'EAC design world' || health.version !== VERSION) {
     throw conflict('端口上运行的不是匹配版本的 EAC 服务');
   }
-  const status = await request('/api/maintenance');
+  const status = await read('/api/maintenance');
   let same = false;
   try { same = realpathSync(status.root) === realpathSync(ROOT) && realpathSync(status.dataDir) === realpathSync(dataDir); } catch {}
   if (!same) throw conflict('已有 EAC 服务使用其他安装或数据目录；请使用其他 EAC_PORT，或显式配置 EAC_URL');

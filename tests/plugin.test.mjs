@@ -1,17 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { mkdtemp, mkdir, readFile, writeFile, rm, lstat } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm, lstat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve, dirname } from 'node:path';
+import { join, resolve, dirname, relative } from 'node:path';
 import React from 'react';
 import * as ReactDOM from 'react-dom';
 import net from 'node:net';
+import http from 'node:http';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { activate, createToolRegistrations, createRemoteEngine, inject } from '../plugin/host.mjs';
 import { installHarness, uninstallHarness } from '../scripts/install-harness.mjs';
 import { toolDefinitions } from '../src/tools.mjs';
 import { VERSION } from '../src/version.mjs';
+import { ROOT } from '../src/paths.mjs';
 
 function hostContext({ failAt } = {}) {
   const tools = new Map();
@@ -206,6 +208,103 @@ test('outdated running EAC service is rejected instead of hiding missing new cap
     request: async () => ({ ok: true, json: async () => ({ ok: true, name: 'EAC design world', version: '0.1.0' }) }),
   }), { code: 'EAC_STALE_RUNTIME' });
   assert.equal(ctx.registered.size, 0);
+});
+
+async function runtimeFixture(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'eac-plugin-runtime-'));
+  const dataDir = join(directory, 'data');
+  const foreignDir = join(directory, 'foreign');
+  await Promise.all([mkdir(dataDir), mkdir(foreignDir)]);
+  const health = { ok: true, name: 'EAC design world', version: VERSION };
+  const identity = { root: ROOT, dataDir };
+  const requests = [];
+  const server = http.createServer((request, response) => {
+    response.setHeader('content-type', 'application/json');
+    response.end(JSON.stringify(request.url === '/api/health' ? health
+      : request.url === '/api/maintenance' ? identity : { id: 'remote-project' }));
+  });
+  t.after(async () => {
+    await new Promise(done => { server.close(done); server.closeAllConnections(); });
+    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const ctx = hostContext();
+  t.after(() => ctx.dispose());
+  return { directory, dataDir, foreignDir, health, identity, requests, server, ctx,
+    config: { port: server.address().port },
+    dependencies: {
+      createEngine: async () => assert.fail('must not create a second engine'),
+      startServer: async () => assert.fail('must not start a second listener'),
+      toolDefinitions,
+      request: (url, options) => { requests.push(new URL(url).pathname); return fetch(url, options); },
+    },
+  };
+}
+
+for (const field of ['dataDir', 'root']) {
+  test(`host rejects a same-version service with a different ${field}`, async t => {
+    const fixture = await runtimeFixture(t);
+    fixture.identity[field] = fixture.foreignDir;
+    await assert.rejects(activate(fixture.ctx, { ...fixture.config, dataDir: fixture.dataDir }, fixture.dependencies),
+      { code: 'EAC_SERVICE_CONFLICT' });
+    assert.equal(fixture.ctx.registered.size, 0);
+    assert.ok(fixture.requests.includes('/api/maintenance'));
+  });
+}
+
+for (const paths of ['matching paths', 'relative paths', 'directory aliases']) {
+  test(`host verifies explicit dataDir using ${paths} and leaves the remote service running on close`, async t => {
+    const fixture = await runtimeFixture(t);
+    let dataDir = fixture.dataDir;
+    if (paths === 'relative paths') {
+      dataDir = relative(process.cwd(), dataDir);
+      fixture.identity.root = `${ROOT}/.`;
+      fixture.identity.dataDir = `${fixture.dataDir}/.`;
+    } else if (paths === 'directory aliases') {
+      const rootAlias = join(fixture.directory, 'installation alias');
+      dataDir = join(fixture.directory, 'data alias');
+      const type = process.platform === 'win32' ? 'junction' : 'dir';
+      await symlink(ROOT, rootAlias, type);
+      await symlink(fixture.dataDir, dataDir, type);
+      fixture.identity.root = rootAlias;
+    }
+    const active = await activate(fixture.ctx, { ...fixture.config, dataDir }, fixture.dependencies);
+    assert.equal(active.server, undefined);
+    assert.ok(fixture.requests.includes('/api/maintenance'), 'identity checks must use the injected request');
+    assert.deepEqual(await fixture.ctx.registered.get('eac_project_get').execute({ projectId: 'remote' }),
+      { id: 'remote-project' });
+    const requestsBeforeClose = fixture.requests.length;
+    await active.close();
+    await fixture.ctx.dispose();
+    assert.equal(fixture.requests.length, requestsBeforeClose);
+    assert.equal(fixture.ctx.registered.size, 0);
+    const response = await fetch(`http://127.0.0.1:${fixture.config.port}/api/health`);
+    assert.deepEqual(await response.json(), fixture.health);
+  });
+}
+
+for (const [health, code] of [
+  [{ name: 'Unrelated service' }, 'EADDRINUSE'],
+  [{ version: undefined }, 'EADDRINUSE'],
+  [{ version: '0.1.0' }, 'EAC_STALE_RUNTIME'],
+]) {
+  test(`host preserves ${code} for explicit dataDir with health ${JSON.stringify(health)}`, async t => {
+    const fixture = await runtimeFixture(t);
+    Object.assign(fixture.health, health);
+    await assert.rejects(activate(fixture.ctx, { ...fixture.config, dataDir: fixture.dataDir }, fixture.dependencies), { code });
+    assert.equal(fixture.ctx.registered.size, 0);
+    assert.deepEqual(fixture.requests, ['/api/health']);
+  });
+}
+
+test('host without explicit dataDir preserves health-only reuse across different default directories', async t => {
+  const fixture = await runtimeFixture(t);
+  fixture.identity.root = fixture.foreignDir;
+  fixture.identity.dataDir = fixture.foreignDir;
+  const active = await activate(fixture.ctx, fixture.config, fixture.dependencies);
+  assert.deepEqual(fixture.requests, ['/api/health']);
+  await active.close();
+  assert.equal(fixture.server.listening, true);
 });
 
 test('remote proxy maps every engine operation and preserves HTTP failures', async () => {
