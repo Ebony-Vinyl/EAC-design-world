@@ -37,7 +37,7 @@ domain concepts or transport adapters must share one implementation.
 | Busy action controls | Existing local `Button` helpers | Destructure `disabled` before spreading props so busy always disables the action; no new button framework |
 | Template selection/presentation | `ui/templates.js`, `ui/library-selection.mjs` | Normalize library views and validate selection here; source adapters retain their own formats and licensing |
 | UI styling and theme preference | `ui/styles.css` and feature styles; `ui/theme.js`, `ui/ThemeControl.jsx`; host theme bridge in `plugin/client.js` | Default follows the host when embedded, otherwise the system; manual light/dark choices stay in browser storage. Sync only owned frames with exact origin/source checks; preserve preview/media colors and the forced-dark extension lock |
-| Architecture and behavioral regression discovery | `scripts/check-architecture.mjs`, `tests/*.test.mjs`, `package.json` and `.github/workflows/local-mcp.yml` | Normalize the scan root to its physical path before comparing parser/resolver results; retain real negative cases; CI discovers all test files serially on Node 22; npm test uses the same pattern with concurrency 2; report optional/platform skips |
+| Architecture and behavioral regression discovery | `scripts/check-architecture.mjs`, `tests/*.test.mjs`, `package.json` and `.github/workflows/local-mcp.yml` | Compare physical scan roots and existing local targets; retain resolver spelling for case checks and unresolved imports as failures; CI discovers all test files serially on Node 22; npm test uses the same pattern with concurrency 2; report optional/platform skips |
 
 ## Architecture changes
 

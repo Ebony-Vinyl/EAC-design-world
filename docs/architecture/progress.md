@@ -205,6 +205,55 @@ by this pass. Verification JSON records the six tested source/test file hashes.
 The follow-up PR checks record remote Windows/macOS acceptance separately.
 No running DSH installation, merge, release, dependency or vendor change.
 
+### Follow-up run and short-path correction (2026-12-05)
+
+Run `47535979166` at `9834f23` confirms that macOS guard/path checks and build
+pass. Its full suite recorded **570 total / 546 passed / 2 failed / 22 skipped**.
+The two failure entries are one mounted ProductionBoard subtest and its parent: the
+backend had assembled the timeline, but the test inspected the render button during
+the following board refresh. Rendering itself had not started at the failure.
+
+Windows stopped at **23 guard/path tests / 21 passed / 2 failed**, before its build
+or full suite. The raw file-URL target and module-derived installation path retained
+`RUNNER~1`, while fs.realpath expanded it to runneradmin. Root-only normalization
+was insufficient. Existing resolved local targets now also use physical paths; their
+resolver spelling remains available to reject wrong-case extensionless imports.
+Missing imports keep their failure path. Both sides of the installation-root
+assertion are normalized, preserving paths.mjs and its public exports.
+
+A new file-URL alias/missing/outside-target case passes locally even before this
+follow-up; it is coverage, not a reproduction of 8.3 names. The CI log supplies the
+short-path failure evidence. A normalized-target/wrong-case graph case failed before
+the spelling check, and all 24 local Node 22 guard/path cases pass after it. Local
+8.3 creation is unavailable on the working volume; remote acceptance is separate.
+
+An additional unchanged Node 22 serial full run at 9834f23 recorded **570 total /
+555 passed / 2 failed / 13 skipped**. These are retained A28 PNG screenshot failure
+and A32 immediate browser-process observation (PID 24384); a later CIM read found
+the PID absent. This does not establish the exit timing or repair either issue.
+The Node 26 full pass above remains valid for its own run only.
+
+The mounted integration test now holds the next real production GET after assembly,
+asserts render stays disabled while that read is pending, releases it, waits for the
+enabled button, then keeps the original enabled assertion and real render/playback/
+delivery checks. The gate is released on teardown. No UI production behavior, fixed
+sleep, production retry, test skip or timeout was added. This verifies the lock as
+well as the transition that the former immediate assertion raced.
+
+Post-correction Node 22 focused checks passed **36/36, zero skips**, including all
+guard/path cases and the mounted real HTTP/media workflow. Build and architecture
+checks passed (87 modules / 459 imports / zero cycles or violations). A Node 26
+full run with the scanner correction, before the test-only synchronization edit,
+recorded **571 total / 557 passed / 1 failed / 13 skipped**; its only failure was
+retained A28 PNG screenshot capture. Source/test scope is recorded in verification
+JSON; ci-repair-shortpaths-board-focused.log and ci-repair-shortpaths-board-full.log
+retain the final focused and full evidence. Follow-up remote acceptance is recorded
+separately in the PR; local passes do not establish remote Windows/macOS acceptance.
+
+Raw logs: ci-repair-remote-{windows,macos}-job.log, ci-repair-node22-full.log,
+ci-repair-file-url-red.log (passed, not a red case), ci-repair-normalized-casing-red.log,
+and ci-repair-shortpaths-focused.log under artifacts/architecture/.
+
 ## Retained failures and diagnostic limits
 
 - **A28, unresolved:** first closing Node 22 failed two-slide captureScreenshot without a format label;

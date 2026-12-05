@@ -35,7 +35,7 @@ test('installation paths and infrastructure work with Unicode/spaces and without
       await import(new URL('./local-runtime.mjs', ${JSON.stringify(paths)}));
       console.log(JSON.stringify(paths.ROOT));
     `, { cwd: tmpdir(), env: { ...process.env, EAC_DATA_DIR: join(root, 'user data') } }));
-    assert.equal(result, await realpath(root));
+    assert.equal(await realpath(result), await realpath(root));
   } finally { await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 

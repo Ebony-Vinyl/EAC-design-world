@@ -157,6 +157,28 @@ test('Windows cross-drive and UNC targets are checkout escapes on every platform
   }
 });
 
+test('file URL aliases preserve physical targets, missing imports and browser boundaries', async t => {
+  const temporary = await mkdtemp(join(tmpdir(), 'eac-file-url-alias-'));
+  t.after(() => rm(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const root = join(temporary, 'source');
+  const alias = join(temporary, 'alias');
+  await mkdir(join(root, 'src'), { recursive: true });
+  await mkdir(join(root, 'ui'));
+  await symlink(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  await writeFile(join(root, 'src/store.mjs'), '');
+  await writeFile(join(temporary, 'outside.mjs'), '');
+  const urls = ['src/store.mjs', 'src/missing.mjs', '../outside.mjs']
+    .map(file => pathToFileURL(join(alias, file)).href);
+  await writeFile(join(root, 'ui/main.js'), urls.map(url => `import ${JSON.stringify(url)};`).join('\n'));
+  const graph = await scanArchitecture(root);
+  assert.deepEqual(graph.edges.filter(edge => edge.exists).map(edge => edge.to), ['../outside.mjs', 'src/store.mjs']);
+  assert.equal(graph.edges.filter(edge => !edge.exists).length, 1);
+  const violations = architectureViolations(graph);
+  assert.ok(violations.includes('Browser code depends on Node/runtime code: ui/main.js -> src/store.mjs'));
+  assert.ok(violations.includes('Import escapes the repository: ui/main.js -> ../outside.mjs'));
+  assert.ok(violations.some(message => message.startsWith('Missing local import:') && message.endsWith('/missing.mjs')));
+});
+
 test('Vite raw/url references are assets, while Node query imports remain executable edges', async t => {
   const graph = await fixture(t, {
     'ui/a.jsx': "import './b.js?raw'; import '../src/task.mjs?url';",
@@ -181,7 +203,8 @@ test('extensionless imports with wrong casing cannot hide dependencies on Window
   });
   assert.ok(architectureViolations(graph).length >= 2);
   const windows = { files: ['ui/api.js', 'ui/templates.js'], edges: [
-    { from: 'ui/api.js', requested: 'ui/TEMPLATES', to: 'ui/TEMPLATES.js', local: true, exists: true },
+    { from: 'ui/api.js', requested: 'ui/TEMPLATES', resolvedSpelling: 'ui/TEMPLATES.js',
+      to: 'ui/templates.js', local: true, exists: true },
   ] };
   assert.match(architectureViolations(windows).join('\n'), /Import casing differs/);
 });

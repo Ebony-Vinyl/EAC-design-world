@@ -410,6 +410,8 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
 
     await t.test('the mounted workflow plans, renders a playable video and records explicit delivery through real HTTP', async () => {
       const directory = await mkdtemp(join(tmpdir(), 'eac-production-board-ui-'));
+      const productionRefresh = deferred();
+      let holdProductionRefresh = false;
       let engine; let app; let page;
       try {
         engine = await createEngine({ dataDir: directory });
@@ -430,11 +432,13 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
         const requests = [];
         page.on('pageerror', error => errors.push(error.message));
         page.on('request', request => { if (request.url().includes('/api/')) requests.push(request.url()); });
-        await page.route(`${app.url}/**`, route => {
+        await page.route(`${app.url}/**`, async route => {
           const path = new URL(route.request().url()).pathname;
           if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/mounted-workflow.css"><div id="root"></div><script type="module" src="/mounted-workflow.js"></script>' });
           const file = mainBundle.outputFiles.find(file => file.path.endsWith(path.slice(1)));
           if (file) return route.fulfill({ contentType: path.endsWith('.css') ? 'text/css' : 'text/javascript', body: file.text });
+          if (holdProductionRefresh && route.request().method() === 'GET'
+            && path === `/api/projects/${project.id}/production`) await productionRefresh.promise;
           return route.continue();
         });
         await page.goto(`${app.url}/?view=workflow`, { waitUntil: 'domcontentloaded' });
@@ -465,7 +469,12 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
         project = await engine.handle('project_get', { projectId: project.id });
         assert.equal(project.production.planApproval.note, '用户已逐镜核对');
         await button(page, '按分镜生成时间线').click();
-        await page.getByRole('dialog', { name: '替换已保存时间线', exact: true }).getByRole('button', { name: '按分镜生成时间线', exact: true }).click(); await ready(page);
+        holdProductionRefresh = true;
+        const refreshing = page.waitForRequest(request => request.method() === 'GET'
+          && new URL(request.url()).pathname === `/api/projects/${project.id}/production`);
+        await page.getByRole('dialog', { name: '替换已保存时间线', exact: true }).getByRole('button', { name: '按分镜生成时间线', exact: true }).click();
+        await refreshing;
+        assert.equal(await board.getByRole('button', { name: '渲染成片', exact: true }).isDisabled(), true, 'render waits for the current board read');
         project = await engine.handle('project_get', { projectId: project.id });
         assert.equal(project.clips.length, 1);
         assert.equal(project.clips[0].assetId, project.assets[0].id);
@@ -473,6 +482,9 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
         assert.equal(project.lastOutput, undefined, 'assembly does not produce a fake output');
         const state = await engine.handle('production_workflow', { projectId: project.id, action: 'get' });
         assert.equal(state.timelineReady, true);
+        holdProductionRefresh = false;
+        productionRefresh.resolve();
+        await board.locator('button:enabled').filter({ hasText: '渲染成片' }).waitFor();
         assert.equal(await board.getByRole('button', { name: '渲染成片', exact: true }).isDisabled(), false);
         await board.getByRole('button', { name: '渲染成片', exact: true }).click();
         const video = board.locator('video[aria-label="最终成片预览"]');
@@ -509,6 +521,7 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
         assert.equal(await page.getByRole('region', { name: '制作看板', exact: true }).count(), 1, 'project loading replaces the empty board without leaving duplicate accessible regions');
         assert.deepEqual(errors, []);
       } finally {
+        productionRefresh.resolve();
         await page?.close(); await app?.close(); await engine?.close();
         await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       }

@@ -50,12 +50,14 @@ export async function scanArchitecture(root = ROOT) {
           const requested = local && !self ? resolve(dirname(args.importer), request) : args.path;
           const resolved = local ? await builder.resolve(request, { importer: args.importer,
             resolveDir: dirname(args.importer), kind: args.kind, pluginData: { architectureResolve: true } }) : null;
-          const target = resolved?.path || requested;
           const exists = !local || Boolean(resolved.path && !resolved.errors.length);
+          const resolvedSpelling = resolved?.path || requested;
+          const target = local && exists ? await realpath(resolvedSpelling) : resolvedSpelling;
           const asset = from.startsWith('ui/') && from !== 'ui/verify.mjs' && /(?:\?|&)(?:raw|url)(?:&|$)/.test(args.path);
           edges.push({ from,
             to: local ? portable(relative(root, target)) : target,
             requested: local && !self ? portable(relative(root, requested)) : requested,
+            resolvedSpelling: local ? portable(relative(root, resolvedSpelling)) : resolvedSpelling,
             local, exists, asset, kind: args.kind });
           return { path: args.path, external: true };
         });
@@ -91,10 +93,10 @@ export function dependencyCycles({ files, edges }) {
 export function architectureViolations(graph) {
   const violations = [];
   const filesByCase = new Map(graph.files.map(file => [file.toLowerCase(), file]));
-  for (const { from, to, requested = to, local, exists, asset } of graph.edges) {
+  for (const { from, to, requested = to, resolvedSpelling = to, local, exists, asset } of graph.edges) {
     const edge = `${from} -> ${to}`;
     if (local && !exists) violations.push(`Missing local import: ${edge}`);
-    if (local && [requested, to].some(path => filesByCase.has(path.toLowerCase()) && filesByCase.get(path.toLowerCase()) !== path)) {
+    if (local && [requested, resolvedSpelling, to].some(path => filesByCase.has(path.toLowerCase()) && filesByCase.get(path.toLowerCase()) !== path)) {
       violations.push(`Import casing differs from the source file: ${edge}`);
     }
     if (local && (isAbsolute(to) || win32.isAbsolute(to) || to === '..' || to.startsWith('../'))) {

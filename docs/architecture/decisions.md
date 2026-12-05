@@ -175,6 +175,9 @@ transcripts remain in Git at `830003b`; this file keeps decisions and their limi
 
 - Normalize architecture scan roots before comparing esbuild importer/target paths. Installation-root tests compare
   physical paths, preserving the module-derived ROOT contract across macOS /var and /private/var aliases.
+- Existing local targets also use realpath: Windows file URLs can retain an 8.3 ancestor after esbuild resolution.
+  Keep the resolver spelling separately for case checks, and leave unresolved imports as missing-import failures.
+  Normalize both sides of the installation identity assertion without changing paths.mjs.
 - Normalize the template asset root before creating staging directories; keep URL construction and entry paths
   intact. Directory aliases are valid, while asset links outside the physical root remain rejected.
 - Reuse the existing Windows taskkill /T /F branch for all shared-runner termination, including FFmpeg/ffprobe
