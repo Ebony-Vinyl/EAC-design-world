@@ -259,3 +259,31 @@
   reporting or cleanup failure does not roll it back. Stat is not interruptible
   and cannot prevent external path replacement afterward. Real Unix/network-FS
   identity acceptance and renderTimeline alias follow-up remain separate.
+
+## ADR-014 — CI discovers regressions rather than maintaining a file whitelist
+
+- Date: 2026-12-05
+- Status: accepted after independent discovery/platform and side-effect review
+- Context: the last push/PR step named 25 behavioral files; with the separate two
+  guard/path files, only 27 of the current 59 test files ran. New regression files
+  and several existing maintenance/provider/media cases were silently omitted.
+- Decision: use node --test --test-concurrency=1 tests/*.test.mjs in the existing
+  Windows/macOS Node 22 matrix. Preserve FFmpeg/libass, Python, Playwright, build,
+  explicit architecture steps and the 20-minute job deadline. The npm test script
+  already uses the same discovery pattern with concurrency 2.
+- Platform correction: expect the actual preflight missing-macOS-voice diagnostic.
+  Keep local macOS desktop capture real by default; CI without a prepared,
+  authorized display explicitly skips it. EAC_TEST_DESKTOP_CAPTURE=1 opts a prepared
+  CI host into the real test. Update stale say/avfoundation docs from actual code.
+- Guardrail maintenance: assert representative runtime/UI/host/tool/Vite entries
+  are scanned instead of requiring a minimum module/import count that penalizes
+  safe deletions. Existing syntax, resolver and forbidden-dependency fixtures stay.
+- Evidence: review found all 59 test files at the top level and no nested omissions;
+  reviewed update/install/output tests use temporary fixtures with no public
+  publication. Twelve pure conditions verified the actual desktop skip expression.
+  Final Node 22 guard/path run passed 22/22. The first full Node 22 run genuinely
+  failed one deck screenshot test; automatic discovery is not described as a full
+  regression pass until that outcome is resolved in the final evidence.
+- Boundaries: no macOS or GitHub Actions run was performed here. Real DSH, local
+  ASR and optional vendor skips remain explicit. A 20-minute hosted-run budget is
+  configured, not proved sufficient by this local Windows review.

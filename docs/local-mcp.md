@@ -6,7 +6,7 @@
 
 决策：采用独立、可复用的后台服务，而非每个 MCP 客户端建立一套项目存储。MCP 断开后制作任务和界面继续运行。自动启动仅复用相同版本、安装路径和数据目录的服务；冲突不会终止已有进程。显式设置 EAC_URL 时仍使用原有外部服务模式。首次运行要求先安装依赖并构建界面。
 
-本地 MCP 支持 macOS 与 Windows，共用后端与工作台。本轮不移植 DSH 原生输入框/侧栏，也不新增 macOS 桌面录屏。Mac 配音使用系统 say；Windows 保留 SAPI 配音与 gdigrab 桌面录制。转录仍要求自行配置本地 Whisper 模型。
+本地 MCP 支持 macOS 与 Windows，共用后端与工作台；DSH 原生输入框/侧栏仍由插件负责。Mac 配音使用系统 say，桌面录制使用 avfoundation，需要屏幕录制权限；Windows 保留 SAPI 配音与 gdigrab 桌面录制。转录仍要求自行配置本地 Whisper 模型。设备发现、Retina 缩放及环境覆盖值见 [媒体执行契约](../src/media/README.md)。
 
 ## 安装与接入
 

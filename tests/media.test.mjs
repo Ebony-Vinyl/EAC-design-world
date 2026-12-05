@@ -591,7 +591,7 @@ test('macOS say produces audible speech and an unknown voice fails explicitly', 
   assert.ok((await analyzeMedia(output)).audio.peakDb > -45);
   await assert.rejects(synthesizeVoice({
     text: 'Test', outputPath: join(directory, 'bad voice.wav'), voice: 'EAC Voice That Does Not Exist',
-  }), /say.*exited/i);
+  }), { message: '未安装 macOS 语音：EAC Voice That Does Not Exist' });
 });
 
 test('Playwright records real browser actions into nonblank footage', async (context) => {
@@ -631,9 +631,11 @@ test('Windows desktop capture produces actual frames', { skip: process.platform 
   assert.ok(result.duration >= 0.2 && result.duration < 2);
 });
 
-test('macOS desktop capture produces actual frames', { skip: process.platform !== 'darwin' }, async () => {
-  // Needs the host process to hold Screen Recording permission; without it the
-  // capture fails at open time, so this is skipped when no device is listed.
+test('macOS desktop capture produces actual frames', {
+  skip: process.platform !== 'darwin' ? 'Requires macOS' :
+    process.env.CI && process.env.EAC_TEST_DESKTOP_CAPTURE !== '1' ?
+      'Requires an authorized display; set EAC_TEST_DESKTOP_CAPTURE=1 on a prepared CI host' : false,
+}, async () => {
   const result = await recordDesktop({ outputPath: join(directory, 'desktop.mp4'), duration: 0.5, fps: 10 });
   assert.equal(result.hasVideo, true);
   assert.ok(result.width >= 320);

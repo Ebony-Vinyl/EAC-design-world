@@ -21,7 +21,7 @@
 
 | Batch | State | Evidence / next step |
 | --- | --- | --- |
-| 0. Inventory and behavioral baseline | In progress | Three independent read-only audits; existing docs/history/CI inspected; build passed, 407 baseline tests passed / 13 skipped |
+| 0. Inventory and behavioral baseline | Complete for this pass | Three independent read-only audits; docs/history/CI, state/capability maps and all requested governance areas inventoried; baseline build and 407 tests passed / 13 skipped |
 | 1. Remove confirmed cycles and establish enforceable boundaries | Complete | One pure paths authority; 11 superseded root definitions removed; all callers migrated; npm bootstrap preserved; 19 rejection tests and CI; independent path/guard reviews |
 | 1a. Version metadata authority | Complete | Runtime snapshot from package.json; failing-then-passing fixture; Node 22/26 focused checks and independent reload/packaging review |
 | 2a. UI request ownership and busy controls | Complete | Three new tests failed first; production build and 10 focused tests passed; independent route/helper review; ADR-005 |
@@ -33,9 +33,37 @@
 | 2g. Historical artifact kind and session normalization | Complete | Five regressions failed first; independent old-generator manifest review; integrated 23 tests had 22 passed / 1 screenshot protocol failure, isolated export recheck 3/3 passed; final suite pending; ADR-011 |
 | 2h. Explicit host data-root identity | Complete | Nine new cases first 4 passed / 5 failed, then 9/9 passed; focused 41 passed / 1 skip; independent 34 passed / 1 skip plus 11 HTTP probes; ADR-012 |
 | 2i. Shared media execution and review publication | Complete | Two private runners deleted; 21 tests independently passed on Node 22, including real Windows aliases, plus 18 identity/error/abort probes; integrated media/render/review 47/47 passed; ADR-013 |
-| 2. Consolidate proven duplicate business/infrastructure logic | Planned | Verify callers, establish regression cases, migrate and delete replacements |
-| 3. Independent review and three fresh-session planning trials | Planned | Use recent real requests; check chosen standard and forbidden alternatives |
-| 4. Final regression, before/after and remaining task review | Planned | Commit each effective batch separately; report only verified results |
+| 2j. Automatic behavioral CI discovery | Complete | All 59 files discovered versus 27 previously covered; independent safety/platform review and 12 skip-condition probes; Node 22 guardrails 22/22 passed; full export failure retained for diagnosis; ADR-014 |
+| 2. Consolidate proven duplicate business/infrastructure logic | Complete for bounded batches | Callers migrated and replaced implementations deleted in 2a–2i; remaining transaction/product work explicitly scoped in backlog |
+| 3. Independent review and three fresh-session planning trials | In progress at integration | Three new planning sessions selected existing authorities; four real violation probes rejected; per-batch reviews accepted; final CI/report review active |
+| 4. Final regression, before/after and remaining task review | In progress | First full Node 22 attempt exposed one deck screenshot failure; retained evidence and active diagnosis; before/after report drafted |
+
+## Deliverable index
+
+- [Before/after, user-visible changes and remaining bugs](before-after.md).
+- [Canonical implementation table](canonical-implementations.md), linked by the
+  root AGENTS.md and CLAUDE.md.
+- [System and dependency map](system-map.md) and [state/audit inventory](audit-inventory.md).
+- [Three fresh-session planning trials and actual rejection probes](agent-trials.md).
+- [Decisions and compatibility evidence](decisions.md); [remaining task pool](backlog.md).
+
+## Final integration evidence
+
+- Clean npm install passed (180 packages); production build passed. The existing
+  esbuild lifecycle-approval notice remains an environment notice; the actual
+  build succeeded. No dependency or vendor changes were made.
+- Integrated architecture: 83 modules / 440 imports / 0 cycles / 0 violations.
+  The count scope differs from the baseline; do not treat edge/module totals as
+  a measured complexity reduction. Node 22 guardrails/paths: 22 passed, no skips.
+- First final Node 22.23.5 serial full-suite attempt: 508 tests, 494 passed,
+  1 failed, 13 skipped, 0 cancelled (162.85 seconds). The existing two-slide deck
+  export hit Page.captureScreenshot's "Unable to capture screenshot" protocol
+  error. Investigation is active; this attempt is not a regression pass.
+  Evidence: artifacts/architecture/final-node22-tests.log and final-node22-result.json.
+- Those 13 skips: macOS-only voice/capture (3), unavailable real Harness/client
+  dependencies (5), absent legal optional motion bundles (2), local ASR model (3).
+  Mock hosts, synthetic optional fixtures and Windows checks do not establish
+  macOS, real DSH, full optional bundles or real ASR acceptance.
 
 ## Verified intermediate regression
 

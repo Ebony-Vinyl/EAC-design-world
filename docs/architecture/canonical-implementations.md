@@ -35,6 +35,7 @@ domain concepts or transport adapters must share one implementation.
 | Busy action controls | Existing local `Button` helpers | Destructure `disabled` before spreading props so busy always disables the action; no new button framework |
 | Template selection/presentation | `ui/templates.js`, `ui/library-selection.mjs` | Normalize library views and validate selection here; source adapters retain their own formats and licensing |
 | UI styling | `ui/styles.css` and feature styles imported by each feature | Existing cascade is the current product design; do not normalize semantic differences blindly |
+| Architecture and behavioral regression discovery | `scripts/check-architecture.mjs`, `tests/*.test.mjs`, `package.json` and `.github/workflows/local-mcp.yml` | Use the parser/resolver guard and real negative cases; CI discovers all test files serially on Node 22; npm test uses the same pattern with concurrency 2; report optional/platform skips |
 
 ## Architecture changes
 

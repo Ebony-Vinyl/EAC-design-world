@@ -18,8 +18,10 @@ async function fixture(t, files) {
 
 test('the first-party production and tooling graph respects architecture rules', async () => {
   const graph = await scanArchitecture();
-  assert.ok(graph.files.length >= 79);
-  assert.ok(graph.edges.length >= 400);
+  for (const entry of ['src/engine.mjs', 'ui/main.jsx', 'plugin/host.mjs', 'scripts/check-architecture.mjs', 'vite.config.mjs']) {
+    assert.ok(graph.files.includes(entry), `scanner includes ${entry}`);
+  }
+  assert.ok(graph.edges.length > 0);
   assert.deepEqual(architectureViolations(graph), []);
 });
 

@@ -7,10 +7,10 @@ the old implementation has gone, checks pass, and the result is independently re
 | --- | --- | --- | --- |
 | A01 | P1 / done | `catalog` and `open-design-library` imported one another; path consumers loaded catalog indexing | One `paths.ROOT`; old definitions removed; npm/bootstrap/startup review; cycle is zero |
 | A02 | P1 / done | No automatic cycle/layer checks in package scripts or push/PR CI | Parser/resolver check, 19 guardrail tests, separate Windows/macOS CI steps; ADR-002 |
-| A03 | P1 / investigating | Multiple transport/state/UI/infrastructure implementations need semantic audit | Audit before consolidating; no invented common abstractions |
-| A04 | P1 / planned | No root Agent guide or authority table at baseline | Shared implementation/ownership map; link from AGENTS.md and CLAUDE.md; three fresh-session trials |
+| A03 | P1 / first-pass complete | Multiple transport/state/UI/infrastructure implementations needed semantic audit | Responsibility/state/technology inventory completed; confirmed duplicates migrated, distinct stores/transports/adapters retained; transaction follow-ups remain separate |
+| A04 | P1 / done | No root Agent guide or authority table at baseline | Shared authority/ownership map linked from AGENTS.md and CLAUDE.md; three fresh-session trials selected existing standards; agent-trials.md |
 | A05 | P1 / planned | Baseline/full regression evidence not yet captured on this machine | Record actual build, pass/fail/skip counts and environment limits; separate pre-existing failures |
-| A06 | P2 / planned | Large engine, media, NLE export, updater and UI modules | Evaluate cohesion/deletion test; file size alone does not justify splitting |
+| A06 | P2 / reviewed; no blanket split | Large engine, media, NLE export, updater and UI modules | File size alone does not justify splitting; extract only proven shared invariants (paths/motion/policy/runner); updater protocol remains A13 |
 | A07 | P1 / done | Runtime version literal could drift from package metadata | Package owns version; module-load snapshot preserves maintenance/reload semantics; failing-then-passing fixture; ADR-003 |
 | A08 | P1 / done | Timeline save erased in-flight edits; speed-aware head trim was wrong | Busy locks drafts and cancels old drag; source/timeline conversion; 14 browser tests passed and independent 57-assertion review; ADR-006 |
 | A09 | P1 / done | HTTP preview duplicated shared CSP with arbitrary loopback ports | Private implementation deleted; 39 focused tests passed / 2 optional skips; independent HTTP/Edge old/new proof; ADR-008 |
@@ -31,6 +31,7 @@ the old implementation has gone, checks pass, and the result is independently re
 | A24 | P1 / bounded follow-up | renderTimeline rejects path strings but directory aliases / hardlinks are not covered | Static candidate only; reproduce on disposable media before choosing a shared identity invariant; do not claim physical-source protection from lowercase comparison |
 | A25 | P2 / real-host follow-up | macOS device discovery is synchronous for up to 15 seconds; desktop permission/Retina/task-publication boundaries need real-host evidence | Preserve avfoundation nonzero-listing semantics; deterministic failure/cancel cases and authorized macOS/DSH smoke before changing the device protocol |
 | A26 | P2 / release acceptance | Special-path and lifecycle-disabled npm tests are separate, not the complete candidate-package combination | Extend the existing candidate verifier if required; real legal optional source bundles and actual candidate package must be supplied, not a historical v0.6.0 acceptance result |
+| A27 | P1 / done | Push/PR behavioral CI listed files manually and omitted regressions | Automatic discovery covers all 59 current test files instead of 27; macOS assertions/docs corrected and unauthorized CI capture explicitly skipped; independent review and 12 condition checks; ADR-014 |
 
 ## Requires confirmation
 
