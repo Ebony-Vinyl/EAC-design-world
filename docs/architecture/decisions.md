@@ -170,3 +170,16 @@ transcripts remain in Git at `830003b`; this file keeps decisions and their limi
 - Reject a second scheduler, copied upstream pipelines and caller-supplied approval booleans. Existing projects
   without shot plans retain their workflow. File metadata is not immutable media versioning or authenticated identity.
 - Backend and UI static reviews accepted; executed checks and unresolved A28/A32 failures are recorded in progress.
+
+## ADR-019 — Physical path roots and Windows launcher termination
+
+- Normalize architecture scan roots before comparing esbuild importer/target paths. Installation-root tests compare
+  physical paths, preserving the module-derived ROOT contract across macOS /var and /private/var aliases.
+- Normalize the template asset root before creating staging directories; keep URL construction and entry paths
+  intact. Directory aliases are valid, while asset links outside the physical root remain rejected.
+- Reuse the existing Windows taskkill /T /F branch for all shared-runner termination, including FFmpeg/ffprobe
+  launchers. Preserve browser IPC/grace, explicit deadlines, abort errors, awaited process close and staged output.
+- Reject platform skips, relaxed cancellation assertions, longer deadlines, retrying missing pages or hard-coding
+  Chocolatey installation paths. A native command launcher reproduces inherited-pipe retention; a Node launcher
+  did not reproduce it and is not used as evidence of the failure.
+- Red-to-green regressions and CI scope are recorded in [progress](progress.md); historical A28/A29/A32 remain distinct.

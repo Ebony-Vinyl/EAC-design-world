@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,6 +23,27 @@ test('the first-party production and tooling graph respects architecture rules',
   }
   assert.ok(graph.edges.length > 0);
   assert.deepEqual(architectureViolations(graph), []);
+});
+
+test('aliased architecture roots retain relative graph names, cycles and escape rejection', async t => {
+  const temporary = await mkdtemp(join(tmpdir(), 'eac-architecture-alias-'));
+  t.after(() => rm(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const root = join(temporary, 'source');
+  const alias = join(temporary, 'alias');
+  await mkdir(join(root, 'src'), { recursive: true });
+  await writeFile(join(root, 'src/a.mjs'), "import './b.mjs'; import '../../outside.mjs';");
+  await writeFile(join(root, 'src/b.mjs'), "import './a.mjs';");
+  await writeFile(join(temporary, 'outside.mjs'), '');
+  await symlink(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const graph = await scanArchitecture(alias);
+  assert.deepEqual(graph.edges.map(({ from, to }) => [from, to]), [
+    ['src/a.mjs', '../outside.mjs'], ['src/a.mjs', 'src/b.mjs'], ['src/b.mjs', 'src/a.mjs'],
+  ]);
+  assert.deepEqual(dependencyCycles(graph), [['src/a.mjs', 'src/b.mjs']]);
+  assert.deepEqual(architectureViolations(graph), [
+    'Import escapes the repository: src/a.mjs -> ../outside.mjs',
+    'Dependency cycle: src/a.mjs <-> src/b.mjs',
+  ]);
 });
 
 test('syntax inventory follows imports, re-exports and literal dynamic imports, not comments', async t => {

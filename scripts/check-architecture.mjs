@@ -1,4 +1,4 @@
-import { readdir, readFile, stat, mkdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
 import { isBuiltin } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,6 +15,7 @@ const browserModule = file => (file.startsWith('ui/') && file !== 'ui/verify.mjs
 // esbuild parses without executing modules; marking imports external avoids bundling
 // vendor code while still reporting static imports, re-exports and literal import().
 export async function scanArchitecture(root = ROOT) {
+  root = await realpath(root);
   const manifest = await readFile(join(root, 'package.json'), 'utf8').then(JSON.parse, error => {
     if (error.code === 'ENOENT') return {};
     throw error;

@@ -49,10 +49,11 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
   if (template.id === '04-3d-render' && !htmlPath) throw new Error('此三维模板依赖预渲染 Blender 资产，请先生成其资产再渲染');
   scale = Number(scale);
   if (!Number.isFinite(scale) || scale < 0.2 || scale > 1) throw new Error('scale 必须为 0.2 至 1');
+  const assetRoot = await realpath(sourceRoot);
   await mkdir(dirname(outputPath), { recursive: true });
   const framesDir = await mkdtemp(join(dirname(outputPath), '.eac-frames-'));
   const stagedOutput = join(framesDir, 'render.mp4');
-  const assets = await assetServer(sourceRoot, source);
+  const assets = await assetServer(assetRoot, source);
   const url = `http://127.0.0.1:${assets.address().port}`;
   let browser;
   const errors = [];

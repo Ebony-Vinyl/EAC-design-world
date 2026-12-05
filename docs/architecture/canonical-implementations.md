@@ -16,7 +16,7 @@ domain concepts or transport adapters must share one implementation.
 | HTTP endpoint/method/status policy | `src/server.mjs` | Keep authorization/origin/preview policy at this boundary |
 | Standalone UI HTTP calls | `ui/api.js` | UI uses its existing API helper; do not introduce a second fetch wrapper |
 | Browser discovery and launch flags | `src/browser.mjs`: `browserLaunchOptions` | Runtime and developer runners share platform discovery, explicit override validation and launch options; no private candidate arrays or hard-coded Edge channel; Python's embedded font probe imports the same entry |
-| Media execution | `src/media/index.mjs`: `runMediaProcess` and documented media operations | Template/review callers reuse this runner; preserve argument arrays, abort, wait-for-close and explicit deadlines; format-specific capture/QA remains with each operation |
+| Media execution | `src/media/index.mjs`: `runMediaProcess` and documented media operations | Template/review callers reuse this runner; preserve argument arrays, abort, wait-for-close and explicit deadlines; Windows termination includes launcher descendants; format-specific capture/QA remains with each operation |
 | Existing media input/output identity | `src/media/index.mjs`: `outputAliasesInput` | Timeline and review share BigInt dev/ino comparison before probing/staging/encoding; only ENOENT is absence; caller path validation, diagnostics and cancellation stay local; this is a startup check, not protection against later external link replacement |
 | Review-sheet publication | `src/media/review.mjs`: `createReviewSheet` | Check existing input/output physical identity with BigInt dev/ino; stage in output directory, probe/decode, check abort, rename and clean up; publication is not a rollback transaction |
 | Color math / LUT validation | `src/media/grading.mjs` | Preserve color-science semantics; UI presentation is a separate concern |
@@ -37,7 +37,7 @@ domain concepts or transport adapters must share one implementation.
 | Busy action controls | Existing local `Button` helpers | Destructure `disabled` before spreading props so busy always disables the action; no new button framework |
 | Template selection/presentation | `ui/templates.js`, `ui/library-selection.mjs` | Normalize library views and validate selection here; source adapters retain their own formats and licensing |
 | UI styling and theme preference | `ui/styles.css` and feature styles; `ui/theme.js`, `ui/ThemeControl.jsx`; host theme bridge in `plugin/client.js` | Default follows the host when embedded, otherwise the system; manual light/dark choices stay in browser storage. Sync only owned frames with exact origin/source checks; preserve preview/media colors and the forced-dark extension lock |
-| Architecture and behavioral regression discovery | `scripts/check-architecture.mjs`, `tests/*.test.mjs`, `package.json` and `.github/workflows/local-mcp.yml` | Use the parser/resolver guard and real negative cases; CI discovers all test files serially on Node 22; npm test uses the same pattern with concurrency 2; report optional/platform skips |
+| Architecture and behavioral regression discovery | `scripts/check-architecture.mjs`, `tests/*.test.mjs`, `package.json` and `.github/workflows/local-mcp.yml` | Normalize the scan root to its physical path before comparing parser/resolver results; retain real negative cases; CI discovers all test files serially on Node 22; npm test uses the same pattern with concurrency 2; report optional/platform skips |
 
 ## Architecture changes
 

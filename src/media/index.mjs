@@ -82,8 +82,8 @@ function run(command, args, { signal, timeout = 120_000, maxBytes = 2 ** 20, onS
       });
     }
     const forceStop = () => {
-      if (processTree && child.pid && process.platform === 'win32') {
-        // Playwright owns a browser process tree; killing just its Node host leaks Edge.
+      if (child.pid && process.platform === 'win32') {
+        // Launchers such as Chocolatey shims leave descendants holding pipes if only the parent is killed.
         return new Promise((finished) => {
           const killer = spawn(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'),
             ['/PID', String(child.pid), '/T', '/F'], { shell: false, windowsHide: true, stdio: 'ignore' });

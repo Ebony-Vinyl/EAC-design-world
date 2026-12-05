@@ -191,6 +191,8 @@ inside an optional second argument; the other functions accept it in their
 options object. All previous call signatures remain valid.
 Already aborted requests create no work. Active FFmpeg, ffprobe and SAPI
 processes are terminated on abort and awaited before temporary-file cleanup.
+On Windows, termination includes launcher descendants through system `taskkill.exe`
+with argument arrays, so Chocolatey shims cannot leave an encoder holding open pipes.
 Composition and beat analysis yield at regular intervals so cancellation can
 interrupt CPU work, including WAV generation before any encoder is launched.
 Browser capture runs in `browser-worker.mjs`; cancellation/timeout first asks

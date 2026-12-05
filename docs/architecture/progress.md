@@ -11,7 +11,7 @@ Windows: Node 26.7.0, npm 11.19.0, Python 3.12; FFmpeg/FFprobe
 
 - [Canonical implementations](canonical-implementations.md): what callers reuse.
 - [System map](system-map.md): ownership and dependency rules; [audit inventory](audit-inventory.md): B01–B22.
-- [Decisions](decisions.md): ADR-001–018 and rejected alternatives; [backlog](backlog.md): A01–A32 status/next steps.
+- [Decisions](decisions.md): ADR-001–019 and rejected alternatives; [backlog](backlog.md): A01–A34 status/next steps.
 - [Before/after](before-after.md): observable changes; [Agent trials](agent-trials.md): three fresh plans/four rejection probes.
 
 A15 checked `c05937c` plus caller/test edits later committed as `830003b`; only docs changed afterward.
@@ -163,6 +163,47 @@ Raw local evidence: `artifacts/architecture/pr-current-npm-tests.log` and
 sample media, project data and generated dist remain ignored and are not published
 in the source PR. The upstream is read-only for the current GitHub account; the
 branch is submitted from its fork. GitHub CI results are separate from local results.
+
+## CI portability and cancellation repair (2026-12-05)
+
+Fork push run `47532983685` at `90c005f` failed on both platforms. Windows completed
+the full suite with 565 total / 545 passed / 7 failed / 13 skipped: six custom-template
+cases failed at /__film.html before encoding; desktop cancellation exceeded five seconds.
+macOS stopped at the guard/path step with 22 total / 9 passed / 13 failed: twelve
+architecture cases mixed /var and /private/var paths, plus one installation-root assertion.
+Its later build/full steps did not run. The Windows PNG exporter, production board and
+native themes passed in this run; A28/A29/A32 are separate retained issues.
+
+The scanner now uses a physical root consistent with esbuild. The template renderer
+normalizes its allowed asset root before staging, while URL paths and escape rejection
+remain intact. The installation-root assertion compares exact physical identity.
+A directory-alias regression reproduced both the old graph-name error and template 404.
+New cases also reject a genuine outside-root asset and verify missing-root cleanup.
+
+The Windows log confirms Chocolatey installed FFmpeg/ffprobe launchers. A native command
+launcher reproduced the inherited-pipe cancellation delay: the old shared runner killed
+only its parent and waited until the emergency cleanup after six seconds. Windows abort
+and timeout now reuse system taskkill /T /F for all runner children. Browser IPC/grace,
+close-before-settle, staged publication and existing time assertions remain unchanged.
+The initial Node-based launcher did not reproduce this native-launcher behavior; its pass
+is not a red case. An initial native test had a local variable-shadowing error, retained
+in ci-repair-launcher-red.log and excluded from red-to-green evidence.
+
+Evidence lives in ignored artifacts/architecture/: ci-run-47532983685-{failed.log,windows-full.log},
+ci-repair-red.log (two alias failures), ci-repair-launcher-red-v2.log (native-launcher
+failure), ci-repair-focused-final.log, ci-repair-npm-tests.log, ci-repair-build.log,
+ci-repair-architecture.log and ci-repair-verification.json.
+
+Executed local results: npm ci and build passed; architecture
+remained 87 modules / 459 imports / 0 cycles / 0 violations; Node 22.23.5 focused
+regression passed **107 total / 104 passed / 0 failed / 3 skipped**; Node 26.7.0
+`npm test` passed **570 total / 557 passed / 0 failed / 13 skipped / 0 cancelled**.
+Five new regressions cover directory aliases, real escape rejection, missing-root
+cleanup and native launcher descendants. The existing five-second cancellation
+assertion was retained. Historical sporadic A28/A29/A32 are not declared repaired
+by this pass. Verification JSON records the six tested source/test file hashes.
+The follow-up PR checks record remote Windows/macOS acceptance separately.
+No running DSH installation, merge, release, dependency or vendor change.
 
 ## Retained failures and diagnostic limits
 

@@ -398,6 +398,48 @@ test('short custom template encodes and passes QA without optional vendor assets
   assert.deepEqual((await readdir(dirname(path))).sort(), ['short.mp4', 'template-report.json']);
 });
 
+test('custom templates render through aliased directories', { timeout: 30000 }, async t => {
+  const path = await output(t, 'aliased.mp4');
+  const alias = join(dirname(path), 'template-link');
+  await symlink(directory, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const report = await template(path, { htmlPath: join(alias, basename(htmlPath)) });
+  assert.equal(report.qa.ok, true);
+  assert.equal(report.productionReady, true);
+  assert.deepEqual(report.missingAssets, []);
+  assert.equal((await probeMedia(path)).hasVideo, true);
+});
+
+test('missing template roots leave no staged output', async t => {
+  const path = await output(t, 'missing.mp4');
+  await assert.rejects(template(path, { htmlPath: join(dirname(path), 'missing/film.html') }), { code: 'ENOENT' });
+  assert.deepEqual(await readdir(dirname(path)), []);
+});
+
+test('aliased template roots still reject asset links outside their physical root', { timeout: 30000 }, async t => {
+  const path = await output(t, 'contained.mp4');
+  const root = join(dirname(path), 'template');
+  const outside = join(dirname(path), 'outside');
+  const alias = join(dirname(path), 'template-link');
+  await mkdir(root);
+  await mkdir(outside);
+  await writeFile(join(outside, 'private.txt'), 'must not be served');
+  const type = process.platform === 'win32' ? 'junction' : 'dir';
+  await symlink(root, alias, type);
+  await symlink(outside, join(root, 'escape'), type);
+  await writeFile(join(root, 'film.html'), `<!doctype html><body style="background:#185b80"><script>
+    window.__ready = true;
+    window.__seek = async () => {
+      const response = await fetch('/escape/private.txt');
+      if (response.status !== 404) throw new Error('Escaping template asset was served');
+    };
+  </script>`);
+  const report = await template(path, { htmlPath: join(alias, 'film.html') });
+  assert.equal(report.qa.ok, true);
+  assert.equal(report.productionReady, false);
+  assert.equal(report.missingAssets.length, 1);
+  assert.ok(report.missingAssets[0].endsWith('/escape/private.txt'));
+});
+
 test('template real encoding failure keeps error context, old target and no frames', { timeout: 30000 }, async t => {
   const path = await output(t, 'failed.mp4');
   await writeFile(path, original);
@@ -458,6 +500,40 @@ test('template uses an explicit ten-minute encoding bound and waits for timeout 
     assertClosed(children);
     await assertPreserved(path);
   } finally { clearTimeout(safety); controller.abort(); }
+});
+
+test('Windows cancellation terminates launcher descendants holding inherited pipes', { skip: process.platform !== 'win32', timeout: 15000 }, async t => {
+  const controller = new AbortController();
+  const command = process.env.ComSpec || 'cmd.exe';
+  const children = observe(t, child => child.spawnfile === command);
+  const launcher = await output(t, 'launcher.cmd');
+  await writeFile(launcher, `@"${process.execPath}" -e "console.log('descendant:'+process.pid);setInterval(()=>{},1000)"\r\n`);
+  let descendant;
+  let started;
+  let stdout = '';
+  const cleanDescendant = () => {
+    if (descendant) { try { process.kill(descendant, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; } }
+  };
+  const safety = setTimeout(() => { controller.abort(); cleanDescendant(); }, 6000);
+  try {
+    await assert.rejects(runMediaProcess(command, ['/d', '/c', launcher], {
+      signal: controller.signal, onStdout: chunk => {
+        stdout += chunk;
+        const match = /descendant:(\d+)/.exec(stdout);
+        if (match && !descendant) {
+          descendant = Number(match[1]);
+          process.kill(descendant, 0);
+          started = performance.now();
+          controller.abort();
+        }
+      },
+    }), { name: 'AbortError' });
+    assert.ok(descendant, 'a real launcher descendant started before abort');
+    assert.ok(performance.now() - started < 5000, 'cancellation must not wait for inherited pipes');
+    assertClosed(children);
+    assert.throws(() => process.kill(descendant, 0), { code: 'ESRCH' });
+    descendant = undefined;
+  } finally { clearTimeout(safety); controller.abort(); cleanDescendant(); }
 });
 
 test('shared runner times out an actual blocked child and settles only after close', async t => {
