@@ -3,10 +3,10 @@ import http from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, mkdtemp, stat, writeFile, rm, realpath, rename } from 'node:fs/promises';
 import { resolve, join, dirname, relative, isAbsolute, extname } from 'node:path';
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
-import { ROOT, resolveTemplate } from './catalog.mjs';
+import { ROOT } from './paths.mjs';
+import { resolveTemplate } from './catalog.mjs';
+import { qualityCheck, runMediaProcess } from './media/index.mjs';
 import { chromium } from 'playwright';
 
 const within = (root, file) => { const rel = relative(root, file); return !rel.startsWith('..') && !isAbsolute(rel); };
@@ -33,14 +33,6 @@ async function assetServer(root, entry) {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   return server;
 }
-async function ffmpeg(args, signal) {
-  const child = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { windowsHide: true, signal });
-  let stderr = '';
-  child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-8000); });
-  const [code] = await once(child, 'close');
-  if (code !== 0) throw new Error(`Template encoding failed: ${stderr}`);
-}
-
 export async function renderTemplate({ templateId, htmlPath, outputPath, duration, fps, scale = 1, audioPath, signal, onProgress }) {
   signal?.throwIfAborted();
   outputPath = resolve(outputPath);
@@ -57,10 +49,11 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
   if (template.id === '04-3d-render' && !htmlPath) throw new Error('此三维模板依赖预渲染 Blender 资产，请先生成其资产再渲染');
   scale = Number(scale);
   if (!Number.isFinite(scale) || scale < 0.2 || scale > 1) throw new Error('scale 必须为 0.2 至 1');
+  const assetRoot = await realpath(sourceRoot);
   await mkdir(dirname(outputPath), { recursive: true });
   const framesDir = await mkdtemp(join(dirname(outputPath), '.eac-frames-'));
   const stagedOutput = join(framesDir, 'render.mp4');
-  const assets = await assetServer(sourceRoot, source);
+  const assets = await assetServer(assetRoot, source);
   const url = `http://127.0.0.1:${assets.address().port}`;
   let browser;
   const errors = [];
@@ -189,8 +182,13 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
       args.push('-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2');
       if (audioPath) args.push('-af', 'loudnorm=I=-16:TP=-1.5:LRA=9', '-c:a', 'aac', '-b:a', '192k');
       args.push('-t', String(seconds), '-movflags', '+faststart', stagedOutput);
-      await ffmpeg(args, signal);
-      const { qualityCheck } = await import('./media/index.mjs');
+      try {
+        // Templates support up to 600 seconds; encoding needs its own ten-minute bound.
+        await runMediaProcess('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { signal, timeout: 600_000 });
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        throw new Error(`Template encoding failed: ${error.message}`, { cause: error });
+      }
       const qa = await qualityCheck({ path: stagedOutput, expectedDuration: seconds, signal });
       if (!qa.ok) throw new Error(`模板成片技术质检失败：${qa.errors.join('; ')}`);
       signal?.throwIfAborted();

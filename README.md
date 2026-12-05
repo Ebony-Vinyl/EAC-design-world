@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/ca081273-1061-4656-a1b7-41d50af0aec7
 | 浏览与挑选动效镜头 | Shotcraft 本地快照含 150 个镜头、10 类动效、59 个精选；可见视频预览、选片单、名单复制与下载、导入项目素材 |
 | 录下真实产品 | Edge / Chrome 网页操作录制；Windows gdigrab 或 macOS avfoundation 桌面录制；原素材不被改写 |
 | 编排实际镜头 | 多轨时间线；拖动片段移动、拖两端裁剪，也可直接输入开始时间、素材入点、时长、音量和轨道；带修订号保存 |
+| 分阶段制作与人审 | 制作流程页保存分镜/旁白稿、绑定真实素材；用户确认后生成时间线，复用现有任务渲染与审片，内容变更后检查确认是否过时 |
 | 找网络风景素材与配乐 | `stock_search`/`stock-download`：Pexels、Pixabay（免费 API Key）、维基共享 Commons（免 Key）风景视频与 Jamendo CC 配乐；作者与许可随素材持久化 |
 | 参数化调色与迭代 | 曲线（主/RGB）、HSL 二级、色相曲线、分区轮、静态局部蒙版与相机输入 LUT；全局色彩调整可导出 `.cube`，空间蒙版在原生渲染生效、续剪时需重建；`grade-preview` 对比帧、`scopes` 示波器与 `color_workflow` 调色版本/曝光匹配建议辅助 AI 迭代 |
 | 卡点变速与运镜 | `beats` 节拍分析驱动音乐卡点剪辑；`clip.speed` 变速、`clip.motion` 数字运镜（推拉摇移）、片尾淡出/锐化/暗角；大时间线自动分块多 Pass 渲染防内存溢出 |
@@ -64,6 +65,10 @@ https://github.com/user-attachments/assets/ca081273-1061-4656-a1b7-41d50af0aec7
 | 维护插件 | 顶部导航中的独立维护中心：运行/安装版本、签名更新、本地更新、备份回滚、宿主热重载、公告与已读记录 |
 
 剪辑、调色和渲染由插件自身执行，不需要安装达芬奇或 Premiere。当前覆盖范围与尚未实现的能力见[专业能力说明](docs/professional-capabilities.md)，不宣称包含这两款软件的所有功能。
+
+分镜制作流程参考 OpenMontage 的阶段产物和审阅思路，使用本项目原生实现，不引入其源码或运行时。
+进入“制作流程”或 `/?view=workflow`，保存并确认方案后生成时间线；渲染完成后观看成片、检查审片图并填写交付结论。
+缺失素材、失败任务和过时成片会明确保留；机器质检不会自动确认交付。实现范围见[制作流程说明](docs/architecture/production-workflow.md)。
 
 <p align="center"><img src="docs/assets/templates.png" alt="EAC design world 两行模板推荐与真实页面封面" width="960" /><br /><sub>按创作类型推荐模板，保留真实封面与可移除的选择标签。</sub></p>
 
@@ -247,6 +252,9 @@ Harness 对话 / 设置 / 原生右侧画布
 ```
 
 - [架构说明](docs/architecture.md)
+- [实现选择与权威入口](docs/architecture/canonical-implementations.md)
+- [系统地图与模块边界](docs/architecture/system-map.md)
+- [架构治理进度、决策与任务池](docs/architecture/progress.md)
 - [OpenDesign 融合与能力边界](docs/open-design-integration.md)
 - [字体来源与安装](docs/fonts.md)
 - [AI 制作工作流](docs/harness-ai-workflow.md)
@@ -266,6 +274,7 @@ Harness 对话 / 设置 / 原生右侧画布
 ```powershell
 npm ci
 npm run build
+npm run check:architecture
 npm test
 node scripts/verify-picker-layout.mjs
 node scripts/verify-open-design.mjs

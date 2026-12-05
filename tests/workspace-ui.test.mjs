@@ -17,11 +17,18 @@ test('editor retains drafts, ignores stale reads and keeps dialogs keyboard acce
   let browser;
   try {
     browser = await chromium.launch({ headless: true, ...(process.env.EAC_BROWSER ? { executablePath: process.env.EAC_BROWSER } : process.platform === 'win32' ? { channel: 'msedge' } : {}) });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`${app.url}/?view=design`, { waitUntil: 'domcontentloaded' });
+    assert.equal(await page.locator('meta[name="color-scheme"]').getAttribute('content'), 'only dark');
+    assert.equal(await page.locator('meta[name="darkreader-lock"]').count(), 1);
+    const palette = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      return { prefersDark: matchMedia('(prefers-color-scheme: dark)').matches, background: root.backgroundColor, color: root.color };
+    });
+    assert.deepEqual(palette, { prefersDark: true, background: 'rgb(20, 24, 33)', color: 'rgb(237, 241, 250)' });
     const openEditor = async () => {
       await page.getByRole('tab', { name: /^我的作品/ }).click();
       await page.getByRole('button', { name: '打开编辑', exact: true }).click();
@@ -30,6 +37,9 @@ test('editor retains drafts, ignores stale reads and keeps dialogs keyboard acce
     const code = page.getByRole('textbox', { name: '文件内容', exact: true });
     await page.waitForFunction(() => document.querySelector('.dw-code')?.value === '<h1>First file</h1>');
     await code.fill('<h1>Unsaved draft</h1>');
+    await page.getByRole('combobox', { name: '界面主题' }).selectOption('light');
+    assert.equal(await code.inputValue(), '<h1>Unsaved draft</h1>');
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.dw-code')).backgroundColor === 'rgb(255, 255, 255)');
     await page.locator('.dw-file').filter({ hasText: 'second.html' }).click();
     await page.waitForFunction(() => document.querySelector('.dw-code')?.value === '<h1>Second file</h1>');
     await page.locator('.dw-file').filter({ hasText: 'first.html' }).click();

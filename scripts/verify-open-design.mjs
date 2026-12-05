@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { chromium } from 'playwright';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
@@ -15,7 +16,7 @@ const { createServer } = await import('vite');
 const fixture = await createServer({ server: { host: '127.0.0.1', port: 0 } });
 await fixture.listen();
 const fixtureUrl = fixture.resolvedUrls.local[0].replace(/\/$/, '');
-const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const browser = await chromium.launch(browserLaunchOptions(chromium));
 const checks = [];
 const errors = [];
 try {

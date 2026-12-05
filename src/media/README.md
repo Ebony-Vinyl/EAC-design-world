@@ -39,9 +39,9 @@ Exports from `src/media/index.mjs`:
   native size.
 - `synthesizeVoice({ text, outputPath, voice?, rate?, signal? })`: real system
   speech. Windows uses SAPI through `scripts/voice.ps1` (UTF-8 text passed
-  through a file, never interpolated into PowerShell code); macOS uses `say`
-  with the text as a positional argument after `--`, producing AIFF that FFmpeg
-  converts to WAV. Named voice must exist (macOS, see `say -v '?'`); omitted
+  through a file, never interpolated into PowerShell code); macOS uses `say -f`
+  to read the UTF-8 text file and writes 16-bit PCM WAVE directly. Named voice
+  must exist (macOS, see `say -v '?'`); omitted
   voice uses the OS default. Rate is an integer -10..10, default 0; macOS maps
   it onto a words-per-minute range around the 175 wpm default.
   WAV is generated then converted by FFmpeg to the requested audio extension.
@@ -191,6 +191,8 @@ inside an optional second argument; the other functions accept it in their
 options object. All previous call signatures remain valid.
 Already aborted requests create no work. Active FFmpeg, ffprobe and SAPI
 processes are terminated on abort and awaited before temporary-file cleanup.
+On Windows, termination includes launcher descendants through system `taskkill.exe`
+with argument arrays, so Chocolatey shims cannot leave an encoder holding open pipes.
 Composition and beat analysis yield at regular intervals so cancellation can
 interrupt CPU work, including WAV generation before any encoder is launched.
 Browser capture runs in `browser-worker.mjs`; cancellation/timeout first asks

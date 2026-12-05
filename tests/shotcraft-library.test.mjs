@@ -9,7 +9,8 @@ import {
   shotcraftTemplates, readShotcraftLibraryItem, searchShotcraftLibrary,
   resolveShotcraftPath, shotcraftLibraryInfo, SHOTCRAFT_ROOT,
 } from '../src/shotcraft-library.mjs';
-import { ROOT, getTemplate, getTemplates, resolveTemplate } from '../src/catalog.mjs';
+import { ROOT } from '../src/paths.mjs';
+import { getTemplate, getTemplates, resolveTemplate } from '../src/catalog.mjs';
 import { parsePickerShots, probeShotcraftMedia, importShotcraft, SHOTCRAFT_REVISION } from '../scripts/import-shotcraft.mjs';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';

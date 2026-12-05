@@ -19,10 +19,9 @@
 
 import { existsSync, statSync, readdirSync, readFileSync, mkdirSync, cpSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { resolve, join, dirname, relative, isAbsolute } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve, join, relative, isAbsolute } from 'node:path';
+import { ROOT } from '../src/paths.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET = join(ROOT, 'vendor', 'open-design');
 const MARKER = join(TARGET, 'PROVENANCE.json');
 const CATALOG = join(TARGET, 'catalog.json');

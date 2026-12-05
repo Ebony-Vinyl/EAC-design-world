@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createWriteStream, existsSync } from 'node:fs';
-import { access, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -9,6 +9,7 @@ import { setImmediate as yieldTask } from 'node:timers/promises';
 import { createCaptionScript } from './captions.mjs';
 import { localVoiceConfiguration, MAMBO_VOICE_ID } from '../local-voice.mjs';
 import { describeGrading, mergeGrading, normalizeGrading, writeCubeLut } from './grading.mjs';
+import { validateClipMotion } from '../clip-motion.mjs';
 
 export { remapTranscriptToTimeline } from './captions.mjs';
 export { run as runMediaProcess };
@@ -54,6 +55,14 @@ function filePath(value, name = 'path') {
   return resolve(value);
 }
 
+export async function outputAliasesInput(output, inputs) {
+  const [target, ...sources] = await Promise.all([output, ...new Set(inputs)].map(path => stat(path, { bigint: true }).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  })));
+  return Boolean(target && sources.some(source => source && source.dev === target.dev && source.ino === target.ino));
+}
+
 function run(command, args, { signal, timeout = 120_000, maxBytes = 2 ** 20, onStdout, processTree = false, cwd } = {}) {
   if (signal?.aborted) return Promise.reject(abortError());
   return new Promise((resolveRun, reject) => {
@@ -73,8 +82,8 @@ function run(command, args, { signal, timeout = 120_000, maxBytes = 2 ** 20, onS
       });
     }
     const forceStop = () => {
-      if (processTree && child.pid && process.platform === 'win32') {
-        // Playwright owns a browser process tree; killing just its Node host leaks Edge.
+      if (child.pid && process.platform === 'win32') {
+        // Launchers such as Chocolatey shims leave descendants holding pipes if only the parent is killed.
         return new Promise((finished) => {
           const killer = spawn(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'),
             ['/PID', String(child.pid), '/T', '/F'], { shell: false, windowsHide: true, stdio: 'ignore' });
@@ -522,7 +531,6 @@ export async function composeMusic({ outputPath, duration, bpm = 112, seed = 1, 
   }
 }
 
-const MOTION_TYPES = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down'];
 const WINDOW_SHAPES = ['circle', 'rect', 'linear'];
 
 // Structured per-clip objects (motion, power windows) report in Chinese like the grading module;
@@ -533,17 +541,6 @@ function field(value, name, min, max, fallback) {
     throw new TypeError(`${name} 必须是 ${min} 到 ${max} 之间的有限数字`);
   }
   return result;
-}
-
-function validateMotion(motion, index) {
-  if (motion === undefined || motion === null) return null;
-  if (typeof motion !== 'object' || Array.isArray(motion)) {
-    throw new TypeError(`片段 ${index} 的 motion 必须是对象或 null`);
-  }
-  if (!MOTION_TYPES.includes(motion.type)) {
-    throw new TypeError(`片段 ${index} 的 motion.type 必须是 ${MOTION_TYPES.join('、')} 之一`);
-  }
-  return { type: motion.type, amount: field(motion.amount, `片段 ${index} 的 motion.amount`, 0, 0.5, 0.12) };
 }
 
 function validateWindows(windows, index) {
@@ -686,7 +683,7 @@ function validateProject(project) {
       track: integer(clip.track, 'clip.track', 0, 127, 0), index,
       grading: clip.grading ?? null,
       speed: number(clip.speed, 'clip.speed', 0.25, 4, 1),
-      motion: validateMotion(clip.motion, index),
+      motion: validateClipMotion(clip.motion, index),
       windows: validateWindows(clip.windows, index),
       inputLut: validateExternalLut(clip.inputLut, index, 'inputLut'),
       lut: validateExternalLut(clip.lut, index),
@@ -831,9 +828,10 @@ export async function renderTimeline({ project, outputPath, onProgress, signal }
   for (const [key, gain] of [['musicPath', 0.22], ['voicePath', 1]]) {
     if (project[key] !== undefined && project[key] !== null) external.push({ path: filePath(project[key], key), gain, key });
   }
-  for (const path of [...timeline.clips, ...external].map((item) => item.path)) {
-    const samePath = process.platform === 'win32' ? path.toLowerCase() === output.toLowerCase() : path === output;
-    if (samePath) throw new Error('Output must differ from every input path');
+  const inputs = [...timeline.clips, ...external].map((item) => item.path);
+  const samePath = inputs.some(path => process.platform === 'win32' ? path.toLowerCase() === output.toLowerCase() : path === output);
+  if (samePath || await outputAliasesInput(output, inputs)) throw new Error('Output must differ from every input path');
+  for (const path of inputs) {
     if (signal?.aborted) throw abortError();
     if (!media.has(path)) media.set(path, await probeMedia(path, { signal }));
   }

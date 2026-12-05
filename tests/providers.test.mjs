@@ -419,6 +419,19 @@ test('search cache serves identical queries without another fetch', async () => 
   assert.equal(second.results[0].title, 'Pexels 视频 5');
 });
 
+test('cancelled stock search rejects both cached and uncached queries without fetching', async () => {
+  let calls = 0;
+  const options = { kind: 'video', provider: 'pexels', query: 'cancelled-cache-hit', settings: { pexelsApiKey: 'key' },
+    fetchImpl: async () => { calls += 1; return jsonResponse({ videos: [pexelsVideo()] }); } };
+  const cached = await searchStock(options);
+  for (const query of [options.query, 'cancelled-cache-miss']) {
+    await assert.rejects(searchStock({ ...options, query, signal: AbortSignal.abort() }), { name: 'AbortError', code: 'ABORT_ERR' });
+  }
+  assert.equal(calls, 1);
+  assert.deepEqual(await searchStock(options), cached);
+  assert.equal(calls, 1, 'a cancelled cache hit leaves the successful cache intact');
+});
+
 test('resolveStockItem re-fetches one Pexels video by id', async () => {
   const calls = [];
   const video = {

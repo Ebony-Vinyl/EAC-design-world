@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { resolve, dirname, relative, isAbsolute } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve, relative, isAbsolute } from 'node:path';
+import { ROOT } from './paths.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const motionCases = [
   ['string-clock', '软体时钟', '精确端点与弹性绳索表针'],
   ['ink-crowd', '墨线人群', 'WebGL2 深度轮廓与手绘沸腾'],

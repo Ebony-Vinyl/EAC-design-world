@@ -132,3 +132,24 @@ test('settings show masked configured status without fetching key values and omi
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
+
+test('settings save stays disabled while its request is pending', { timeout: 60000 }, async () => {
+  const { context, page } = await openSettings();
+  let release;
+  const blocked = new Promise(resolve => { release = resolve; });
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  try {
+    await page.route('**/api/settings', async route => {
+      if (route.request().method() === 'PUT') { markStarted(); await blocked; }
+      await route.continue();
+    });
+    await page.getByLabel('旁白声音', { exact: true }).fill('pending-settings-save');
+    const save = page.getByRole('button', { name: '保存设置', exact: true });
+    await save.click();
+    await started;
+    assert.equal(await save.isDisabled(), true);
+    release();
+    await page.getByText('配置与服务保持同步', { exact: true }).waitFor();
+  } finally { release(); await context.close(); }
+});

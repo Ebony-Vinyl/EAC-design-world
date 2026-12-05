@@ -11,7 +11,7 @@
 //   node scripts/demo-landscape.mjs export         导出剪映/XML/SRT/LUT
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { ROOT } from '../src/catalog.mjs';
+import { ROOT } from '../src/paths.mjs';
 
 const stateFile = resolve(ROOT, 'artifacts', 'demo-landscape.json');
 const footage = process.env.EAC_DEMO_FOOTAGE;

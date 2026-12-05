@@ -1,13 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setDefaultResultOrder } from 'node:dns';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
+import { previewCsp } from '../src/preview-policy.mjs';
 import { injectPreviewBridge, previewConfig, previewUrl } from '../src/template-preview-bridge.mjs';
 
 const channel = '3280a9d7-0c69-4c95-a783-e724dfcdd952';
+
+// startServer binds IPv4; keep localhost alias requests on the same listener.
+setDefaultResultOrder('ipv4first');
 
 test('preview requests validate local URLs, channel and bounded playback configuration', () => {
   const origin = 'http://127.0.0.1:4173';
@@ -49,12 +54,18 @@ test('vendor preview injection preserves sandbox headers, normal responses and H
     assert.equal(normal.status, 200);
     assert.equal(normal.headers.get('content-security-policy'), null);
     assert.equal(await normal.text(), original);
+    const normalHead = await fetch(`${app.url}${entry}`, { method: 'HEAD' });
+    assert.equal(normalHead.status, 200);
+    assert.equal(normalHead.headers.get('content-security-policy'), null);
+    assert.equal(normalHead.headers.get('content-length'), String(Buffer.byteLength(original)));
+    assert.equal(await normalHead.text(), '');
     const url = new URL(previewUrl(entry, { channel, width: 1920, height: 1080, duration: 12, mode: 'timeline' }, app.url));
     url.searchParams.set('origin', 'https://untrusted.example');
     const response = await fetch(url);
     assert.equal(response.status, 200);
     const html = await response.text();
     const csp = response.headers.get('content-security-policy');
+    assert.equal(csp, previewCsp('html', app.url));
     assert.match(csp, /sandbox allow-scripts/);
     assert.doesNotMatch(csp, /allow-same-origin|allow-forms|allow-top-navigation/);
     assert.match(csp, /connect-src 'none'/);
@@ -70,6 +81,11 @@ test('vendor preview injection preserves sandbox headers, normal responses and H
     assert.equal(head.headers.get('content-security-policy'), csp);
     assert.equal(head.headers.get('content-length'), response.headers.get('content-length'));
     assert.equal(await head.text(), '');
+    const alias = app.url.replace('127.0.0.1', 'localhost');
+    const aliased = await fetch(new URL(url.pathname + url.search, alias));
+    assert.equal(aliased.status, 200);
+    assert.equal(aliased.headers.get('content-security-policy'), csp);
+    assert.ok((await aliased.text()).includes(`"origin":"${alias}"`));
     for (const [name, value] of [['channel', 'invalid'], ['duration', '9999'], ['width', '-1'], ['mode', '<script>']]) {
       const invalid = new URL(url);
       invalid.searchParams.set(name, value);

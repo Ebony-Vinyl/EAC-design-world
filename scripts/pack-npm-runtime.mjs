@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { isExcludedPath } from '../src/maintenance-updater.mjs';
+import { ROOT } from '../src/paths.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const bootstrap = 'src/npm-assets-restore.mjs';
+const runtimeFiles = [bootstrap, 'src/paths.mjs'];
 const image = /\.(?:png|jpe?g|webp|avif|gif|svg|mp4|webm|woff2?|ttf|otf)$/i;
 const safe = (root, file) => {
   const path = relative(root, file);
@@ -81,7 +82,7 @@ export async function packNpmRuntime({ source, output, npmCli = process.env.npm_
     await mkdir(dirname(target), { recursive: true });
     await copyFile(join(source, file), target);
   }
-  await copyFile(join(ROOT, bootstrap), join(stage, bootstrap));
+  for (const file of runtimeFiles) await copyFile(join(ROOT, file), join(stage, file));
   const catalog = await readFile(join(stage, 'src/catalog.mjs'), 'utf8');
   if (!catalog.includes("import './npm-assets-restore.mjs';")) {
     await writeFile(join(stage, 'src/catalog.mjs'), "import './npm-assets-restore.mjs';\n" + catalog);
@@ -121,7 +122,7 @@ export async function packNpmRuntime({ source, output, npmCli = process.env.npm_
   ], { cwd: ROOT, encoding: 'utf8', windowsHide: true, timeout: 600000, maxBuffer: 16 * 1024 * 1024 }));
   assert.ok(packed.size < 190 * 1024 * 1024, 'npm archive exceeds the 190 MiB publication budget');
   const packaged = new Set(packed.files.map(file => file.path));
-  assert.ok(packaged.has(bootstrap) && packaged.has('npm-asset-map.json'));
+  assert.ok(runtimeFiles.every(file => packaged.has(file)) && packaged.has('npm-asset-map.json'));
   for (const file of files) {
     assert.ok(packaged.has(file) || assets.some(asset => asset.to === file), `Lost package file: ${file}`);
   }
@@ -131,7 +132,7 @@ export async function packNpmRuntime({ source, output, npmCli = process.env.npm_
   // would either be rejected by the registry or silently alias another file's
   // content on install, so refuse to ship one.
   validateNpmArchive(await readFile(join(output, packed.filename)), packed.entryCount);
-  const result = { ...packed, deduplication: { assets: assets.length, savedBytes, originalFiles: files.length, restoredFiles: files.length + (files.includes(bootstrap) ? 1 : 2) } };
+  const result = { ...packed, deduplication: { assets: assets.length, savedBytes, originalFiles: files.length, restoredFiles: new Set([...files, ...runtimeFiles, 'npm-asset-map.json']).size } };
   await writeFile(join(output, 'npm-package.json'), JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify({ filename: packed.filename, bytes: packed.size, files: packed.entryCount, deduplicatedAssets: assets.length, savedBytes }));
   return result;

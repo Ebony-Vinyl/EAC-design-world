@@ -1,6 +1,7 @@
 import { readFile, mkdir, access, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { chromium } from 'playwright';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { startServer } from '../src/server.mjs';
 
 const catalog = JSON.parse(await readFile(resolve('vendor/open-design/catalog.json'), 'utf8'));
@@ -11,7 +12,7 @@ const entries = [
   ...catalog.templates.filter(item => item.entry?.path && !item.thumbnail).map(item => ({ ...item, path: item.entry.path })),
 ];
 const server = await startServer({ port: 0 });
-const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const browser = await chromium.launch(browserLaunchOptions(chromium));
 const results = [];
 let cursor = 0;
 async function worker() {

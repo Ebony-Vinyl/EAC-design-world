@@ -10,6 +10,7 @@ import { kindLabel, resolveDesignSystems, resolveLibraryTemplates, sourceLabel }
 import './design-workspace.css';
 import LibraryThumbnail from './LibraryThumbnail';
 import Dialog from './Dialog';
+import ThemeControl from './ThemeControl';
 import { previewCsp } from '../src/preview-policy.mjs';
 
 function isolatedPreview(content) {
@@ -46,8 +47,8 @@ function storeEditorDraft(key, draft) {
   } catch { /* Keep the in-memory draft when browser storage is full or blocked. */ }
 }
 
-function Button({ icon: Icon, children, variant = 'secondary', busy, className = '', ...props }) {
-  return <button className={`button ${variant} ${className}`} disabled={busy || props.disabled} {...props}>
+function Button({ icon: Icon, children, variant = 'secondary', busy, disabled, className = '', ...props }) {
+  return <button className={`button ${variant} ${className}`} disabled={busy || disabled} {...props}>
     {busy ? <LoaderCircle size={15} className="spin" /> : Icon && <Icon size={15} />}
     {children}
   </button>;
@@ -548,6 +549,7 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
         {tab('editor', Code2, '编辑与预览')}
       </div>
       <div className="dw-topbar-right">
+        {(embedded || !providedLibrary) && <ThemeControl />}
         <Button icon={Plus} variant="primary" onClick={() => setProjectDialog(true)}>新建作品</Button>
         <span className={`availability ${connectionError ? '' : 'available'}`} />
         <span className="muted">{connectionError ? '设计服务未连接' : `${systems.length} 设计体系 · ${templates.length} 模板`}</span>
@@ -595,7 +597,7 @@ export function DesignCanvas({ sessionId = '', mode = 'design' }) {
     try {
       const [designState, engineState] = await Promise.all([
         api(`/design/state${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`),
-        api('/state'),
+        api('/state?templates=0'),
       ]);
       if (!mounted.current) return;
       const artifacts = (designState.projects || []).flatMap(project => (project.artifacts || []).map(artifact => ({
@@ -643,7 +645,7 @@ export function DesignCanvas({ sessionId = '', mode = 'design' }) {
   return <div className="dw-shell dw-canvas">
     <div className="dw-topbar">
       <div className="section-title"><Eye size={15} /><h2>作品画布</h2></div>
-      <div className="dw-topbar-right">{deviceButtons}<button className="icon-button" title="刷新" aria-label="刷新" onClick={load}><RefreshCw size={16} /></button></div>
+      <div className="dw-topbar-right"><ThemeControl />{deviceButtons}<button className="icon-button" title="刷新" aria-label="刷新" onClick={load}><RefreshCw size={16} /></button></div>
     </div>
     <div className="dw-canvas-filters" role="tablist" aria-label="画布内容">
       <button role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? 'selected' : ''} onClick={() => setFilter('all')}>全部<span className="count">{items.length}</span></button>

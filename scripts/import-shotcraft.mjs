@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { setTimeout } from 'node:timers/promises';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { ROOT } from '../src/paths.mjs';
 export const SHOTCRAFT_REVISION = '43bd349a136651865ecfa6ea1cf012f6e957d304';
 const REPOSITORY = 'https://github.com/Vincentwei1021/video-shotcraft';
 const PREFIX = 'vendor/video-shotcraft';

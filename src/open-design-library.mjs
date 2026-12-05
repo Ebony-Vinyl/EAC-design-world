@@ -20,9 +20,11 @@
 // paths are relative to the repository ROOT; `thumbnail` is a `/vendor/...`
 // URL or null (never a fabricated image).
 
+// Restore packaged assets before the module-level catalog read, including direct imports.
+import './npm-assets-restore.mjs';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, join, relative, isAbsolute, extname } from 'node:path';
-import { ROOT } from './catalog.mjs';
+import { ROOT } from './paths.mjs';
 
 export const OPEN_DESIGN_ROOT = 'vendor/open-design';
 export const OPEN_DESIGN_SOURCE = 'open-design';

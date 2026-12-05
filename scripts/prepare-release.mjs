@@ -2,8 +2,7 @@ import { releaseInputs } from './release-inputs.mjs';
 import assert from 'node:assert/strict';
 import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
-import { resolve, join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { buildManifest, copyRelease } from './build-update-manifest.mjs';
@@ -12,7 +11,7 @@ import { RELEASE_PUBLIC_KEY } from '../src/maintenance-key.mjs';
 import { VERSION } from '../src/version.mjs';
 import { packNpmRuntime } from './pack-npm-runtime.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { ROOT as root } from '../src/paths.mjs';
 async function sha256File(path) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(path)) hash.update(chunk);

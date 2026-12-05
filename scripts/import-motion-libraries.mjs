@@ -1,10 +1,10 @@
 import { lstat, mkdir, readdir, readFile, writeFile, mkdtemp, rename, rm } from 'node:fs/promises';
 import { resolve, dirname, join, relative } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { ROOT } from '../src/paths.mjs';
 const libraries = {
   'motion-web': { license: 'CC-BY-NC-4.0', required: ['LICENSE', 'SKILL.md', 'cases'],
     include: ['LICENSE', 'SKILL.md', 'README.md', 'cases', 'references', 'scripts', 'data', 'assets/cases'] },

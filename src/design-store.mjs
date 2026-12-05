@@ -25,6 +25,10 @@ function notFound(message) {
   return error;
 }
 
+function normalizeSession(value) {
+  return value === undefined || value === null || value === '' ? null : String(value).slice(0, maxSessionLength);
+}
+
 function safeName(value) {
   const name = String(value ?? '').trim();
   if (!name || name.length > maxNameLength) throw new Error(`成品名称必须是 1 至 ${maxNameLength} 字符`);
@@ -52,7 +56,7 @@ function fileStem(name) {
 function artifactView(project, artifact) {
   const revision = artifact.revisions.find((entry) => entry.revision === artifact.revision) || artifact.revisions.at(-1);
   return {
-    id: artifact.id, projectId: project.id, name: artifact.name, kind: artifact.kind,
+    id: artifact.id, projectId: project.id, name: artifact.name, kind: kindFromName(revision.path),
     revision: revision.revision, path: revision.path, bytes: revision.bytes,
     url: `/api/design/artifacts/${artifact.id}/preview`,
     contentUrl: `/api/design/artifacts/${artifact.id}/content`,
@@ -105,7 +109,7 @@ export class DesignStore {
     const name = String(title ?? '').trim();
     if (!name || name.length > 160) throw new Error('请输入 1 至 160 字的设计项目名称');
     if (!designProjectKinds.includes(kind)) throw new Error(`设计类型必须是：${designProjectKinds.join('、')}`);
-    const session = sessionId === undefined || sessionId === null || sessionId === '' ? null : String(sessionId).slice(0, maxSessionLength);
+    const session = normalizeSession(sessionId);
     const now = new Date().toISOString();
     const project = {
       id: randomUUID(), title: name, brief: String(brief ?? '').slice(0, 8000), kind,
@@ -167,7 +171,7 @@ export class DesignStore {
     return artifactView(project, artifact);
   }
   state(sessionId) {
-    const session = sessionId === undefined || sessionId === null || sessionId === '' ? null : String(sessionId);
+    const session = normalizeSession(sessionId);
     const projects = this.data.projects
       .filter((project) => !session || project.sessionId === session || !project.sessionId)
       .map((project) => ({
@@ -187,11 +191,11 @@ export class DesignStore {
     const { project, artifact } = this.artifact(id);
     const entry = this.revisionOf(artifact, revision);
     const content = await readFile(entry.path, 'utf8');
-    return { id: artifact.id, projectId: project.id, name: artifact.name, kind: artifact.kind, revision: entry.revision, content };
+    return { id: artifact.id, projectId: project.id, name: artifact.name, kind: kindFromName(entry.path), revision: entry.revision, content };
   }
   fileFor(id, revision) {
     const { project, artifact } = this.artifact(id);
     const entry = this.revisionOf(artifact, revision);
-    return { id: artifact.id, projectId: project.id, name: artifact.name, kind: artifact.kind, revision: entry.revision, path: entry.path };
+    return { id: artifact.id, projectId: project.id, name: artifact.name, kind: kindFromName(entry.path), revision: entry.revision, path: entry.path };
   }
 }

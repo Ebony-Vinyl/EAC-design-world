@@ -9,7 +9,7 @@ import {
   libraryStats, libraryProvenance, isOpenDesignLibraryAvailable,
   searchLibrary, listLibraryIds, resolveLibraryPath, libraryFileUrl, SAFE_ID,
 } from '../src/open-design-library.mjs';
-import { ROOT } from '../src/catalog.mjs';
+import { ROOT } from '../src/paths.mjs';
 
 const CATALOG_PATH = join(ROOT, 'vendor', 'open-design', 'catalog.json');
 const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8'));

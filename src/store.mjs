@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ROOT } from './catalog.mjs';
+import { ROOT } from './paths.mjs';
 
 export class Store {
   constructor(root = process.env.EAC_DATA_DIR || join(ROOT, '.eac')) {

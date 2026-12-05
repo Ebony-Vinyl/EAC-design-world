@@ -32,20 +32,35 @@ test('npm assets restore exact bytes without downloading and preserve later cust
   assert.deepEqual(await readFile(join(root, 'original.bin')), bytes);
 }));
 
-test('first catalog import restores assets with lifecycle scripts disabled', () => fixture(async ({ root, bytes, sha256, map }) => {
-  await mkdir(join(root, 'src'));
-  for (const file of ['catalog.mjs', 'npm-assets-restore.mjs', 'motion-libraries.mjs', 'shotcraft-library.mjs']) {
-    await copyFile(new URL(`../src/${file}`, import.meta.url), join(root, 'src', file));
-  }
-  await writeFile(join(root, 'package.json'), JSON.stringify({ version: '0.4.0', type: 'module' }));
-  await map([{ from: 'original.bin', to: 'vendor/restored.bin', sha256 }]);
-  assert.equal(existsSync(join(root, 'vendor/restored.bin')), false);
-  const catalog = pathToFileURL(join(root, 'src/catalog.mjs')).href;
-  execFileSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(catalog)});`], {
-    cwd: root, windowsHide: true, env: { ...process.env, npm_config_ignore_scripts: 'true' },
-  });
-  assert.deepEqual(await readFile(join(root, 'vendor/restored.bin')), bytes);
-}));
+for (const entry of ['catalog.mjs', 'open-design-library.mjs']) {
+  test(`first ${entry} import restores assets before content reads with lifecycle scripts disabled`, () => fixture(async ({ root, bytes, sha256, map }) => {
+    await mkdir(join(root, 'src'));
+    for (const file of ['catalog.mjs', 'open-design-library.mjs', 'npm-assets-restore.mjs', 'paths.mjs', 'motion-libraries.mjs', 'shotcraft-library.mjs']) {
+      await copyFile(new URL(`../src/${file}`, import.meta.url), join(root, 'src', file));
+    }
+    await writeFile(join(root, 'package.json'), JSON.stringify({ version: '0.4.0', type: 'module' }));
+    const content = JSON.stringify({ templates: [{ id: 'od-restored' }] });
+    await writeFile(join(root, 'content.json'), content);
+    await map([{ from: 'original.bin', to: 'vendor/restored.bin', sha256 }, {
+      from: 'content.json', to: 'vendor/open-design/catalog.json',
+      sha256: createHash('sha256').update(content).digest('hex'),
+    }]);
+    assert.equal(existsSync(join(root, 'vendor/restored.bin')), false);
+    const url = file => pathToFileURL(join(root, 'src', file)).href;
+    execFileSync(process.execPath, ['--input-type=module', '-e', `
+      import assert from 'node:assert/strict';
+      import { existsSync } from 'node:fs';
+      await import(${JSON.stringify(url('paths.mjs'))});
+      assert.equal(existsSync(${JSON.stringify(join(root, 'vendor/restored.bin'))}), false);
+      await import(${JSON.stringify(url(entry))});
+      const catalog = await import(${JSON.stringify(url('catalog.mjs'))});
+      assert.deepEqual((await catalog.loadLibrary()).openDesignTemplates, [{ id: 'od-restored' }]);
+    `], {
+      cwd: root, windowsHide: true, env: { ...process.env, npm_config_ignore_scripts: 'true' },
+    });
+    assert.deepEqual(await readFile(join(root, 'vendor/restored.bin')), bytes);
+  }));
+}
 
 test('npm assets ignore a previous version map after a full managed update', () => fixture(async ({ root, sha256, map }) => {
   await map([{ from: 'original.bin', to: 'obsolete.bin', sha256 }]);

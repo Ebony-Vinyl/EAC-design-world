@@ -1,11 +1,10 @@
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { ROOT as root } from '../src/paths.mjs';
 const require = createRequire(import.meta.url);
 const directory = join(root, 'vendor', 'eac-runtime');
 const packages = ['proper-lockfile', 'graceful-fs', 'retry', 'signal-exit'];

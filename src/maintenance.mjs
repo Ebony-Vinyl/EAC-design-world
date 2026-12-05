@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ROOT } from './catalog.mjs';
+import { ROOT } from './paths.mjs';
 import { VERSION } from './version.mjs';
 import { MaintenanceUpdater, PINNED_MANIFEST_PUBLIC_KEY } from './maintenance-updater.mjs';
 import { AnnouncementFeed, DEFAULT_FEED_SOURCES } from './maintenance-feed.mjs';
@@ -42,7 +42,7 @@ export function createMaintenance({ engine, root = ROOT, runningVersion = VERSIO
   const updater = new MaintenanceUpdater({ pkgDir: root, dataDir, settings: () => settings,
     runningVersion, manifestPublicKey, ...(manifestSources ? { defaultSources: manifestSources } : {}), fetchImpl,
     log: message => logger.info?.(message) });
-  const feed = new AnnouncementFeed({ settings: () => settings, cacheFile: join(dataDir, 'announcements.json'), defaultSources: feedSources,
+  const feed = new AnnouncementFeed({ settings: () => settings, cacheFile: join(dataDir, 'announcements.json'), defaultSources: feedSources, fetchImpl,
     log: message => logger.info?.(message) });
   feed.load();
   if (!feed.cache.announcements.length && existsSync(join(root, 'feed/announcements.json'))) {
@@ -132,17 +132,18 @@ export function createMaintenance({ engine, root = ROOT, runningVersion = VERSIO
       write(settingsFile, settings); return status();
     },
     async settingsUpdate(input) {
+      const next = { ...settings };
       for (const key of ['feedPollMinutes', 'updateCheckHours']) {
         if (input[key] === undefined) continue;
         if (!Number.isInteger(input[key]) || input[key] < 1 || input[key] > (key === 'feedPollMinutes' ? 1440 : 720)) throw new Error(`无效维护设置：${key}`);
-        settings[key] = input[key];
+        next[key] = input[key];
       }
       if (input.autoReloadWatch !== undefined) {
         if (typeof input.autoReloadWatch !== 'boolean') throw new Error('autoReloadWatch 必须是布尔值');
         if (input.autoReloadWatch && !canReload) throw new Error('宿主热重载不可用');
-        settings.autoReloadWatch = input.autoReloadWatch;
+        next.autoReloadWatch = input.autoReloadWatch;
       }
-      write(settingsFile, settings); syncWatcher(); return status();
+      write(settingsFile, next); settings = next; syncWatcher(); return status();
     },
     async close() { disposed = true; clearTimeout(initialPoll); clearInterval(interval); watcher?.(); watcher = undefined; },
   };

@@ -8,7 +8,7 @@ import http from 'node:http';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { browserExecutable } from '../src/browser.mjs';
-import { ROOT } from '../src/catalog.mjs';
+import { ROOT } from '../src/paths.mjs';
 import { ensureLocalRuntime } from '../src/local-runtime.mjs';
 import { synthesizeVoice, analyzeMedia } from '../src/media/index.mjs';
 

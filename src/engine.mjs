@@ -9,11 +9,15 @@ import { randomUUID, createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { Store } from './store.mjs';
 import { DesignStore } from './design-store.mjs';
-import { ROOT, getTemplates, resolveTemplate, loadLibrary, libraryCatalogEntry, workflowRecipes } from './catalog.mjs';
+import { ROOT } from './paths.mjs';
+import { getTemplates, resolveTemplate, loadLibrary, libraryCatalogEntry, workflowRecipes } from './catalog.mjs';
 import { motionSkills, readMotionLibraryItem } from './motion-libraries.mjs';
 import { readShotcraftLibraryItem, resolveShotcraftPath, shotcraftLibraryInfo } from './shotcraft-library.mjs';
 import { productionInstructions } from './tools.mjs';
 import { localVoiceCapability } from './local-voice.mjs';
+import { validateClipMotion } from './clip-motion.mjs';
+import { prepareShotPlan, planFingerprint, renderFingerprint, readProductionBoard,
+  assembleShotPlan, requireProductionTimeline, reviewProduction } from './production.mjs';
 
 const jobTypes = new Set(['record-browser', 'record-desktop', 'analyze', 'beats', 'transcribe', 'rough-cut', 'captions', 'voice', 'compose', 'render', 'render-template', 'produce', 'grade-preview', 'scopes', 'stock-download', 'export']);
 const finite = (n, fallback, min, max) => {
@@ -21,12 +25,7 @@ const finite = (n, fallback, min, max) => {
   if (!Number.isFinite(value) || value < min || value > max) throw new Error(`数值必须在 ${min} 与 ${max} 之间`);
   return value;
 };
-const MOTION_TYPES = new Set(['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down']);
 const WINDOW_SHAPES = new Set(['circle', 'rect', 'linear']);
-function validateMotion(motion) {
-  if (!MOTION_TYPES.has(motion?.type)) throw new Error(`运镜类型无效：${motion?.type}；可用：zoom-in、zoom-out、pan-left、pan-right、pan-up、pan-down`);
-  finite(motion.amount ?? 0.12, 0.12, 0, 0.5);
-}
 function validateWindows(windows) {
   if (!Array.isArray(windows) || windows.length > 4) throw new Error('蒙版窗口最多 4 个');
   for (const win of windows) {
@@ -290,6 +289,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
     return store.updateProject(projectId, (p) => {
       p.history.push({ revision: p.revision, clips: p.clips, beatSheet: p.beatSheet, at: new Date().toISOString() });
       p.clips = clips;
+      if (p.production) delete p.production.assembledPlan;
       delete p.captions;
       delete p.captionSource;
       p.beatSheet = beatSheet;
@@ -369,6 +369,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
             p.clips = clips;
             delete p.captions;
             delete p.captionSource;
+            if (p.production) delete p.production.assembledPlan;
           }, metadata.revision);
         }
         return { ...transcript, keepRanges: ranges, reviewRequired: true };
@@ -400,6 +401,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
         return result;
       }
       case 'render': {
+        requireProductionTimeline(project);
         const outputPath = await jobOutput(job, `${safeOutputName(project.title)}.mp4`);
         const snapshot = { ...structuredClone(project), quality: store.state.settings.quality };
         const result = await tools.renderTimeline({ project: snapshot, outputPath, signal, onProgress: (n) => {
@@ -415,7 +417,13 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
         const review = await createReviewSheet({ path: outputPath, outputPath: await jobOutput(job, 'review-sheet.jpg'), duration: qa.duration, signal });
         await writeFile(await jobOutput(job, 'project.json'), JSON.stringify(snapshot, null, 2));
         await writeFile(await jobOutput(job, 'qa.json'), JSON.stringify(qa, null, 2));
-        await store.updateProject(project.id, (p) => { p.lastOutput = { path: outputPath, qa, review, revision: snapshot.revision }; });
+        const outputInfo = await stat(outputPath);
+        const reviewInfo = await stat(review.path);
+        signal.throwIfAborted();
+        await store.updateProject(project.id, (p) => { p.lastOutput = { path: outputPath, qa,
+          identity: { size: outputInfo.size, mtimeMs: outputInfo.mtimeMs },
+          review: { ...review, identity: { size: reviewInfo.size, mtimeMs: reviewInfo.mtimeMs } },
+          signature: renderFingerprint(snapshot, snapshot.quality), revision: snapshot.revision }; });
         return { ...(typeof result === 'object' ? result : {}), path: outputPath, qa, review, sourceRevision: snapshot.revision };
       }
       case 'render-template': {
@@ -424,6 +432,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
           onProgress: (n) => { void updateProgress(job, n, '逐帧渲染'); } });
       }
       case 'produce': {
+        if (project.production) throw new Error('分镜项目需按已确认的方案分阶段制作');
         const startingClips = JSON.stringify(project.clips);
         const steps = [];
         const invoke = async (type, inputs, progress) => {
@@ -652,6 +661,51 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
           return structuredClone(project);
         }
         case 'project_get': return structuredClone(store.project(args.projectId));
+        case 'production_workflow': {
+          const project = store.project(args.projectId);
+          const board = p => readProductionBoard(p, store.state.jobs, store.state.settings.quality ?? 'draft');
+          if (args.action === 'get') return board(project);
+          if (!['save-plan', 'assemble'].includes(args.action)) throw new Error('未知制作流程操作');
+          if (!Number.isInteger(args.revision)) throw new Error('制作流程写入需要当前项目修订号 revision');
+          if (args.action === 'save-plan') {
+            const shots = prepareShotPlan(project, args.shots);
+            const updated = await store.updateProject(project.id, p => {
+              const previous = planFingerprint(p);
+              p.production = { ...p.production, shots };
+              if (previous !== planFingerprint(p)) {
+                delete p.production.planApproval;
+                delete p.production.deliveryApproval;
+                delete p.production.assembledPlan;
+              }
+            }, args.revision);
+            return board(updated);
+          }
+          const { clips, beatSheet } = assembleShotPlan(project);
+          const updated = await store.updateProject(project.id, p => {
+            p.history.push({ revision: p.revision, clips: p.clips, beatSheet: p.beatSheet, at: new Date().toISOString() });
+            p.clips = clips;
+            p.beatSheet = beatSheet;
+            delete p.captions;
+            delete p.captionSource;
+            p.production.assembledPlan = planFingerprint(p);
+          }, args.revision);
+          return board(updated);
+        }
+        case 'production_review': {
+          const project = store.project(args.projectId);
+          if (!Number.isInteger(args.revision) || args.revision !== project.revision) throw new Error('项目已被其他操作修改，请刷新后重试');
+          const approval = await reviewProduction(project, args, store.state.jobs, store.state.settings.quality ?? 'draft');
+          if (closed) throw new Error('EAC 服务已关闭');
+          if (args.stage === 'delivery' && approval.signature !== renderFingerprint(store.project(project.id), store.state.settings.quality)) {
+            throw new Error('审片期间画质或剪辑已变化，请重新渲染并审查');
+          }
+          if (args.stage === 'delivery' && store.state.jobs.some(job => job.projectId === project.id
+            && ['queued', 'running'].includes(job.status))) throw new Error('制作任务仍在进行，请结束后重新审片');
+          const updated = await store.updateProject(project.id, p => {
+            p.production[args.stage === 'plan' ? 'planApproval' : 'deliveryApproval'] = approval;
+          }, args.revision);
+          return readProductionBoard(updated, store.state.jobs, store.state.settings.quality ?? 'draft');
+        }
         case 'asset_import': {
           const hasPath = args.path !== undefined;
           const hasTemplate = args.templateId !== undefined;
@@ -700,7 +754,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
               clipIds.add(clip.id);
             }
             if (clip.track !== undefined && !Number.isInteger(clip.track)) throw new Error('轨道 track 必须是整数');
-            if (clip.motion !== undefined && clip.motion !== null) validateMotion(clip.motion);
+            validateClipMotion(clip.motion);
             if (clip.windows !== undefined && clip.windows !== null) validateWindows(clip.windows);
           }
           if (args.clips.some((clip) => clip.grading !== undefined || clip.windows !== undefined) || args.look !== undefined) {
@@ -781,8 +835,10 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
         }
         case 'job_submit': {
           if (typeof maintenanceMode === 'function' ? maintenanceMode() : maintenanceMode) throw new Error('插件正在更新或重载，完成维护后才能提交制作任务');
-          store.project(args.projectId);
+          const project = store.project(args.projectId);
           if (!jobTypes.has(args.type)) throw new Error('未知任务类型');
+          if (args.type === 'render') requireProductionTimeline(project);
+          if (args.type === 'produce' && project.production) throw new Error('分镜项目请按已确认的方案生成时间线，再分别提交旁白、配乐与渲染任务');
           if (store.state.jobs.filter((j) => ['queued', 'running'].includes(j.status)).length >= 30) throw new Error('任务队列已满');
           const job = { id: randomUUID(), projectId: args.projectId, type: args.type, params: structuredClone(args.params || {}), status: 'queued', progress: 0, createdAt: new Date().toISOString() };
           store.state.jobs.unshift(job);
