@@ -254,6 +254,38 @@ Raw logs: ci-repair-remote-{windows,macos}-job.log, ci-repair-node22-full.log,
 ci-repair-file-url-red.log (passed, not a red case), ci-repair-normalized-casing-red.log,
 and ci-repair-shortpaths-focused.log under artifacts/architecture/.
 
+### Job-progress request synchronization (2026-12-06)
+
+The user authorized replacing the agent identities in all 23 PR commits with
+GitHub account dtyg123 and its noreply address. Every original commit tree, message
+and author/committer timestamp was preserved. GitHub confirmed all 23 author and
+committer associations; the metadata-only new head was 3c3b0cd (old faaa193).
+
+Identity-triggered run 47539764538 completed with Windows **571 total / 558 passed /
+0 failed / 13 skipped**, and macOS **571 total / 547 passed / 2 failed / 22 skipped**.
+The macOS failures are one job-progress refresh subtest and its parent. At
+production-board-ui.test.mjs:350, the test asserted reads > before immediately
+after setting job props and observing aria-busy=false. That can observe the
+previous idle state before the new React effect has issued its production GET.
+The prior run's full pass remains valid only for that prior run.
+
+The four existing job status/progress/stage transitions now register a response
+waiter before setting props, await their production GET response, then retain the
+idle and increased-read assertions. Draft preservation remains checked. No app
+logic, polling policy, timeout, skip or retry was added or changed.
+
+Raw evidence: identity-ci-{windows,macos}-job.log, commit-identity-rewrite.json,
+job-refresh-ci-{npm-ci,build,architecture,focused,full}.log under ignored
+artifacts/architecture/. The identity receipt includes all 23 old/new SHA pairs,
+per-commit tree/message/date checks, a local backup ref and GitHub account matching.
+Executed local validation: npm ci and build passed; architecture stayed at
+87 modules / 459 imports / zero cycles or violations. Node 22.23.5 focused
+production UI/workflow checks passed **18/18, zero skips**. Node 26.7.0 npm test
+passed **571 total / 558 passed / 0 failed / 13 skipped / 0 cancelled**.
+Only the test and this progress record changed. Repository identity is the
+user-confirmed account/noreply address; the new commit and remote acceptance
+are recorded separately in the verification JSON and PR.
+
 ## Retained failures and diagnostic limits
 
 - **A28, unresolved:** first closing Node 22 failed two-slide captureScreenshot without a format label;

@@ -347,7 +347,15 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
         { id: 'voice-one', status: 'running', progress: 20, stage: '准备' },
         { id: 'voice-one', status: 'running', progress: 20, stage: '合成' },
         { id: 'voice-one', status: 'completed', progress: 100, stage: '完成' },
-      ]) { const before = reads; await setProps(page, { jobs: [job] }); await ready(page); assert.ok(reads > before); }
+      ]) {
+        const before = reads;
+        const refreshed = page.waitForResponse(response => response.request().method() === 'GET'
+          && new URL(response.url()).pathname === `/api/projects/${project.id}/production`);
+        await setProps(page, { jobs: [job] });
+        await refreshed;
+        await ready(page);
+        assert.ok(reads > before);
+      }
       assert.equal(await description(page).inputValue(), '状态变化时保留');
       await setProps(page, { connected: false });
       assert.equal(await description(page).isDisabled(), true);
