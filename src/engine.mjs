@@ -15,6 +15,7 @@ import { motionSkills, readMotionLibraryItem } from './motion-libraries.mjs';
 import { readShotcraftLibraryItem, resolveShotcraftPath, shotcraftLibraryInfo } from './shotcraft-library.mjs';
 import { productionInstructions } from './tools.mjs';
 import { localVoiceCapability } from './local-voice.mjs';
+import { validateClipMotion } from './clip-motion.mjs';
 
 const jobTypes = new Set(['record-browser', 'record-desktop', 'analyze', 'beats', 'transcribe', 'rough-cut', 'captions', 'voice', 'compose', 'render', 'render-template', 'produce', 'grade-preview', 'scopes', 'stock-download', 'export']);
 const finite = (n, fallback, min, max) => {
@@ -22,12 +23,7 @@ const finite = (n, fallback, min, max) => {
   if (!Number.isFinite(value) || value < min || value > max) throw new Error(`数值必须在 ${min} 与 ${max} 之间`);
   return value;
 };
-const MOTION_TYPES = new Set(['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down']);
 const WINDOW_SHAPES = new Set(['circle', 'rect', 'linear']);
-function validateMotion(motion) {
-  if (!MOTION_TYPES.has(motion?.type)) throw new Error(`运镜类型无效：${motion?.type}；可用：zoom-in、zoom-out、pan-left、pan-right、pan-up、pan-down`);
-  finite(motion.amount ?? 0.12, 0.12, 0, 0.5);
-}
 function validateWindows(windows) {
   if (!Array.isArray(windows) || windows.length > 4) throw new Error('蒙版窗口最多 4 个');
   for (const win of windows) {
@@ -701,7 +697,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
               clipIds.add(clip.id);
             }
             if (clip.track !== undefined && !Number.isInteger(clip.track)) throw new Error('轨道 track 必须是整数');
-            if (clip.motion !== undefined && clip.motion !== null) validateMotion(clip.motion);
+            validateClipMotion(clip.motion);
             if (clip.windows !== undefined && clip.windows !== null) validateWindows(clip.windows);
           }
           if (args.clips.some((clip) => clip.grading !== undefined || clip.windows !== undefined) || args.look !== undefined) {

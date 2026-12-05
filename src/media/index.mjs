@@ -9,6 +9,7 @@ import { setImmediate as yieldTask } from 'node:timers/promises';
 import { createCaptionScript } from './captions.mjs';
 import { localVoiceConfiguration, MAMBO_VOICE_ID } from '../local-voice.mjs';
 import { describeGrading, mergeGrading, normalizeGrading, writeCubeLut } from './grading.mjs';
+import { validateClipMotion } from '../clip-motion.mjs';
 
 export { remapTranscriptToTimeline } from './captions.mjs';
 export { run as runMediaProcess };
@@ -522,7 +523,6 @@ export async function composeMusic({ outputPath, duration, bpm = 112, seed = 1, 
   }
 }
 
-const MOTION_TYPES = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down'];
 const WINDOW_SHAPES = ['circle', 'rect', 'linear'];
 
 // Structured per-clip objects (motion, power windows) report in Chinese like the grading module;
@@ -533,17 +533,6 @@ function field(value, name, min, max, fallback) {
     throw new TypeError(`${name} 必须是 ${min} 到 ${max} 之间的有限数字`);
   }
   return result;
-}
-
-function validateMotion(motion, index) {
-  if (motion === undefined || motion === null) return null;
-  if (typeof motion !== 'object' || Array.isArray(motion)) {
-    throw new TypeError(`片段 ${index} 的 motion 必须是对象或 null`);
-  }
-  if (!MOTION_TYPES.includes(motion.type)) {
-    throw new TypeError(`片段 ${index} 的 motion.type 必须是 ${MOTION_TYPES.join('、')} 之一`);
-  }
-  return { type: motion.type, amount: field(motion.amount, `片段 ${index} 的 motion.amount`, 0, 0.5, 0.12) };
 }
 
 function validateWindows(windows, index) {
@@ -686,7 +675,7 @@ function validateProject(project) {
       track: integer(clip.track, 'clip.track', 0, 127, 0), index,
       grading: clip.grading ?? null,
       speed: number(clip.speed, 'clip.speed', 0.25, 4, 1),
-      motion: validateMotion(clip.motion, index),
+      motion: validateClipMotion(clip.motion, index),
       windows: validateWindows(clip.windows, index),
       inputLut: validateExternalLut(clip.inputLut, index, 'inputLut'),
       lut: validateExternalLut(clip.lut, index),

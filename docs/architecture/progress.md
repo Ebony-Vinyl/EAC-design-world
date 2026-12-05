@@ -28,6 +28,7 @@
 | 2b. Timeline draft and speed-aware head trim | Complete | New cases first 1 passed / 5 failed, then all 14 export/UI tests passed on Node 22; build/architecture passed; independent review plus 57 assertions; ADR-006 |
 | 2c. Maintenance settings and feed wiring | Complete | Seven new entry regressions failed first, then 11/11 passed; implementation focused 70 passed / 5 skipped; integrated 38 passed / 5 skipped; independent failure/timer review; ADR-007 |
 | 2d. Shared HTTP/browser preview policy | Complete | Private CSP removed; implementation 39 passed / 2 optional skips; independent Edge old/new failure proof plus 13 passed / 1 skip; ADR-008 |
+| 2e. Shared clip-motion contract | Complete | Save/render regression failed first; combined professional/provider/render-motion 49 passed; independent 118-case old-renderer equivalence review; ADR-009 |
 | 2. Consolidate proven duplicate business/infrastructure logic | Planned | Verify callers, establish regression cases, migrate and delete replacements |
 | 3. Independent review and three fresh-session planning trials | Planned | Use recent real requests; check chosen standard and forbidden alternatives |
 | 4. Final regression, before/after and remaining task review | Planned | Commit each effective batch separately; report only verified results |

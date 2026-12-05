@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
+import { renderTimeline } from '../src/media/index.mjs';
 
 const cube = 'LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n';
 async function setup(fn, source = 'testsrc2=s=160x90:r=12:d=2') {
@@ -54,6 +55,31 @@ test('timeline rejects duplicate clip IDs and fractional tracks before saving', 
     [{ ...planned.clips[0], track: 0.5 }],
   ]) await assert.rejects(engine.handle('timeline_update', { projectId: planned.id, revision: planned.revision, clips }), /ID|轨道|track/);
   assert.equal((await engine.handle('project_get', { projectId: planned.id })).revision, planned.revision);
+}));
+
+test('saved motion values obey the renderer contract without changing rejected projects', () => setup(async ({ engine, dir, planned }) => {
+  const before = await readFile(join(dir, 'state.json'), 'utf8');
+  for (const amount of ['0.2', null, false, true, NaN, Infinity, -0.01, 0.51]) {
+    const clips = [{ ...planned.clips[0], motion: { type: 'zoom-in', amount } }];
+    await assert.rejects(engine.handle('timeline_update', { projectId: planned.id, revision: planned.revision, clips }), /motion|运镜/);
+    await assert.rejects(renderTimeline({ project: { ...planned, clips }, outputPath: join(dir, 'invalid.mp4') }), /motion/);
+    assert.deepEqual(await engine.handle('project_get', { projectId: planned.id }), planned);
+    assert.equal(await readFile(join(dir, 'state.json'), 'utf8'), before);
+  }
+  let current = planned;
+  for (const type of ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down']) {
+    for (const amount of [undefined, 0, 0.2, 0.5]) {
+      const motion = amount === undefined ? { type } : { type, amount };
+      current = await engine.handle('timeline_update', { projectId: current.id, revision: current.revision,
+        clips: [{ ...current.clips[0], motion }] });
+      assert.deepEqual(current.clips[0].motion, motion);
+    }
+  }
+  for (const motion of [null, { type: 'zoom-in', amount: 0.2, note: 'preserve metadata' }]) {
+    current = await engine.handle('timeline_update', { projectId: current.id, revision: current.revision,
+      clips: [{ ...current.clips[0], motion }] });
+    assert.deepEqual(current.clips[0].motion, motion);
+  }
 }));
 
 test('timeline rejects invalid window geometry without advancing the revision', () => setup(async ({ engine, planned }) => {

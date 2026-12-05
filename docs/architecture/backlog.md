@@ -20,7 +20,7 @@ the old implementation has gone, checks pass, and the result is independently re
 | A13 | P2 / investigate separately | Remote/local updater transactions repeat lock/backup/install/rollback flow | Keep remote manifest recheck timing, signed versus trusted-local distinction and recovery receipts; avoid nested locks |
 | A14 | P1 / unconfirmed | Two dead-lock reclaimers may remove a newly claimed lock | First establish controlled multi-process reproduction; do not rewrite lock ownership based on static suspicion |
 | A15 | P2 / planned | Some smoke/verification browser discovery differs from production helper | Inspect each intended browser contract before migration; no blanket replacement |
-| A16 | P1 / in progress | Engine motion amount coercion accepts values rejected during rendering | One pure rule shared by save/render; preserve other scalar and persisted default behavior; B11 |
+| A16 | P1 / done | Engine motion amount coercion accepted values rejected during rendering | One pure clip-motion rule; old private validators/type tables deleted; rejected saves preserve memory/disk; independent 118-case review; ADR-009 |
 | A17 | P1 / in progress | Historical revision type follows current artifact; long session keys drift | Infer kind from immutable revision path; one session normalization; preserve old manifests; B12/B19 |
 | A18 | P1 / in progress | Host reuse ignores an explicitly configured data root | Reuse existing identity verification; preserve default unconfigured reuse and remote ownership; B13 |
 | A19 | P1 / bounded follow-up | Admitted async engine writes can outlive close and lock release | First add actual lock/write ordering regression; drain admitted writes before flush/release; B14 |

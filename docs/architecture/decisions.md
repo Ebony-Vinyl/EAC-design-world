@@ -158,3 +158,24 @@
 - Compatibility: previews relying on another local port must serve assets through
   the current service. Real optional motion bundles were absent; a fixture covers
   assetBase. Form restrictions were inspected, not exercised by a submitted form.
+
+## ADR-009 — One pure clip-motion contract below engine and renderer
+
+- Date: 2026-12-05
+- Status: accepted after independent contract review
+- Context: engine's coercing finite check accepted string/null/boolean amounts but
+  persisted them unchanged; the renderer's strict numeric validation rejected them.
+- Decision: extract the existing renderer rule into dependency-free clip-motion.mjs.
+  Engine and media both use it. Delete both private motion validators and type
+  tables. Engine still preserves the caller's object, absent defaults and metadata;
+  renderer still consumes the normalized type/amount. Other fields are unchanged.
+- Alternatives rejected: two strict validators retain drift; importing media just
+  to validate eagerly loads an unrelated execution layer; coercing persisted input
+  silently changes the renderer contract. No migration of existing invalid data.
+- Evidence: save rejection test failed before the fix; combined professional,
+  provider and render-motion run passed 49 tests. Rejected projects and disk bytes
+  remain unchanged; all six motion types and legal amount boundaries save. Review
+  compared 118 cases against the actual old renderer with matching results/errors.
+- Compatibility: legal history remains intact. Previously persisted invalid
+  amounts are still invalid at render and now rejected earlier when saving. Engine
+  validation error type/text changes to the shared rule; renderer diagnostics stay.

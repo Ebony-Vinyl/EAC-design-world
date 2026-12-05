@@ -67,7 +67,7 @@ libraries are outside the first-party cycle graph.
 | B08 | Maintenance entry ignores the injected announcement-feed fetch implementation | Entry-level refresh, coalescing, disk cache and failed refresh preservation | Fixed; independently reviewed |
 | B09 | Template encoder duplicates media runner and has no encoding deadline | Private spawn/once compared with runMediaProcess | Implementation in progress |
 | B10 | Review-sheet failure/cancellation can overwrite an existing final output | Direct ffmpeg -y publication; add staged-output failure/cancel tests | Implementation in progress |
-| B11 | Engine accepts coerced motion amounts that the renderer rejects | Original-function audit; string/null/boolean amount accepted before strict renderer | Implementation under independent review |
+| B11 | Engine accepts coerced motion amounts that the renderer rejects | Save/render contract regression, rejected state/disk unchanged; 118 old/new renderer comparisons in review | Fixed; independently reviewed |
 | B12 | Historical artifact reads return the current artifact kind after a cross-type save | Original DesignStore reproduction: SVG r1 content labelled HTML after r2 | Implementation in progress |
 | B13 | Harness host ignores explicitly configured dataDir when reusing a service | Dependency-injected activate accepted another data root after health-only request | Implementation in progress |
 | B14 | Engine operation admitted before close can write after its data lock is released | Original engine functions with deferred template resolution and mocked I/O | Open; admission/drain protocol required |
