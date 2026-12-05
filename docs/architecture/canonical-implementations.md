@@ -14,7 +14,7 @@ domain concepts or transport adapters must share one implementation.
 | AI tool names and schemas | `src/tools.mjs` | Share definitions across native and MCP adapters; engine implements behavior |
 | HTTP endpoint/method/status policy | `src/server.mjs` | Keep authorization/origin/preview policy at this boundary |
 | Standalone UI HTTP calls | `ui/api.js` | UI uses its existing API helper; do not introduce a second fetch wrapper |
-| Browser discovery and launch flags | `src/browser.mjs` | Reuse platform discovery; do not hard-code a C-drive browser |
+| Browser discovery and launch flags | `src/browser.mjs` | Runtime authority; reuse platform discovery, never hard-code a C-drive browser; legacy developer-script drift is tracked in A15 and is not an alternative standard for new code |
 | Media execution | `src/media/index.mjs`: `runMediaProcess` and documented media operations | Template/review callers reuse this runner; preserve argument arrays, abort, wait-for-close and explicit deadlines; format-specific capture/QA remains with each operation |
 | Existing media input/output identity | `src/media/index.mjs`: `outputAliasesInput` | Timeline and review share BigInt dev/ino comparison before probing/staging/encoding; only ENOENT is absence; caller path validation, diagnostics and cancellation stay local; this is a startup check, not protection against later external link replacement |
 | Review-sheet publication | `src/media/review.mjs`: `createReviewSheet` | Check existing input/output physical identity with BigInt dev/ino; stage in output directory, probe/decode, check abort, rename and clean up; publication is not a rollback transaction |

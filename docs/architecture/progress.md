@@ -41,7 +41,7 @@
 | 2l. Generation-aware cancellation-test ancestry | Complete | One deterministic red case then identity and original real browser-cancel checks passed 3/3; independent review accepted after 133 memory checks and CIM serialization sampling; production unchanged; ADR-016 |
 | 2. Consolidate proven duplicate business/infrastructure logic | Complete for bounded batches | Callers migrated and replaced implementations deleted in 2a–2k; remaining transaction/product work explicitly scoped in backlog |
 | 3. Independent review and three fresh-session planning trials | Complete for this pass | Three new planning sessions and four actual rejection probes complete; product, CI, report and test-infrastructure reviews accepted; platform/transaction limits explicit |
-| 4. Final regression, before/after and remaining task review | In progress | Post-B22 runs retained; A30 accepted after red/green and independent checks; final uninstrumented full suites next, without claiming prior capture issues fixed |
+| 4. Final regression, before/after and remaining task review | Evidence complete; Node 22 acceptance not passed | Latest uninstrumented local suite 529/516 passed/0 failed/13 skipped; Node 22 529/515 passed/1 PNG failure/13 skipped; A30 passes, A28/B21 remain open; complete comparison and task pool retained |
 
 ## Deliverable index
 
@@ -53,6 +53,30 @@
 - [Decisions and compatibility evidence](decisions.md); [remaining task pool](backlog.md).
 
 ## Final integration evidence
+
+The latest complete runs used committed source/tests at `7d3da94`, sequentially,
+without a preload or screenshot instrumentation. Final delivery edits are docs-only.
+
+| Command / runtime | Actual outcome | Raw local evidence under artifacts/architecture |
+| --- | --- | --- |
+| `npx --yes --package=node@22.23.5 -- node --test --test-concurrency=1 tests/*.test.mjs` | 529 tests; 515 passed, 1 failed, 13 skipped, 0 cancelled; 160.87 seconds; exit 1 | verified-node22-tests.log / verified-node22-result.json |
+| `npm test`; Node v26.7.0, concurrency 2 | 529 tests; 516 passed, 0 failed, 13 skipped, 0 cancelled; 80.95 seconds; exit 0 | verified-npm-tests.log / verified-npm-result.json |
+
+The sole final Node 22 failure is PNG export returning
+`Protocol error (Page.captureScreenshot): Unable to capture screenshot`, not A30
+or a new claimed process leak. Both new
+ancestry cases and the real browser-cancellation case passed in that full run.
+The exporter and browser source remain unchanged from baseline; this is not proof
+that the failure is harmless or repaired. A28 stays open. B21's earlier one-frame
+capture also remains open despite passing this time. No further repeat-until-pass
+run or unvalidated production workaround was made.
+
+Compared with the same-runtime/concurrency baseline, the local suite adds 109 tests
+with the same 13 skips. Those skips still cover macOS-only voice/capture (3), real
+Harness/client dependencies (5), legal optional motion bundles (2), and local ASR (3).
+Full-suite failure evidence from every earlier attempt is retained below and in
+the ignored raw logs. These are verified local outcomes, not macOS/DSH/release
+acceptance or a claim that all product findings are fixed.
 
 - After B22's shared identity change, production build and architecture checks
   passed again: 83 modules, 440 imports, 0 cycles, 0 violations. Node 22.23.5
@@ -171,6 +195,7 @@ checks. The last documentation batch records cross-batch evidence and limits.
 | `2d9d29c` | Independently checked comparisons, ownership inventory and fresh Agent trials |
 | `b3c534e` | Capture/export assertion context and retained unresolved diagnosis evidence |
 | `a269762` | Shared physical source identity, timeline input protection and 19 regressions |
+| `7d3da94` | PID-generation-aware test ancestry, deterministic regressions and native cancellation proof |
 
 ## Operating loop
 
