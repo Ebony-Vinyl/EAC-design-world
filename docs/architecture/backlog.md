@@ -40,6 +40,8 @@ the old implementation has gone, checks pass, and the result is independently re
 | A33 | P1 / repaired; remote acceptance tracked in progress.md | CI macOS guardrails compared /var fixture roots with /private/var paths; Windows templates and file URLs retained directory/8.3 aliases | Normalize scanner roots and existing targets plus template asset roots; retain resolver spelling and missing-import errors; compare both physical installation roots; alias/cycle/escape/cleanup regressions; ADR-019 |
 | A34 | P1 / repaired; verification in progress.md | CI Windows desktop cancellation left the Chocolatey-launched encoder holding pipes after its launcher was killed | Shared runner terminates Windows launcher trees; native-launcher regression retains the five-second assertion and checks descendant exit; no CI skip or deadline increase; ADR-019 |
 
+| A35 | P1 / implemented; acceptance in progress.md | Native editable motion needed layers/canvas/inspector/keyframe timeline and shared AI/manual revisions | Independent EAC document/UI using existing DesignStore and queue; pinned MP4/QA/cancel, native/HTTP/remote/MCP contracts, draft isolation and cross-platform canonical source tests; no arbitrary HTML/project import, embedded AV tracks, cloud gateway or running DSH acceptance claim; ADR-020 |
+
 ## Requires confirmation
 
 The proposed A22 human-selection-wins behavior needs a product decision because it

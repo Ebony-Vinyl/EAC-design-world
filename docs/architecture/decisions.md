@@ -186,3 +186,52 @@ transcripts remain in Git at `830003b`; this file keeps decisions and their limi
   Chocolatey installation paths. A native command launcher reproduces inherited-pipe retention; a Node launcher
   did not reproduce it and is not used as evidence of the failure.
 - Red-to-green regressions and CI scope are recorded in [progress](progress.md); historical A28/A29/A32 remain distinct.
+
+## ADR-020 — Editable motion reuses design revisions and the render queue
+
+- Reference OpenMotion's public studio/workspace behavior at the pinned SHA in
+  [motion-editor.md](motion-editor.md), and independently implement the layer,
+  canvas, property and keyframe timeline workflow. Import no upstream source,
+  assets, libraries, runtime, model gateway or dependencies.
+- Keep motion documents in DesignStore's immutable HTML revisions, separate from
+  video projects. The existing engine owns validated saves and revision conflicts;
+  the editor owns unsaved drafts, undo/redo and save-time mutation locks.
+- Approve only the dependency-free `motion-composition.mjs` as a shared browser
+  document/animation rule. The Node engine alone serializes its standalone HTML;
+  frontend minification cannot rewrite embedded runtime function identities.
+- Pin artifact ID and revision before admitting `render-motion` to the existing
+  queue. Regenerate trusted HTML from the saved model and reuse template capture,
+  staged FFmpeg publication, cancellation, determinism and technical QA.
+- Reject implicit conversion or replacement of ordinary/custom HTML, a second
+  scheduler/database, external image URLs and claims of full OpenMotion format or
+  provider parity. Existing source, video/audio and production workflows remain.
+- Actual validation, retained failures and target-host limitations are in progress.
+
+## ADR-021 — Left navigation and video editing reuse host panels and project timelines
+
+- The motion workbench belongs in DSH's left global navigation, beside Plugins and
+  Automations. Register `sidebar.panellist` and a matching keyed `main` panel;
+  remove the superseded right-sidebar motion tab. Keep the session-bound preview
+  canvas unchanged, and direct the composer shortcut to the same global panel.
+- Expose video editing within that workbench through the existing TimelineEditor,
+  video Store and render queue. Do not add video streams to the self-contained
+  motion document or introduce a second timeline model, scheduler or database.
+- Keep uploaded media under engine ownership, stream/cap input, probe before
+  admission and remove failed uploads. Preserve colliding names in separate
+  directories and use physical paths when checking publication ownership.
+- Source media remains untouched. Split clips using source-time offsets at speed;
+  retain browser drafts, explicit save revisions, clip undo/redo and export locks.
+  Requested render revisions reject if superseded before execution.
+- Numeric and pointer edits cannot place two clips over each other on the same
+  UI track. Moves find a free gap; trims stop at neighbours and source limits.
+  Display legacy same-track stacks on separate lanes, retaining existing engine,
+  renderer and NLE contracts instead of rewriting saved projects on load.
+  A shared ruler and draggable playhead seek actual decoded media; retain the
+  last picture at the end, frame-step keyboard access and save-time locks.
+- Reuse production approval checks, cancellable FFmpeg execution, review sheets
+  and technical QA. Browser cuts/audio preview does not claim final LUT, grading,
+  caption or mix fidelity. Motion exports can be referenced as video sources while
+  retaining their original editable motion document.
+- Reject copying the reference project's source, embedding its runtime, silently
+  converting existing HTML, and treating a fixture result as actual host acceptance.
+  Validation and retained failures are recorded in progress.

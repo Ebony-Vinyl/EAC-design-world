@@ -1,10 +1,11 @@
 export async function api(path, options = {}) {
   const { signal, ...rest } = options;
+  const binary = rest.body instanceof Blob;
   const response = await fetch(`/api${path}`, {
     ...rest,
     signal: signal || AbortSignal.timeout(20000),
-    headers: { 'Content-Type': 'application/json', ...rest.headers },
-    ...(rest.body !== undefined ? { body: JSON.stringify(rest.body) } : {}),
+    headers: { 'Content-Type': binary ? 'application/octet-stream' : 'application/json', ...rest.headers },
+    ...(rest.body !== undefined ? { body: binary ? rest.body : JSON.stringify(rest.body) } : {}),
   });
   const text = await response.text();
   let data;
@@ -47,6 +48,7 @@ export function resultWarnings(result) {
 }
 
 export const jobNames = {
+  'render-motion': '动效合成导出',
   'record-browser': '网页录制', render: '项目渲染', compose: '原创配乐',
   voice: '旁白生成', analyze: '素材分析', 'render-template': '模板渲染',
   produce: '一键制作', 'record-desktop': '桌面录制', beats: '节拍分析',

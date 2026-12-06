@@ -42,6 +42,12 @@ export function mcpRoute(name, args = {}) {
     library_list: () => ['POST', '/api/tools/library_list', args],
     design_project_create: () => ['POST', '/api/design/projects', args],
     design_artifact_save: () => ['POST', '/api/design/artifacts', args],
+    motion_composition: () => {
+      const motion = `/api/design/projects/${encodeURIComponent(args.projectId)}/motion`;
+      if (args.action === 'save') return ['POST', motion, args];
+      if (args.action === 'read') return ['GET', `${motion}/${encodeURIComponent(args.artifactId)}${args.revision === undefined ? '' : `?revision=${encodeURIComponent(args.revision)}`}`];
+      throw new Error('action 必须为 read 或 save');
+    },
     design_state: () => ['GET', `/api/design/state${args.sessionId ? `?sessionId=${encodeURIComponent(args.sessionId)}` : ''}`]
   };
   const route = routes[name];

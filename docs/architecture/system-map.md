@@ -15,6 +15,8 @@ flowchart TD
   Engine --> Media[Media execution / external processes]
   Engine --> Catalog[Template and source-library indexes]
   Engine --> Motion[Pure clip-motion contract]
+  Engine --> Composition[Pure editable-motion document]
+  UI --> Composition
   Media --> Motion
   HTTP --> Maintenance[Maintenance / signed updates]
   HTTP --> Policy[Shared preview policy]
@@ -54,6 +56,9 @@ flowchart TD
 - Shared pure rules sit below consumers: paths, clip-motion and preview policy do
   not acquire catalog/engine/framework dependencies. Preview policy is browser-safe;
   clip-motion is currently a Node-side rule and is not an approved UI import.
+  `motion-composition.mjs` is the separately approved dependency-free document
+  validator/sampler for native editable motion. Its HTML serializer runs in the
+  engine; motion design revisions remain separate from video project timelines.
 - Known limits: admitted engine writes can outlive close (B14), failed Store saves
   can leave changed memory (B15), orphan revision recovery needs a protocol (B16),
   and background music assignment needs an ownership decision (B17). Atomic file
@@ -83,8 +88,9 @@ Enforced boundaries:
 3. Only the engine, HTTP server and template renderer in `src` consume the catalog
    aggregate. Installation-path callers use `src/paths.mjs`.
 4. Browser application code cannot import Node builtins or backend modules.
-   `ui/verify.mjs` is explicitly a Node runner. The shared preview policy and bridge
-   are allowed in browser code and cannot gain infrastructure dependencies.
+   `ui/verify.mjs` is explicitly a Node runner. The shared preview policy, bridge
+   and native motion document are allowed in browser code and cannot gain
+   infrastructure dependencies.
 5. Changes to a shared-module boundary require updating the authoritative rule and
    its negative test, not a local exemption at the new caller.
 

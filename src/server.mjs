@@ -20,6 +20,7 @@ const mime = {
   '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4',
   '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.flac': 'audio/flac',
+  '.mov': 'video/quicktime', '.m4v': 'video/mp4', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.aac': 'audio/aac', '.bmp': 'image/bmp',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.glb': 'model/gltf-binary',
   '.hdr': 'application/octet-stream', '.exr': 'application/octet-stream',
   '.md': 'text/markdown; charset=utf-8', '.markdown': 'text/markdown; charset=utf-8',
@@ -180,6 +181,12 @@ export async function startServer({ engine: suppliedEngine, port = Number(proces
         if (url.pathname === '/api/design/projects' && request.method === 'POST') return json(response, 201, await engine.handle('design_project_create', await body(request)));
         if (url.pathname === '/api/design/artifacts' && request.method === 'POST') return json(response, 201, await engine.handle('design_artifact_save', await body(request)));
         if (url.pathname === '/api/design/state' && request.method === 'GET') return json(response, 200, await engine.handle('design_state', { sessionId: url.searchParams.get('sessionId') ?? undefined }));
+        const motionMatch = /^\/api\/design\/projects\/([^/]+)\/motion(?:\/([^/]+))?$/.exec(url.pathname);
+        if (motionMatch && request.method === 'POST' && !motionMatch[2]) return json(response, 201,
+          await engine.handle('motion_composition', { ...await body(request), action: 'save', projectId: decodeURIComponent(motionMatch[1]) }));
+        if (motionMatch && request.method === 'GET' && motionMatch[2]) return json(response, 200,
+          await engine.handle('motion_composition', { action: 'read', projectId: decodeURIComponent(motionMatch[1]), artifactId: decodeURIComponent(motionMatch[2]),
+            ...(url.searchParams.has('revision') ? { revision: Number(url.searchParams.get('revision')) } : {}) }));
         const designExportMatch = /^\/api\/design\/artifacts\/([^/]+)\/export\/(pdf|pptx|png)$/.exec(url.pathname);
         if (designExportMatch && ['POST', 'GET'].includes(request.method)) {
           const id = decodeURIComponent(designExportMatch[1]);
@@ -239,6 +246,12 @@ export async function startServer({ engine: suppliedEngine, port = Number(proces
             { ...await body(request), projectId }));
         }
         if (url.pathname === '/api/stock/search' && request.method === 'POST') return json(response, 200, await engine.handle('stock_search', await body(request)));
+        const uploadMatch = /^\/api\/projects\/([^/]+)\/assets\/upload$/.exec(url.pathname);
+        if (uploadMatch) {
+          if (request.method !== 'POST') return json(response, 405, { error: '请求方法不支持' });
+          if (request.headers['content-type'] !== 'application/octet-stream') return json(response, 415, { error: '上传素材必须使用 application/octet-stream' });
+          return json(response, 201, await engine.importUpload(decodeURIComponent(uploadMatch[1]), url.searchParams.get('name'), request));
+        }
         const projectMatch = /^\/api\/projects\/([^/]+)(?:\/(assets|plan|timeline|color))?$/.exec(url.pathname);
         if (projectMatch) {
           const projectId = decodeURIComponent(projectMatch[1]);

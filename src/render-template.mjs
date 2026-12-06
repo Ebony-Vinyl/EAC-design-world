@@ -8,6 +8,7 @@ import { ROOT } from './paths.mjs';
 import { resolveTemplate } from './catalog.mjs';
 import { qualityCheck, runMediaProcess } from './media/index.mjs';
 import { chromium } from 'playwright';
+import { validateMotionComposition } from './motion-composition.mjs';
 
 const within = (root, file) => { const rel = relative(root, file); return !rel.startsWith('..') && !isAbsolute(rel); };
 const motionAssetRoots = ['vendor/onetake/lib', 'vendor/motion-web', 'vendor/eac-motion'];
@@ -33,11 +34,13 @@ async function assetServer(root, entry) {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   return server;
 }
-export async function renderTemplate({ templateId, htmlPath, outputPath, duration, fps, scale = 1, audioPath, signal, onProgress }) {
+export async function renderTemplate({ templateId, htmlPath, outputPath, duration, fps, scale = 1, audioPath, signal, onProgress, nativeComposition }) {
   signal?.throwIfAborted();
   outputPath = resolve(outputPath);
   if (extname(outputPath).toLowerCase() !== '.mp4') throw new Error('模板输出必须是 MP4 文件');
-  const template = await resolveTemplate(templateId);
+  const native = nativeComposition === undefined ? null : validateMotionComposition(nativeComposition);
+  const template = native ? { id: 'eac-motion', source: 'eac', width: native.width, height: native.height, duration: native.duration } : await resolveTemplate(templateId);
+  if (native && !htmlPath) throw new Error('原生动效渲染需要已保存的 HTML');
   if (template.previewMode === 'interactive' && htmlPath && resolve(ROOT, htmlPath) === resolve(ROOT, template.entry)) {
     throw new Error(`模板 ${template.id} 是原始实时交互页面；请用 record-browser 录制，或将定制合成另存为支持 __seek(t) 的 htmlPath`);
   }
@@ -194,7 +197,7 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
       signal?.throwIfAborted();
       await rename(stagedOutput, outputPath);
       qa.path = outputPath;
-      const report = { path: outputPath, templateId, source, duration: seconds, fps: rate, deterministic, exactPixels, pixelCheck, missingAssets: [...missing],
+      const report = { path: outputPath, templateId: native ? template.id : templateId, source, duration: seconds, fps: rate, deterministic, exactPixels, pixelCheck, missingAssets: [...missing],
         referencePreview: !htmlPath, qa, productionReady: qa.ok && missing.size === 0,
         warning: !htmlPath ? '此输出是原模板示例预览；用户成片须定制内容后提交 htmlPath。' : undefined };
       await writeFile(join(dirname(outputPath), 'template-report.json'), JSON.stringify(report, null, 2));
