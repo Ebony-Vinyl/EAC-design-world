@@ -11,7 +11,7 @@ Windows: Node 26.7.0, npm 11.19.0, Python 3.12; FFmpeg/FFprobe
 
 - [Canonical implementations](canonical-implementations.md): what callers reuse.
 - [System map](system-map.md): ownership and dependency rules; [audit inventory](audit-inventory.md): B01–B22.
-- [Decisions](decisions.md): ADR-001–019 and rejected alternatives; [backlog](backlog.md): A01–A34 status/next steps.
+- [Decisions](decisions.md): ADR-001–021 and rejected alternatives; [backlog](backlog.md): A01–A34 status/next steps.
 - [Before/after](before-after.md): observable changes; [Agent trials](agent-trials.md): three fresh plans/four rejection probes.
 
 A15 checked `c05937c` plus caller/test edits later committed as `830003b`; only docs changed afterward.
@@ -391,6 +391,91 @@ No source change followed this final full run; only this evidence record changed
 GitHub run/PR identity and final head are preserved in the ignored verification
 receipt and follow-up PR. These results do not imply deployment or live DSH-host
 acceptance, or establish a repair for retained A28/A29/A32 failures.
+## Left navigation, video editing and timeline interaction (2026-12-06)
+
+The user subsequently authorized local DSH installation/restarts, commit/push and
+updating PR #22. The workbench now uses the left navigation beside Plugins and
+Automations, through matching sidebar.panellist/main registrations. It is global,
+without a session binding. The old right-side motion registration is removed;
+the existing session-bound preview canvas stays separate. See ADR-021.
+
+VideoWorkspace reuses Store projects, TimelineEditor, media import and the render
+queue. It supports new/existing projects, streamed file/drop uploads, local paths,
+references to completed renders, cut preview, source-continuous speed-aware splits,
+clip undo/redo, per-project drafts, explicit conflict reload, MP4 progress/cancel,
+playback and download. Motion outputs are ordinary referenced MP4 media; editable
+motion documents retain their separate immutable DesignStore revisions. Uploads
+are privately staged, limited to 512 MB, probed before admission, and cleaned on
+failure. Shutdown aborts/drains uploads before releasing the writer lock. Explicit
+render revisions are checked at submission/execution; the project snapshot is
+captured before the first asynchronous output operation.
+
+The user then identified same-track overlaps and an unusable preview axis. The
+old red line ignored pointer events and edits lacked neighbour bounds. The shared
+UI now finds free gaps for numeric/pointer moves and stops trims at neighbours,
+while respecting source time and speed. Legacy stacks display on separate lanes;
+existing renderer/NLE/API contracts and saved timings are preserved. One aligned
+ruler/playhead supports clicks, dragging, frame-step keys and end-frame display.
+Browser checks require actual media seeking and different decoded image pixels,
+not merely a changing timestamp. No cloud/reference runtime was introduced.
+
+Final executed Windows checks, after the interaction correction:
+
+| Check | Result | Evidence under artifacts/architecture/motion-editor/ |
+| --- | --- | --- |
+| npm ci / build | Passed; no dependency or lockfile change; four existing advisories retained | npm-ci-video.log, build-timeline-interaction-final.log |
+| Architecture | 92 modules / 479 imports / 0 cycles / 0 violations | architecture-timeline-interaction.log |
+| Video and original timeline UI | 21 passed / 0 failed / 0 skipped | timeline-interaction-focused.tap |
+| Node 22.23.5 interfaces/plugin/architecture/motion/video | 65 total / 64 passed / 0 failed / 1 macOS voice skip / 0 cancelled | node22-timeline-interaction.tap |
+| Node 26.7.0 npm test | 608 total / 595 passed / 0 failed / 13 original optional/platform skips / 0 cancelled | full-timeline-interaction.log |
+
+Earlier failures remain evidence. video-focused-first.log recorded seven layout
+regressions when preview displaced the original timeline; preview is now enabled
+only in VideoWorkspace. full-video.log recorded 604 total / 589 passed / two
+failures / 13 skipped: a motion-save busy lock and a theme test-process exit.
+Saving awaited a redundant project-list request; DesignWorkspace now updates from
+the successful save response. motion-save-state-red.tap deterministically fails
+before that fix; the unchanged held-request assertion passes afterward. The theme
+process failure did not reproduce in its unchanged focused test or subsequent full
+runs; its root cause is not established and is not declared repaired. Before the
+interaction correction, full-video-save-fix.tap passed 606/593/0/13. The old
+same-track/ruler defects are captured in timeline-interaction-red.tap and the
+retained interaction fixture (numeric start 0.5, duration 3, ruler click/drag 0).
+The first corrected interaction run passed pointer/seek checks but waited for an
+incorrect hard-coded revision; its state at revision 4 and failure remain. The
+assertion now derives the next revision from the actual saved fixture. No timeout,
+retry, media assertion relaxation or optional skip was added to obtain a pass.
+
+The actual local DSH Web profile points to this checkout through its installed
+package junction. Its plugin source hash matches the checkout. EAC serves the
+rebuilt UI at loopback port 4173 with the original project-data directory; original
+video project revision 7, assets/cuts and the design project were compared before
+and after. A separate live acceptance project completed reference import, split,
+1.25x speed, trim, save and 1280x720/24fps/3.5-second audio/video MP4 export. QA was
+ok with no warnings; that is technical validation, not human content approval.
+A later independent interaction project confirmed same-track boundaries and
+different decoded pictures at timeline positions 0.5 and approximately 3 seconds.
+Its 4-second audio/video MP4 completed with QA ok and a retained Static/frozen
+video detected warning; no human approval is claimed. The user's existing
+unsaved draft is preserved separately. The real-browser drag relay timed out
+after performing its pointer action; a subsequent DOM/media read confirmed the
+new time and picture, rather than blindly replaying the action.
+
+The Web host was subsequently observed stopped (its old log ends in Ctrl+C;
+no attribution established). It was restored with the same profile/port and its
+real browser reconnected. This restored only the locally owned Web host; no Qt,
+server, merge or release operation was performed. Exact service/host identities,
+project continuity checks, screenshots, live receipts and the rendered files are
+in ignored artifacts/architecture/video-workspace/. The browser remains on the
+video workbench for inspection. Browser preview still excludes final LUT/grading,
+virtual camera motion, captions and full mixing; inspect the rendered result.
+
+The original fork CI run 47624346830 failed Windows two-page HTML export at the
+existing 120000ms test limit; its macOS job passed. Original upstream run
+47624353199 passed both platforms. Raw CI failure logs remain in ci-fork-failed.log;
+these older runs do not certify the new source, and a later local export pass does
+not establish a repair for the retained CI failure or A28/A29/A32.
+
 ## Retained failures and diagnostic limits
 
 - **A28, unresolved:** first closing Node 22 failed two-slide captureScreenshot without a format label;

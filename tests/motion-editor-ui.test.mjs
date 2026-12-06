@@ -20,6 +20,38 @@ const seek = async (page, seconds) => {
 };
 const waitSaved = (page, revision) => page.waitForFunction(value => document.querySelector('.me-toolbar [role=status]')?.textContent === `v${value}`, revision);
 
+test('motion save releases its lock without a second project-state request', { timeout: 30000 }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'eac-motion-save-state-'));
+  const engine = await createEngine({ dataDir: directory });
+  const project = await engine.handle('design_project_create', { title: 'Save response authority', kind: 'motion' });
+  const composition = createMotionComposition();
+  composition.layers.push({ ...createMotionLayer('text', composition, 'title'), text: 'Before save' });
+  const artifact = await engine.handle('motion_composition', { action: 'save', projectId: project.id, name: 'motion.html', composition, revision: 0 });
+  const app = await startServer({ engine, port: 0 });
+  const gate = Promise.withResolvers();
+  let browser, page, passed = false;
+  try {
+    browser = await chromium.launch(browserLaunchOptions(chromium));
+    page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+    await page.goto(`${app.url}/?view=design&panel=motion&project=${project.id}&artifact=${artifact.id}`);
+    await page.getByRole('textbox', { name: '动效文字', exact: true }).fill('Saved once');
+    await page.route('**/api/design/state*', async route => { await gate.promise; await route.continue(); });
+    await page.getByRole('button', { name: '保存动效', exact: true }).click();
+    await waitSaved(page, 2);
+    await page.waitForFunction(() => document.querySelector('.me-shell')?.getAttribute('aria-busy') === 'false', null, { timeout: 10000 });
+    await page.getByRole('combobox', { name: '恢复动效版本', exact: true }).selectOption('1');
+    await page.waitForFunction(() => document.querySelector('[aria-label="动效文字"]')?.value === 'Before save');
+    assert.equal((await engine.designStore.readContent(artifact.id)).revision, 2);
+    passed = true;
+  } finally {
+    gate.resolve();
+    await page?.unrouteAll({ behavior: 'wait' });
+    await browser?.close(); await app.close(); await engine.close();
+    if (passed) await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    else console.error(`Retained failed motion save fixture: ${directory}`);
+  }
+});
+
 test('native editor supports real editing, keys, gesture undo, save locks, versions, conflicts and responsive themes', { timeout: 90000 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'eac-motion-editor-ui-'));
   const engine = await createEngine({ dataDir: directory });
@@ -250,7 +282,7 @@ test('first save, file switches and real export cancellation retain independent 
   } finally { await browser?.close(); await app.close(); await engine.close(); await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
-test('plugin opens its motion editor in the owned session frame', { timeout: 60000 }, async () => {
+test('plugin opens its motion editor from left navigation in the main workspace', { timeout: 60000 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'eac-motion-host-'));
   const engine = await createEngine({ dataDir: directory });
   const app = await startServer({ engine, port: 0 });
@@ -261,33 +293,31 @@ test('plugin opens its motion editor in the owned session frame', { timeout: 600
     browser = await chromium.launch(browserLaunchOptions(chromium));
     const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
     await page.goto(`${fixture.resolvedUrls.local[0]}tests/fixtures/composer.html?backend=${encodeURIComponent(app.url)}`);
-    await page.getByRole('button', { name: 'EAC · 动效编辑器', exact: true }).click();
-    const directFrame = page.locator('.qa-sidebar iframe');
+    await page.getByRole('navigation', { name: 'DSH 左侧导航', exact: true }).getByRole('button', { name: '动效编辑器', exact: true }).click();
+    const directFrame = page.locator('.qa-main iframe');
     await directFrame.waitFor();
     const direct = new URL(await directFrame.getAttribute('src'));
     assert.equal(direct.origin, app.url);
     assert.equal(direct.searchParams.get('view'), 'design');
     assert.equal(direct.searchParams.get('panel'), 'motion');
-    assert.equal(direct.searchParams.get('sessionId'), 'qa-composer-session');
-    assert.equal(await page.getByRole('button', { name: '创作模式: 正常模式', exact: true }).count(), 1, 'sidebar opens without changing the composer mode');
-    await page.frameLocator('.qa-sidebar iframe').getByRole('button', { name: '新建动效项目', exact: true }).waitFor();
-    await page.getByRole('button', { name: '切换测试会话', exact: true }).click();
-    assert.equal(new URL(await directFrame.getAttribute('src')).searchParams.get('sessionId'), 'qa-second-session');
-    await page.getByRole('button', { name: '切换测试会话', exact: true }).click();
-    await page.getByRole('button', { name: '关闭预览侧栏', exact: true }).click();
+    assert.equal(direct.searchParams.has('sessionId'), false, 'global workbench is not tied to a conversation');
+    assert.equal(await page.locator('.qa-sidebar').count(), 0, 'motion navigation never opens the right pane');
+    await page.frameLocator('.qa-main iframe').getByRole('button', { name: '新建动效项目', exact: true }).waitFor();
+    await page.getByRole('button', { name: '返回对话', exact: true }).click();
+    assert.equal(await page.getByRole('button', { name: '创作模式: 正常模式', exact: true }).count(), 1, 'main panel does not change the composer mode');
     await page.getByRole('button', { name: '创作模式: 正常模式', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Design 模式', exact: true }).click();
     await page.getByRole('button', { name: '创作模式: 网站 / 原型', exact: true }).click();
     await page.getByRole('menuitem', { name: '动效设计', exact: true }).click();
-    await page.getByRole('button', { name: '动效编辑器', exact: true }).click();
-    const frame = page.locator('.qa-sidebar iframe');
+    await page.locator('.eac-composer-controls').getByRole('button', { name: '动效编辑器', exact: true }).click();
+    const frame = page.locator('.qa-main iframe');
     await frame.waitFor();
     const url = new URL(await frame.getAttribute('src'));
     assert.equal(url.origin, app.url);
     assert.equal(url.searchParams.get('view'), 'design');
     assert.equal(url.searchParams.get('panel'), 'motion');
-    assert.equal(url.searchParams.get('sessionId'), 'qa-composer-session');
-    await page.frameLocator('.qa-sidebar iframe').getByRole('button', { name: '新建动效项目', exact: true }).waitFor();
+    assert.equal(url.searchParams.has('sessionId'), false);
+    await page.frameLocator('.qa-main iframe').getByRole('button', { name: '新建动效项目', exact: true }).waitFor();
     assert.equal((await engine.handle('design_state')).projects.length, 0);
   } finally { await browser?.close(); await fixture.close(); await app.close(); await engine.close(); await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });

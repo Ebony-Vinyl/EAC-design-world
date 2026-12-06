@@ -12,6 +12,7 @@ import LibraryThumbnail from './LibraryThumbnail';
 import Dialog from './Dialog';
 import ThemeControl from './ThemeControl';
 import MotionEditor from './MotionEditor';
+import VideoWorkspace from './VideoWorkspace';
 import { previewCsp } from '../src/preview-policy.mjs';
 
 function isolatedPreview(content) {
@@ -424,6 +425,7 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
   const [projectDialog, setProjectDialog] = useState(false);
   const [projectId, setProjectId] = useState(() => new URLSearchParams(location.search).get('project') || '');
   const [artifactId, setArtifactId] = useState(() => new URLSearchParams(location.search).get('artifact') || '');
+  const [videoSource, setVideoSource] = useState('');
   const [busy, setBusy] = useState('');
   const [toast, setToast] = useState(null);
   const [connectionError, setConnectionError] = useState('');
@@ -549,6 +551,7 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
         {tab('projects', FolderOpen, '我的作品', projects.length)}
         {tab('editor', Code2, '编辑与预览')}
         {tab('motion', WandSparkles, '动效编辑器')}
+        {tab('video', Film, '视频剪辑')}
       </div>
       <div className="dw-topbar-right">
         {(embedded || !providedLibrary) && <ThemeControl />}
@@ -561,10 +564,16 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
     {selection && <div className="dw-selection-bar"><span className="tiny-dot" /><strong>{selection.type === 'system' ? '设计体系' : '创作模板'}</strong><span>{selection.name}</span><span className="muted">· {kindLabel(selection.kind)}</span><Button icon={Plus} variant="primary" onClick={() => setProjectDialog(true)}>用它新建作品</Button><button className="icon-button" title="清除选择" aria-label="清除选择" onClick={() => setSelection(null)}><X size={15} /></button></div>}
     {connectionError && <div className="connection-banner" role="status"><CircleAlert size={16} /><span>设计作品服务未连接<span className="connection-detail"> · {connectionError}</span></span><Button icon={RefreshCw} variant="ghost" onClick={loadDesign}>重试</Button></div>}
     <div className="dw-body">
+      {view === 'video' && <VideoWorkspace notify={notify} source={videoSource} onSourceUsed={() => setVideoSource('')} onBusy={setBusy} />}
       {view === 'motion' && <>
         <div className="me-project-picker"><label>动效项目<select aria-label="选择动效项目" value={selectedProject?.kind === 'motion' ? projectId : ''} disabled={busy === 'save'} onChange={event => { setProjectId(event.target.value); setArtifactId(''); }}><option value="">选择一个动效项目</option>{projects.filter(item => item.kind === 'motion').map(item => <option value={item.id} key={item.id}>{item.title}</option>)}</select></label></div>
         {selectedProject?.kind === 'motion' ? <MotionEditor key={`${selectedProject.id}:${artifactId || 'new'}`} project={selectedProject} artifactId={artifactId} onSelectArtifact={setArtifactId}
-          onSaved={async saved => { await loadDesign(); setArtifactId(saved.id); }} onBusy={value => setBusy(value ? 'save' : '')} onSource={() => setView('editor')} notify={notify} />
+          onSaved={saved => {
+            setDesign(current => ({ ...current, projects: current.projects.map(item => item.id !== saved.projectId ? item : {
+              ...item, updatedAt: saved.updatedAt, artifacts: [saved, ...item.artifacts.filter(artifact => artifact.id !== saved.id)],
+            }) }));
+            setArtifactId(saved.id);
+          }} onBusy={value => setBusy(value ? 'save' : '')} onSource={() => setView('editor')} onEditVideo={path => { setVideoSource(path); setView('video'); }} notify={notify} />
           : <Empty icon={Film} title="新建或选择动效项目" description="在画布上编辑文字、图形和图片，用图层时间线与关键帧制作动效。" action={<Button icon={Plus} variant="primary" onClick={() => setProjectDialog(true)}>新建动效项目</Button>} />}
       </>}
       {view === 'library' && <LibraryPanel templates={templates} systems={systems} loading={libraryState.loading} error={libraryState.error}

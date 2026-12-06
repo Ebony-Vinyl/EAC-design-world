@@ -13,12 +13,13 @@ integration are first-party implementations.
 
 ## Open and edit
 
-- In DSH's right sidebar choose **EAC · 动效编辑器**. The registered
-  `eac-motion-editor` tab opens `/?view=design&panel=motion` directly, carrying the
-  current session. No composer mode switch is required. The composer also retains
-  **Design 模式 → 动效设计 → 动效编辑器** as an alternate entry to the same tab.
-  The owned sidebar frame follows session switches; theme propagation
-  and exact source/origin checks remain in the existing host bridge.
+- In DSH's **left navigation**, beside Plugins and Automations, choose
+  **动效编辑器**. The `sidebar.panellist` entry selects the matching
+  `main` panel `eac-motion-editor`, which opens `/?view=design&panel=motion`.
+  This is a global workbench, without a conversation/session binding. No composer
+  mode switch is required. **Design 模式 → 动效设计 → 动效编辑器** selects the
+  same main panel. The existing right-side preview canvas remains separate.
+  Theme propagation and exact source/origin checks use the existing owned-frame bridge.
 - In the standalone workspace choose **设计工作台 → 动效编辑器**. Select a
   motion design project or create one. A new blank document is only a browser
   draft until **保存动效** succeeds.
@@ -40,6 +41,42 @@ integration are first-party implementations.
 - Unsaved drafts survive file/view changes and browser reload in the same tab.
   If storage is full/blocked the editor reports that only the page holds the draft.
   Closing a tab with unsaved edits triggers the browser's normal warning.
+
+## Video timeline workflow
+
+The same workbench's **视频剪辑** tab opens an existing video project's real
+multi-track timeline or creates a new video project. Import local video, audio
+and images through the file chooser/drop area, reference a local path, or select
+an existing motion/video output. Then choose **添加项目素材** to append a clip.
+Uploads are streamed into private engine-owned directories (512 MB per file),
+probed before admission, and retained only when referenced by a project. They do
+not overwrite same-named files. Larger local files can use path references.
+
+Move clips and trim their edges; use the playhead to scrub and split the selected
+clip. Click or drag the time ruler, or drag the red playhead, to preview the chosen
+picture. Left/right arrow keys on the ruler step one frame; Home/End seek the ends.
+The last frame remains visible at the end. Numeric and pointer moves snap to a
+free gap on the selected track; trims stop at neighbouring clips. Existing stacked
+clips appear on separate visible lanes without changing their saved timing.
+Split source offsets respect playback speed. Clip operations support undo
+and redo, and unsaved clips/look/revision are retained per project in the browser
+tab. Asset imports wait for the current cut to be saved, avoiding self-created
+revision conflicts. External changes reject stale saves and preserve the draft.
+
+**导出 MP4** submits the saved video revision to the existing `render` queue.
+An explicit revision mismatch rejects at admission or before execution; a render
+already underway uses its captured project. Existing production approvals,
+FFmpeg staging, quality checks, review sheets and cancellation still apply.
+Progress, cancellation, playable outputs and downloads appear below the timeline.
+After motion export, **在视频时间线中剪辑** passes that rendered MP4 to this
+workbench; it can be referenced in a selected video project.
+
+Motion documents retain editable layers/keyframes in DesignStore; video projects
+retain clips in Store. Motion renders enter the video timeline as ordinary media,
+without converting or flattening the original editable motion project. Browser
+preview covers cuts, overlap, speed and source audio. LUTs, grading, digital camera
+motion, captions and final audio mixing are checked in the rendered result;
+browser codec support and 100% preview volume are explicit UI limits.
 
 ## Ownership and contracts
 
@@ -138,7 +175,8 @@ audio, captions and production review continue through EAC's existing video
 timeline and production board; they are not embedded media tracks in this new
 document. Resizing a rotated layer uses its local geometry; precise values remain
 available in the inspector. No dependency was added, no provider credentials were
-introduced, and no deployment or real DSH runtime acceptance is implied.
+introduced. The executed Windows DSH Web-profile installation and host checks are
+recorded in [progress](progress.md); native Qt and other hosts need separate evidence.
 
 Checks and actual outcomes are recorded in [progress](progress.md). Screenshots,
 rendered evidence and raw successful/failed logs are local ignored artifacts,

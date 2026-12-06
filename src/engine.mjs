@@ -2,7 +2,7 @@
 // 'proper-lockfile' import would break existing installs until a manual npm install.
 import lockfile from '../vendor/eac-runtime/proper-lockfile.cjs';
 import { browserLaunchOptions } from './browser.mjs';
-import { mkdir, readFile, writeFile, realpath, stat, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readFile, writeFile, realpath, stat, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, join, extname, basename, relative, isAbsolute } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -181,6 +181,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
   } catch (error) { await release(); throw error; }
   let closing;
   const controllers = new Map();
+  const uploadControllers = new Map();
   let pumping = false;
   let scheduled = false;
   let closed = false;
@@ -248,20 +249,64 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
     };
   }
-  async function importAsset(projectId, file) {
+  async function importAsset(projectId, file, signal) {
     const path = await realpath(resolve(file));
     if (!(await stat(path)).isFile()) throw new Error('素材不是文件');
-    const probe = await (await getMedia()).probeMedia(path);
+    const probe = await (await getMedia()).probeMedia(path, { signal });
     const streams = probe.streams || [];
     const image = /\.(png|jpe?g|webp|bmp)$/i.test(path);
     const kind = image ? 'image' : streams.some((s) => s.codec_type === 'video') ? 'video' : 'audio';
     if (!streams.some((s) => ['video', 'audio'].includes(s.codec_type))) throw new Error('不支持的素材格式');
     const duration = Number(probe.format?.duration || streams.find((s) => s.duration)?.duration || 0);
+    signal?.throwIfAborted();
     return store.updateProject(projectId, (p) => {
       if (!p.assets.some((asset) => asset.path === path)) {
         p.assets.push({ id: randomUUID(), path, name: basename(path), kind, duration, probe, importedAt: new Date().toISOString() });
       }
     });
+  }
+  function importUpload(projectId, name, stream) {
+    const controller = new AbortController();
+    const task = receiveUpload(projectId, name, stream, controller.signal).finally(() => uploadControllers.delete(task));
+    uploadControllers.set(task, { controller, stream });
+    return task;
+  }
+  async function receiveUpload(projectId, name, stream, signal) {
+    store.project(projectId);
+    if (closed) throw new Error('EAC 服务已关闭');
+    if (typeof name !== 'string' || !name || name.length > 160 || /[<>:"/\\|?*\x00-\x1f]/.test(name)
+      || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+      || !/\.(mp4|mov|webm|m4v|mkv|avi|mp3|wav|m4a|aac|ogg|flac|png|jpe?g|webp|bmp)$/i.test(name)) {
+      throw new Error('请选择文件名有效的视频、音频或图片素材');
+    }
+    const uploads = join(store.root, 'uploads');
+    await mkdir(uploads, { recursive: true });
+    const directory = await mkdtemp(join(uploads, 'asset-'));
+    const path = join(directory, name);
+    let canonical = path;
+    let handle;
+    try {
+      handle = await open(path, 'wx', 0o600);
+      signal.throwIfAborted();
+      let bytes = 0;
+      for await (const chunk of stream) {
+        if (closed) throw new Error('EAC 服务已关闭');
+        signal.throwIfAborted();
+        bytes += chunk.length;
+        if (bytes > 512 * 1024 * 1024) throw new Error('单个上传素材不能超过 512 MB');
+        await handle.writeFile(chunk);
+      }
+      if (!bytes) throw new Error('不能导入空文件');
+      signal.throwIfAborted();
+      await handle.close(); handle = null;
+      canonical = await realpath(path);
+      return await importAsset(projectId, canonical, signal);
+    } finally {
+      await handle?.close();
+      if (!store.project(projectId).assets.some(asset => asset.path === canonical)) {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }
   }
   async function plan(projectId, args = {}, expectedRevision) {
     const project = store.project(projectId);
@@ -416,8 +461,9 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
       }
       case 'render': {
         requireProductionTimeline(project);
-        const outputPath = await jobOutput(job, `${safeOutputName(project.title)}.mp4`);
+        if (params.revision !== undefined && params.revision !== project.revision) throw new Error('排队期间时间线修订已变化，请检查后重新导出');
         const snapshot = { ...structuredClone(project), quality: store.state.settings.quality };
+        const outputPath = await jobOutput(job, `${safeOutputName(project.title)}.mp4`);
         const result = await tools.renderTimeline({ project: snapshot, outputPath, signal, onProgress: (n) => {
           void updateProgress(job, typeof n === 'number' ? n : n.progress || 0, '剪辑与混音');
         }});
@@ -858,7 +904,12 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
             if (source.projectId !== project.id) throw new Error('动效文件不属于此设计项目');
             motionFromHtml(source.content, { canonical: true });
           }
-          if (args.type === 'render') requireProductionTimeline(project);
+          if (args.type === 'render') {
+            requireProductionTimeline(project);
+            if (args.params?.revision !== undefined && (!Number.isInteger(args.params.revision) || args.params.revision !== project.revision)) {
+              throw new Error('时间线修订已变化，请保存并刷新后导出');
+            }
+          }
           if (args.type === 'produce' && project.production) throw new Error('分镜项目请按已确认的方案生成时间线，再分别提交旁白、配乐与渲染任务');
           if (store.state.jobs.filter((j) => ['queued', 'running'].includes(j.status)).length >= 30) throw new Error('任务队列已满');
           const job = { id: randomUUID(), projectId: args.projectId, type: args.type, params: structuredClone(args.params || {}), status: 'queued', progress: 0, createdAt: new Date().toISOString() };
@@ -957,6 +1008,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
         default: throw new Error(`未知 EAC 工具：${name}`);
       }
     },
+    importUpload,
     close() {
       if (closing) return closing;
       closing = (async () => {
@@ -968,7 +1020,12 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
           }
         }
         for (const controller of controllers.values()) controller.abort(new Error('服务关闭'));
+        for (const { controller, stream } of uploadControllers.values()) {
+          controller.abort(new Error('服务关闭'));
+          stream.destroy?.();
+        }
         try {
+          await Promise.allSettled([...uploadControllers.keys()]);
           await pumpTask;
           await designStore.flush();
           await store.save();

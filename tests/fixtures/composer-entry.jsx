@@ -6,6 +6,7 @@ const registrations = [];
 const dict = {};
 let plugin;
 let revealSidebar = () => {};
+let revealPanel = () => {};
 const tabDefinitions = [];
 const openSidebar = (kind, { params = {} } = {}) => {
   if (!tabDefinitions.some(item => item.kind === kind)) throw new Error('Missing tab type');
@@ -26,6 +27,10 @@ window.__ModuleLoader__ = { load(entry) {
     slots: { inject: (_name, callback) => callback(), register: (options, component) => { registrations.push({ options, component }); return () => {}; } },
     sidebarRightTabs: { register: definition => { tabDefinitions.push(definition); return () => {}; } },
     sidebarRight: { openTab: openSidebar },
+    layout: { selectPanel: id => {
+      if (!registrations.some(item => item.options.name === 'main' && item.options.key === id)) throw new Error('Missing main panel');
+      revealPanel(id);
+    } },
   });
 } };
 const backend = new URLSearchParams(location.search).get('backend');
@@ -41,6 +46,9 @@ function App() {
   const [phase, setPhase] = useState('hero');
   const [canvas, setCanvas] = useState(null);
   const [settings, setSettings] = useState(false);
+  const [panel, setPanel] = useState(null);
+  const MainPanel = registrations.find(item => item.options.name === 'main' && item.options.key === panel)?.component;
+  revealPanel = setPanel;
   const definition = canvas && tabDefinitions.find(item => item.kind === canvas.kind);
   const pane = definition && registrations.find(item => item.options.name === 'sidebar.right.pane.tab' && item.options.key === definition.id);
   const Canvas = pane?.component;
@@ -57,6 +65,9 @@ function App() {
   const wideLayout = new URLSearchParams(location.search).get('wideLayout') === '1';
   return <main style={wideLayout ? { maxWidth: 'none', marginLeft: 180, marginRight: 0 } : undefined}>
     <h1>宿主模式切换与右侧画布验收</h1>
+    <nav aria-label="DSH 左侧导航">{registrations.filter(item => item.options.name === 'sidebar.panellist').map(item => <button key={item.options.id} onClick={() => revealPanel(item.options.id)}>{item.options.label()}</button>)}</nav>
+    {MainPanel && <section className="qa-main" aria-label="主工作区" style={{ height: 900 }}><button onClick={() => setPanel(null)}>返回对话</button><MainPanel /></section>}
+    <div hidden={Boolean(MainPanel)}>
     <nav aria-label="DSH 右侧边栏入口">{tabDefinitions.map(tab => <button key={tab.id} onClick={() => openSidebar(tab.kind)}>{tab.title()}</button>)}</nav>
     <div className="qa-meta">测试会话：{sessionId}<button onClick={() => setSettings(value => !value)}>打开插件维护</button><button onClick={() => setSession(value => value === 'qa-composer-session' ? 'qa-second-session' : 'qa-composer-session')}>切换测试会话</button><button onClick={() => setPhase(value => value === 'hero' ? 'active' : 'hero')}>切换对话阶段</button><button onClick={() => setDraft('')}>清空测试草稿</button></div>
     <div data-phase={phase}>
@@ -66,6 +77,7 @@ function App() {
       </div>
     </div>
     {settings && <section aria-label="插件维护模拟"><Settings /></section>}
+    </div>
     {Canvas && <aside className="qa-sidebar" aria-label="原生侧栏模拟"><button onClick={() => setCanvas(null)}>关闭预览侧栏</button><div><Canvas {...pane.options.inject(sessionId)} useTabInfo={() => ({ tab: { navigation: { params: canvas.params }, actions: { bindCommands: () => () => {} } } })} /></div></aside>}
   </main>;
 }

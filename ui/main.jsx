@@ -793,5 +793,5 @@ function Toast({ toast, onClose }) {
 
 createRoot(document.getElementById('root')).render(canvasPage
   ? <DesignCanvas sessionId={appSessionId} mode={canvasMode} />
-  : designPage ? <div className="route-page"><DesignWorkspace sessionId={appSessionId} initialView={pickerQuery.get('panel') === 'motion' ? 'motion' : 'library'} embedded={embeddedInHost} /></div>
+  : designPage ? <div className="route-page"><DesignWorkspace sessionId={appSessionId} initialView={['motion', 'video'].includes(pickerQuery.get('panel')) ? pickerQuery.get('panel') : 'library'} embedded={embeddedInHost} /></div>
     : <App />);

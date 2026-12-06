@@ -7,6 +7,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const ORIGIN = 'http://127.0.0.1:4173';
     const NS = 'eacDesignWorld';
+    const MOTION_PANEL = 'eac-motion-editor';
     const COMPOSER_ORIGIN = ORIGIN;
     const syncComposerMode = async (sessionId, selection) => {
       if (!sessionId || !selection?.mode) return;
@@ -16,7 +17,7 @@ window.__ModuleLoader__.load({
     const templatePattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
     const en = {
       title: 'EAC design world', templates: 'Choose template', library: 'Video templates',
-      maintenance: 'Plugin maintenance', workspace: 'Creative workspace', motionEditor: 'Motion editor', motionDescription: 'Edit layers and keyframes on the canvas',
+      maintenance: 'Plugin maintenance', workspace: 'Creative workspace', motionEditor: 'Motion editor',
       selected: 'Selected template', selectionFailed: 'Could not sync the selection. Please reload the plugin.',
       addSelection: 'Try again', normal: 'Normal mode', edit: 'Editing mode', design: 'Design mode',
       soon: 'Coming soon', mode: 'Creation mode', close: 'Close template library',
@@ -31,7 +32,7 @@ window.__ModuleLoader__.load({
     };
     const zh = {
       title: 'EAC design world', templates: '选择模板', library: '视频模板',
-      maintenance: '插件维护', workspace: '创作工作台', motionEditor: '动效编辑器', motionDescription: '在画布中编辑图层和关键帧',
+      maintenance: '插件维护', workspace: '创作工作台', motionEditor: '动效编辑器',
       selected: '已选模板', selectionFailed: '选择未能同步，请重试或重新加载插件。',
       addSelection: '重新加入', normal: '正常模式', edit: '剪辑模式', design: 'Design 模式',
       soon: '即将推出', mode: '创作模式', close: '关闭模板库',
@@ -274,17 +275,16 @@ window.__ModuleLoader__.load({
             }, onPointerUp: event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } }),
           h('iframe', { title: mode === 'motion' ? t('motionEditor') : t('canvas'), 'data-eac-frame': 'canvas', src: `${ORIGIN}/?view=${mode === 'motion' ? 'design&panel=motion' : 'canvas'}&sessionId=${encodeURIComponent(sessionId || '')}&mode=${mode}` })), document.body);
       }
-      function NativeCanvas({ useTabInfo, sessionId, motion = false }) {
+      function NativeCanvas({ useTabInfo, sessionId }) {
         const { tab } = useTabInfo();
         const frame = React.useRef(null);
         const params = tab.navigation.params || {};
         const session = sessionId || params.sessionId || '';
-        const isMotion = motion || params.editor === 'motion';
         React.useEffect(() => tab.actions.bindCommands({ refresh: () => {
           if (frame.current) frame.current.src = frame.current.src;
         } }), [tab.actions]);
-        return h('iframe', { ref: frame, title: t(isMotion ? 'motionEditor' : 'canvas'), 'data-eac-frame': isMotion ? 'motion' : 'canvas',
-          src: `${ORIGIN}/?view=${isMotion ? 'design&panel=motion' : 'canvas'}&sessionId=${encodeURIComponent(session)}&mode=${params.mode === 'edit' ? 'edit' : 'design'}`,
+        return h('iframe', { ref: frame, title: t('canvas'), 'data-eac-frame': 'canvas',
+          src: `${ORIGIN}/?view=canvas&sessionId=${encodeURIComponent(session)}&mode=${params.mode === 'edit' ? 'edit' : 'design'}`,
           style: { display: 'block', width: '100%', height: '100%', border: 0, minHeight: 0 } });
       }
       ctx.effect(() => ctx.sidebarRightTabs.register({ id: 'eac-design-world/canvas', kind: 'eac-canvas',
@@ -293,12 +293,14 @@ window.__ModuleLoader__.load({
       ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
         name: 'sidebar.right.pane.tab', key: 'eac-design-world/canvas', inject: sessionId => ({ sessionId }),
       }, NativeCanvas)));
-      ctx.effect(() => ctx.sidebarRightTabs.register({ id: 'eac-design-world/motion-editor', kind: 'eac-motion-editor',
-        title: () => `EAC · ${t('motionEditor')}`, keepMounted: true,
-        guide: [{ id: 'motion-editor', order: 81, title: () => t('motionEditor'), description: () => t('motionDescription') }] }));
-      ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
-        name: 'sidebar.right.pane.tab', key: 'eac-design-world/motion-editor', inject: sessionId => ({ sessionId, motion: true }),
-      }, NativeCanvas)));
+      ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+        name: 'main', key: MOTION_PANEL,
+      }, () => h('iframe', { title: t('motionEditor'), 'data-eac-frame': 'motion',
+        src: `${ORIGIN}/?view=design&panel=motion`,
+        style: { display: 'block', width: '100%', height: '100%', border: 0, minHeight: 0 } }))));
+      ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+        name: 'sidebar.panellist', id: MOTION_PANEL, order: 20, label: () => t('motionEditor'),
+      }, ({ size }) => React.cloneElement(icon('design'), { width: size, height: size }))));
       function ComposerControls({ useInput, inputActions, sessionId }) {
         const draft = useInput(value => value?.draft || '');
         const [selection, setSelection] = React.useState(() => readSelection(sessionId, draft));
@@ -356,10 +358,8 @@ window.__ModuleLoader__.load({
           setCanvasOpen(value => !value);
         };
         const openMotion = () => {
-          if (sessionId) {
-            try { ctx.sidebarRight.openTab('eac-motion-editor', { params: { sessionId } }); return; }
-            catch { /* Keep the same owned frame when the host sidebar is not mounted. */ }
-          }
+          try { ctx.layout.selectPanel(MOTION_PANEL); return; }
+          catch { /* Keep an owned frame when the host main panel is not mounted. */ }
           setCanvasOpen('motion');
         };
         const actions = React.useRef(null);
@@ -512,6 +512,6 @@ window.__ModuleLoader__.load({
       }, ComposerControls)));
     }
     return { name: 'eac-design-world', templateFromMessage, removeLegacySelection, toggledSelection, recommendationVisible, readSelection,
-      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'], apply };
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'layout'], apply };
   },
 });

@@ -1,10 +1,11 @@
 export async function api(path, options = {}) {
   const { signal, ...rest } = options;
+  const binary = rest.body instanceof Blob;
   const response = await fetch(`/api${path}`, {
     ...rest,
     signal: signal || AbortSignal.timeout(20000),
-    headers: { 'Content-Type': 'application/json', ...rest.headers },
-    ...(rest.body !== undefined ? { body: JSON.stringify(rest.body) } : {}),
+    headers: { 'Content-Type': binary ? 'application/octet-stream' : 'application/json', ...rest.headers },
+    ...(rest.body !== undefined ? { body: binary ? rest.body : JSON.stringify(rest.body) } : {}),
   });
   const text = await response.text();
   let data;

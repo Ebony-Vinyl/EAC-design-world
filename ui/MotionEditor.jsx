@@ -39,7 +39,7 @@ function propertyAt(layer, property, value, seconds) {
   return { ...layer, keyframes: { ...layer.keyframes, [property]: frames.sort((a, b) => a.time - b.time) } };
 }
 
-export default function MotionEditor({ project, artifactId, onSelectArtifact, onSaved, onBusy, onSource, notify }) {
+export default function MotionEditor({ project, artifactId, onSelectArtifact, onSaved, onBusy, onSource, onEditVideo, notify }) {
   const artifact = project.artifacts?.find(item => item.id === artifactId);
   const draftKey = `eac:motion-draft:${project.id}:${artifactId || 'new'}`;
   const [composition, setComposition] = useState(null);
@@ -404,7 +404,7 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
         </div>)}
         {!composition.layers.length && <p className="me-hint muted">图层会按自己的起点与时长出现在这里。拖动片段调整起点，拖动菱形调整关键帧。</p>}
       </div></div>
-      {job && <div className="me-job" role="status"><Check size={14} /><span>导出 v{job.params?.revision} · {statusNames[job.status]} {Math.round((job.progress || 0) * 100)}%{job.error && ` · ${job.error}`}</span>{activeJob && <Button onClick={async () => { try { setJob(await api(`/jobs/${job.id}/cancel`, { method: 'POST' })); } catch (failure) { notify(failure.message, 'error'); } }}>取消导出</Button>}{job.result?.path && <a className="button primary" href={downloadUrl(job.result.path)} download>下载 MP4</a>}{job.result?.qa && <span>技术质检{job.result.qa.ok ? '通过' : '未通过'} · 仍需人工审片</span>}{jobError && <><span role="alert">读取进度失败：{jobError}</span><Button onClick={() => { setJobError(''); setJob({ ...job }); }}>重新读取</Button></>}</div>}
+      {job && <div className="me-job" role="status"><Check size={14} /><span>导出 v{job.params?.revision} · {statusNames[job.status]} {Math.round((job.progress || 0) * 100)}%{job.error && ` · ${job.error}`}</span>{activeJob && <Button onClick={async () => { try { setJob(await api(`/jobs/${job.id}/cancel`, { method: 'POST' })); } catch (failure) { notify(failure.message, 'error'); } }}>取消导出</Button>}{job.result?.path && <a className="button primary" href={downloadUrl(job.result.path)} download>下载 MP4</a>}{job.status === 'completed' && job.result?.path && onEditVideo && <Button icon={Film} onClick={() => onEditVideo(job.result.path)}>在视频时间线中剪辑</Button>}{job.result?.qa && <span>技术质检{job.result.qa.ok ? '通过' : '未通过'} · 仍需人工审片</span>}{jobError && <><span role="alert">读取进度失败：{jobError}</span><Button onClick={() => { setJobError(''); setJob({ ...job }); }}>重新读取</Button></>}</div>}
     </>}
   </section>;
 }

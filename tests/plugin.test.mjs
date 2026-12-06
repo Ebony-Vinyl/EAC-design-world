@@ -391,6 +391,7 @@ test('client uses genuine official slots and releases every registration', async
       return () => disposed++;
     } },
     sidebarRight: { openTab() {} },
+    layout: { selectPanel() {} },
     slots: {
       inject: (_name, action) => action(),
       register: (options, component) => {
@@ -399,17 +400,17 @@ test('client uses genuine official slots and releases every registration', async
       },
     },
   });
-  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']);
+  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'layout']);
   assert.ok(registrations.some(row => row.options.name === 'sidebar.right.pane.tab' && row.options.key === 'eac-design-world/canvas'));
-  assert.deepEqual(tabs.map(tab => tab.kind), ['eac-canvas', 'eac-motion-editor']);
-  const motion = registrations.find(row => row.options.name === 'sidebar.right.pane.tab' && row.options.key === 'eac-design-world/motion-editor');
+  assert.deepEqual(tabs.map(tab => tab.kind), ['eac-canvas']);
+  const motion = registrations.find(row => row.options.name === 'main' && row.options.key === 'eac-motion-editor');
   assert.ok(motion);
-  const motionFrame = renderToStaticMarkup(React.createElement(motion.component, {
-    ...motion.options.inject('session /1'), useTabInfo: () => ({ tab: { navigation: { params: {} }, actions: { bindCommands() {} } } }),
-  }));
-  assert.match(motionFrame, /view=design&amp;panel=motion&amp;sessionId=session%20%2F1/);
-  assert.equal(tabs[1].keepMounted, true);
-  assert.equal(tabs[1].guide[0].id, 'motion-editor');
+  const motionFrame = renderToStaticMarkup(React.createElement(motion.component));
+  assert.match(motionFrame, /src="http:\/\/127\.0\.0\.1:4173\/\?view=design&amp;panel=motion"/);
+  const motionNav = registrations.find(row => row.options.name === 'sidebar.panellist' && row.options.id === 'eac-motion-editor');
+  assert.ok(motionNav);
+  assert.equal(motionNav.options.label(), 'motionEditor');
+  assert.match(renderToStaticMarkup(React.createElement(motionNav.component, { size: 18 })), /width="18"/);
   assert.ok(registrations.some(row => row.options.name === 'conversation.input.left'),
     'mode controls must live inside the composer toolbar');
   assert.ok(!registrations.some(row => row.options.name === 'conversation.composer.dock'),
