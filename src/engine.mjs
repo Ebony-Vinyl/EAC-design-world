@@ -16,10 +16,11 @@ import { readShotcraftLibraryItem, resolveShotcraftPath, shotcraftLibraryInfo } 
 import { productionInstructions } from './tools.mjs';
 import { localVoiceCapability } from './local-voice.mjs';
 import { validateClipMotion } from './clip-motion.mjs';
+import { motionFromHtml, motionToHtml } from './motion-composition.mjs';
 import { prepareShotPlan, planFingerprint, renderFingerprint, readProductionBoard,
   assembleShotPlan, requireProductionTimeline, reviewProduction } from './production.mjs';
 
-const jobTypes = new Set(['record-browser', 'record-desktop', 'analyze', 'beats', 'transcribe', 'rough-cut', 'captions', 'voice', 'compose', 'render', 'render-template', 'produce', 'grade-preview', 'scopes', 'stock-download', 'export']);
+const jobTypes = new Set(['record-browser', 'record-desktop', 'analyze', 'beats', 'transcribe', 'rough-cut', 'captions', 'voice', 'compose', 'render', 'render-template', 'render-motion', 'produce', 'grade-preview', 'scopes', 'stock-download', 'export']);
 const finite = (n, fallback, min, max) => {
   const value = n === undefined ? fallback : Number(n);
   if (!Number.isFinite(value) || value < min || value > max) throw new Error(`数值必须在 ${min} 与 ${max} 之间`);
@@ -123,6 +124,7 @@ export function designContextFor(record) {
   if (record.designSystemId) lines.push(`用户选择的设计系统：[EAC design system: ${record.designSystemId}]。`);
   if (!record.templateId && !record.designSystemId) lines.push('用户尚未选择模板或设计系统；先按其需求确认方向，不要虚构选择。');
   lines.push('用 design_project_create 建立项目，用 design_artifact_save 保存 HTML/SVG/Markdown 成品并保留修订历史；只有真实保存后才可宣称已生成设计。');
+  if (record.kind === 'motion') lines.push('需要在原生图层与关键帧编辑器中继续手工修改时，用 motion_composition 保存 EAC 动效合成；读取当前 revision 后再更新。导出用 render-motion 任务并指定 artifactId/revision。普通 HTML 不能声称已自动转为可视化图层。');
   return lines.join('\n');
 }
 
@@ -310,8 +312,20 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
     await store.save();
   }
   async function runJob(job, signal) {
-    const tools = await getMedia();
     const params = job.params || {};
+    if (job.type === 'render-motion') {
+      const source = await designStore.readContent(params.artifactId, params.revision);
+      if (source.projectId !== job.projectId) throw new Error('动效文件不属于此设计项目');
+      const composition = motionFromHtml(source.content);
+      const htmlPath = await jobOutput(job, 'composition.html');
+      await writeFile(htmlPath, motionToHtml(composition), 'utf8');
+      const { renderTemplate } = await import('./render-template.mjs');
+      const result = await renderTemplate({ nativeComposition: composition, htmlPath,
+        outputPath: await jobOutput(job, `motion-v${source.revision}.mp4`), signal,
+        onProgress: n => { void updateProgress(job, n, '动效逐帧渲染'); } });
+      return { ...result, artifactId: source.id, sourceRevision: source.revision };
+    }
+    const tools = await getMedia();
     const project = store.project(job.projectId);
     const signalOptions = { signal };
     switch (job.type) {
@@ -835,8 +849,15 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
         }
         case 'job_submit': {
           if (typeof maintenanceMode === 'function' ? maintenanceMode() : maintenanceMode) throw new Error('插件正在更新或重载，完成维护后才能提交制作任务');
-          const project = store.project(args.projectId);
           if (!jobTypes.has(args.type)) throw new Error('未知任务类型');
+          const project = args.type === 'render-motion' ? designStore.project(args.projectId) : store.project(args.projectId);
+          if (args.type === 'render-motion') {
+            if (project.kind !== 'motion') throw new Error('请选择动效设计项目');
+            if (!Number.isInteger(args.params?.revision) || args.params.revision < 1) throw new Error('导出必须指定已保存的动效修订号');
+            const source = await designStore.readContent(args.params.artifactId, args.params.revision);
+            if (source.projectId !== project.id) throw new Error('动效文件不属于此设计项目');
+            motionFromHtml(source.content, { canonical: true });
+          }
           if (args.type === 'render') requireProductionTimeline(project);
           if (args.type === 'produce' && project.production) throw new Error('分镜项目请按已确认的方案生成时间线，再分别提交旁白、配乐与渲染任务');
           if (store.state.jobs.filter((j) => ['queued', 'running'].includes(j.status)).length >= 30) throw new Error('任务队列已满');
@@ -915,6 +936,22 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
         case 'design_project_create': return designStore.createProject(args);
         case 'design_artifact_save': return designStore.saveArtifact(args);
         case 'design_state': return designStore.state(args.sessionId);
+        case 'motion_composition': {
+          const project = designStore.project(args.projectId);
+          if (project.kind !== 'motion') throw new Error('请选择动效设计项目');
+          if (args.action === 'read') {
+            const source = await designStore.readContent(args.artifactId, args.revision);
+            if (source.projectId !== project.id) throw new Error('动效文件不属于此设计项目');
+            return { id: source.id, name: source.name, revision: source.revision, composition: motionFromHtml(source.content, { canonical: true }) };
+          }
+          if (args.action !== 'save') throw new Error('action 必须为 read 或 save');
+          if (!Number.isInteger(args.revision) || args.revision < 0) throw new Error('保存必须指定当前 revision；新文件为 0');
+          const name = typeof args.name === 'string' ? args.name.trim() : args.name ?? 'motion.html';
+          if (typeof name !== 'string' || !/\.html$/i.test(name)) throw new Error('动效文件名必须以 .html 结尾');
+          const existing = project.artifacts.find(item => item.name === name);
+          if (existing) motionFromHtml((await designStore.readContent(existing.id)).content, { canonical: true });
+          return designStore.saveArtifact({ projectId: project.id, name, revision: args.revision, content: motionToHtml(args.composition) });
+        }
         case 'composer_update': return composerUpdate(args);
         case 'composer_get': return composerGet(args.sessionId);
         default: throw new Error(`未知 EAC 工具：${name}`);

@@ -180,6 +180,12 @@ export async function startServer({ engine: suppliedEngine, port = Number(proces
         if (url.pathname === '/api/design/projects' && request.method === 'POST') return json(response, 201, await engine.handle('design_project_create', await body(request)));
         if (url.pathname === '/api/design/artifacts' && request.method === 'POST') return json(response, 201, await engine.handle('design_artifact_save', await body(request)));
         if (url.pathname === '/api/design/state' && request.method === 'GET') return json(response, 200, await engine.handle('design_state', { sessionId: url.searchParams.get('sessionId') ?? undefined }));
+        const motionMatch = /^\/api\/design\/projects\/([^/]+)\/motion(?:\/([^/]+))?$/.exec(url.pathname);
+        if (motionMatch && request.method === 'POST' && !motionMatch[2]) return json(response, 201,
+          await engine.handle('motion_composition', { ...await body(request), action: 'save', projectId: decodeURIComponent(motionMatch[1]) }));
+        if (motionMatch && request.method === 'GET' && motionMatch[2]) return json(response, 200,
+          await engine.handle('motion_composition', { action: 'read', projectId: decodeURIComponent(motionMatch[1]), artifactId: decodeURIComponent(motionMatch[2]),
+            ...(url.searchParams.has('revision') ? { revision: Number(url.searchParams.get('revision')) } : {}) }));
         const designExportMatch = /^\/api\/design\/artifacts\/([^/]+)\/export\/(pdf|pptx|png)$/.exec(url.pathname);
         if (designExportMatch && ['POST', 'GET'].includes(request.method)) {
           const id = decodeURIComponent(designExportMatch[1]);

@@ -45,6 +45,12 @@ export function createRemoteEngine(url, request = fetch) {
     handle(name, args = {}) {
       const project = `/api/projects/${encodeURIComponent(args.projectId ?? '')}`;
       const job = `/api/jobs/${encodeURIComponent(args.jobId ?? '')}`;
+      if (name === 'motion_composition') {
+        const motion = `/api/design/projects/${encodeURIComponent(args.projectId ?? '')}/motion`;
+        if (args.action === 'save') return call(motion, { method: 'POST', args });
+        if (args.action === 'read') return call(`${motion}/${encodeURIComponent(args.artifactId ?? '')}${args.revision === undefined ? '' : `?revision=${encodeURIComponent(args.revision)}`}`);
+        throw new Error('action 必须为 read 或 save');
+      }
       const routes = {
         status: ['/api/state', 'GET'],
         project_create: ['/api/projects', 'POST'],

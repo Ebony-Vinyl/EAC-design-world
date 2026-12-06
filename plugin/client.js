@@ -16,7 +16,7 @@ window.__ModuleLoader__.load({
     const templatePattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
     const en = {
       title: 'EAC design world', templates: 'Choose template', library: 'Video templates',
-      maintenance: 'Plugin maintenance', workspace: 'Creative workspace',
+      maintenance: 'Plugin maintenance', workspace: 'Creative workspace', motionEditor: 'Motion editor', motionDescription: 'Edit layers and keyframes on the canvas',
       selected: 'Selected template', selectionFailed: 'Could not sync the selection. Please reload the plugin.',
       addSelection: 'Try again', normal: 'Normal mode', edit: 'Editing mode', design: 'Design mode',
       soon: 'Coming soon', mode: 'Creation mode', close: 'Close template library',
@@ -31,7 +31,7 @@ window.__ModuleLoader__.load({
     };
     const zh = {
       title: 'EAC design world', templates: '选择模板', library: '视频模板',
-      maintenance: '插件维护', workspace: '创作工作台',
+      maintenance: '插件维护', workspace: '创作工作台', motionEditor: '动效编辑器', motionDescription: '在画布中编辑图层和关键帧',
       selected: '已选模板', selectionFailed: '选择未能同步，请重试或重新加载插件。',
       addSelection: '重新加入', normal: '正常模式', edit: '剪辑模式', design: 'Design 模式',
       soon: '即将推出', mode: '创作模式', close: '关闭模板库',
@@ -272,18 +272,19 @@ window.__ModuleLoader__.load({
             onPointerDown: resize, onKeyDown: resize, onPointerMove: event => {
               if (event.currentTarget.hasPointerCapture(event.pointerId)) setWidth(Math.max(340, Math.min(window.innerWidth - 24, window.innerWidth - event.clientX)));
             }, onPointerUp: event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } }),
-          h('iframe', { title: t('canvas'), 'data-eac-frame': 'canvas', src: `${ORIGIN}/?view=canvas&sessionId=${encodeURIComponent(sessionId || '')}&mode=${mode}` })), document.body);
+          h('iframe', { title: mode === 'motion' ? t('motionEditor') : t('canvas'), 'data-eac-frame': 'canvas', src: `${ORIGIN}/?view=${mode === 'motion' ? 'design&panel=motion' : 'canvas'}&sessionId=${encodeURIComponent(sessionId || '')}&mode=${mode}` })), document.body);
       }
-      function NativeCanvas({ useTabInfo, sessionId }) {
+      function NativeCanvas({ useTabInfo, sessionId, motion = false }) {
         const { tab } = useTabInfo();
         const frame = React.useRef(null);
         const params = tab.navigation.params || {};
         const session = sessionId || params.sessionId || '';
+        const isMotion = motion || params.editor === 'motion';
         React.useEffect(() => tab.actions.bindCommands({ refresh: () => {
           if (frame.current) frame.current.src = frame.current.src;
         } }), [tab.actions]);
-        return h('iframe', { ref: frame, title: t('canvas'), 'data-eac-frame': 'canvas',
-          src: `${ORIGIN}/?view=canvas&sessionId=${encodeURIComponent(session)}&mode=${params.mode === 'edit' ? 'edit' : 'design'}`,
+        return h('iframe', { ref: frame, title: t(isMotion ? 'motionEditor' : 'canvas'), 'data-eac-frame': isMotion ? 'motion' : 'canvas',
+          src: `${ORIGIN}/?view=${isMotion ? 'design&panel=motion' : 'canvas'}&sessionId=${encodeURIComponent(session)}&mode=${params.mode === 'edit' ? 'edit' : 'design'}`,
           style: { display: 'block', width: '100%', height: '100%', border: 0, minHeight: 0 } });
       }
       ctx.effect(() => ctx.sidebarRightTabs.register({ id: 'eac-design-world/canvas', kind: 'eac-canvas',
@@ -291,6 +292,12 @@ window.__ModuleLoader__.load({
         guide: [{ id: 'canvas', order: 80, title: () => t('canvas'), description: () => t('designDescription') }] }));
       ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
         name: 'sidebar.right.pane.tab', key: 'eac-design-world/canvas', inject: sessionId => ({ sessionId }),
+      }, NativeCanvas)));
+      ctx.effect(() => ctx.sidebarRightTabs.register({ id: 'eac-design-world/motion-editor', kind: 'eac-motion-editor',
+        title: () => `EAC · ${t('motionEditor')}`, keepMounted: true,
+        guide: [{ id: 'motion-editor', order: 81, title: () => t('motionEditor'), description: () => t('motionDescription') }] }));
+      ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+        name: 'sidebar.right.pane.tab', key: 'eac-design-world/motion-editor', inject: sessionId => ({ sessionId, motion: true }),
       }, NativeCanvas)));
       function ComposerControls({ useInput, inputActions, sessionId }) {
         const draft = useInput(value => value?.draft || '');
@@ -347,6 +354,13 @@ window.__ModuleLoader__.load({
             catch { /* A hero session can exist before the host mounts its sidebar store. */ }
           }
           setCanvasOpen(value => !value);
+        };
+        const openMotion = () => {
+          if (sessionId) {
+            try { ctx.sidebarRight.openTab('eac-motion-editor', { params: { sessionId } }); return; }
+            catch { /* Keep the same owned frame when the host sidebar is not mounted. */ }
+          }
+          setCanvasOpen('motion');
         };
         const actions = React.useRef(null);
         actions.current = { stage, openPicker };
@@ -466,7 +480,8 @@ window.__ModuleLoader__.load({
                 title: selection.templateId ? `${t('selected')}: ${selection.templateName || selection.templateId}` : t('templates'),
                 onClick: openPicker }, icon('templates'), h('span', null, selection.templateName || t('templates'))),
               h('button', { type: 'button', className: 'eac-composer-button', title: t('canvas'), 'aria-label': t('canvas'),
-                onClick: openCanvas }, icon('canvas'))) : null,
+                onClick: openCanvas }, icon('canvas')),
+              selection.mode === 'design' && selection.kind === 'motion' ? h('button', { type: 'button', className: 'eac-composer-button', title: t('motionEditor'), 'aria-label': t('motionEditor'), onClick: openMotion }, icon('edit'), h('span', null, t('motionEditor'))) : null) : null,
             !pickerOpen ? error : null),
           selectionSeat ? createPortal(h('div', { className: 'eac-selection-rail' },
             selection.mode !== 'normal' && selection.templateId ? h(SelectionChip, { id: selection.templateId, name: selection.templateName, label: t('selected'),
@@ -482,7 +497,7 @@ window.__ModuleLoader__.load({
             pickerOpen ? h(PickerFrame, { key: selection.mode, frameRef: frame, selected: selection.templateId, designSystemId: selection.designSystemId, mode: selection.mode, kind: selection.kind, t }) : null,
             h('footer', { className: 'eac-modal-footer' }, error || h('span', null, t('draftOnly')),
               selection.templateId ? h('span', { role: 'status' }, `${t('selected')}: ${selection.templateName || selection.templateId}`) : null)),
-          canvasOpen ? h(CanvasPanel, { sessionId, mode: selection.mode, onClose: () => setCanvasOpen(false) }) : null,
+          canvasOpen ? h(CanvasPanel, { sessionId, mode: canvasOpen === 'motion' ? 'motion' : selection.mode, onClose: () => setCanvasOpen(false) }) : null,
           introSeat ? createPortal(h('section', { className: 'eac-intro', 'aria-label': libraryTitle },
             h('button', { type: 'button', className: 'eac-composer-button eac-intro-dismiss', 'aria-label': t('dismiss'),
               onClick: () => setDismissed(true) }, icon('close')),

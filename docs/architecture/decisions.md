@@ -186,3 +186,23 @@ transcripts remain in Git at `830003b`; this file keeps decisions and their limi
   Chocolatey installation paths. A native command launcher reproduces inherited-pipe retention; a Node launcher
   did not reproduce it and is not used as evidence of the failure.
 - Red-to-green regressions and CI scope are recorded in [progress](progress.md); historical A28/A29/A32 remain distinct.
+
+## ADR-020 — Editable motion reuses design revisions and the render queue
+
+- Reference OpenMotion's public studio/workspace behavior at the pinned SHA in
+  [motion-editor.md](motion-editor.md), and independently implement the layer,
+  canvas, property and keyframe timeline workflow. Import no upstream source,
+  assets, libraries, runtime, model gateway or dependencies.
+- Keep motion documents in DesignStore's immutable HTML revisions, separate from
+  video projects. The existing engine owns validated saves and revision conflicts;
+  the editor owns unsaved drafts, undo/redo and save-time mutation locks.
+- Approve only the dependency-free `motion-composition.mjs` as a shared browser
+  document/animation rule. The Node engine alone serializes its standalone HTML;
+  frontend minification cannot rewrite embedded runtime function identities.
+- Pin artifact ID and revision before admitting `render-motion` to the existing
+  queue. Regenerate trusted HTML from the saved model and reuse template capture,
+  staged FFmpeg publication, cancellation, determinism and technical QA.
+- Reject implicit conversion or replacement of ordinary/custom HTML, a second
+  scheduler/database, external image URLs and claims of full OpenMotion format or
+  provider parity. Existing source, video/audio and production workflows remain.
+- Actual validation, retained failures and target-host limitations are in progress.

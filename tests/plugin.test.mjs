@@ -315,7 +315,7 @@ test('remote proxy maps every engine operation and preserves HTTP failures', asy
     return { ok: !failure, status: failure ? 409 : 200,
       json: async () => failure ? { error: 'revision conflict' } : { ok: true } };
   });
-  for (const tool of toolDefinitions) await engine.handle(tool.name, { projectId: 'p', jobId: 'j' });
+  for (const tool of toolDefinitions) await engine.handle(tool.name, { projectId: 'p', jobId: 'j', ...(tool.name === 'motion_composition' ? { action: 'save' } : {}) });
   assert.deepEqual(requests.map(r => [r.method, r.url.split('4173')[1]]), [
     ['GET', '/api/state'], ['POST', '/api/projects'], ['GET', '/api/projects/p'],
     ['POST', '/api/projects/p/production'],
@@ -324,8 +324,18 @@ test('remote proxy maps every engine operation and preserves HTTP failures', asy
     ['POST', '/api/jobs'], ['GET', '/api/jobs/j'], ['POST', '/api/jobs/j/cancel'],
     ['POST', '/api/tools/template_read'], ['POST', '/api/tools/library_read'],
     ['POST', '/api/design/projects'], ['POST', '/api/design/artifacts'], ['GET', '/api/design/state'],
+    ['POST', '/api/design/projects/p/motion'],
     ['POST', '/api/tools/library_list'],
   ]);
+  await engine.handle('motion_composition', { action: 'read', projectId: 'p /1', artifactId: 'a /2', revision: 3 });
+  assert.equal(requests.at(-1).url, 'http://127.0.0.1:4173/api/design/projects/p%20%2F1/motion/a%20%2F2?revision=3');
+  assert.equal(requests.at(-1).method, 'GET');
+  assert.equal(requests.at(-1).body, undefined);
+  await engine.handle('motion_composition', { action: 'read', projectId: 'p', artifactId: 'a' });
+  assert.equal(requests.at(-1).url, 'http://127.0.0.1:4173/api/design/projects/p/motion/a');
+  const count = requests.length;
+  assert.throws(() => engine.handle('motion_composition', { action: 'delete' }), /read.*save/);
+  assert.equal(requests.length, count);
   failure = true;
   await assert.rejects(engine.handle('timeline_update', {}), { code: 'EAC_REMOTE_ERROR', message: 'revision conflict' });
 });
@@ -367,6 +377,7 @@ test('client never resizes a host composer it does not own', async () => {
 test('client uses genuine official slots and releases every registration', async () => {
   const module = await loadClient();
   const registrations = [];
+  const tabs = [];
   const disposers = [];
   let disposed = 0;
   module.apply({
@@ -376,7 +387,7 @@ test('client uses genuine official slots and releases every registration', async
     },
     effect: action => { disposers.push(action()); },
     sidebarRightTabs: { register: definition => {
-      assert.equal(definition.kind, 'eac-canvas');
+      tabs.push(definition);
       return () => disposed++;
     } },
     sidebarRight: { openTab() {} },
@@ -390,6 +401,15 @@ test('client uses genuine official slots and releases every registration', async
   });
   assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']);
   assert.ok(registrations.some(row => row.options.name === 'sidebar.right.pane.tab' && row.options.key === 'eac-design-world/canvas'));
+  assert.deepEqual(tabs.map(tab => tab.kind), ['eac-canvas', 'eac-motion-editor']);
+  const motion = registrations.find(row => row.options.name === 'sidebar.right.pane.tab' && row.options.key === 'eac-design-world/motion-editor');
+  assert.ok(motion);
+  const motionFrame = renderToStaticMarkup(React.createElement(motion.component, {
+    ...motion.options.inject('session /1'), useTabInfo: () => ({ tab: { navigation: { params: {} }, actions: { bindCommands() {} } } }),
+  }));
+  assert.match(motionFrame, /view=design&amp;panel=motion&amp;sessionId=session%20%2F1/);
+  assert.equal(tabs[1].keepMounted, true);
+  assert.equal(tabs[1].guide[0].id, 'motion-editor');
   assert.ok(registrations.some(row => row.options.name === 'conversation.input.left'),
     'mode controls must live inside the composer toolbar');
   assert.ok(!registrations.some(row => row.options.name === 'conversation.composer.dock'),
@@ -412,7 +432,7 @@ test('client uses genuine official slots and releases every registration', async
   assert.match(restoredSelection, /Editing mode/);
   assert.match(restoredSelection, /data-eac-selected-template="03-isometric"/);
   for (const dispose of disposers.reverse()) dispose();
-  assert.equal(disposed, registrations.length + 2);
+  assert.equal(disposed, registrations.length + tabs.length + 1);
 });
 
 test('template messages require the exact picker iframe and loopback origin', async () => {

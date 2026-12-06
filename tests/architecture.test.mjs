@@ -82,6 +82,14 @@ test('shared browser policy cannot acquire a transitive Node dependency', async 
   assert.equal(architectureViolations(graph).length, 2);
 });
 
+test('shared motion document stays browser-safe without granting runtime modules UI access', async t => {
+  const graph = await fixture(t, {
+    'ui/editor.jsx': "import '../src/motion-composition.mjs';",
+    'src/motion-composition.mjs': "import './store.mjs';", 'src/store.mjs': '',
+  });
+  assert.equal(architectureViolations(graph).length, 2);
+});
+
 test('cycles through re-exports and dynamic imports are rejected, including self-imports', async t => {
   const graph = await fixture(t, {
     'src/a.mjs': "export * from './b.mjs';", 'src/b.mjs': "await import('./a.mjs');",

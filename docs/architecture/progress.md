@@ -286,6 +286,111 @@ Only the test and this progress record changed. Repository identity is the
 user-confirmed account/noreply address; the new commit and remote acceptance
 are recorded separately in the verification JSON and PR.
 
+## Native motion editor — 2026-12-06
+
+The OpenMotion-inspired editor is implemented independently across 27 source/test/
+documentation files: layer rail, editable canvas, inspector, layer
+clips and keyframes. Text/rect/ellipse/raster images, transform/opacity animation,
+five easings, presets, undo/redo, local drafts, immutable saves/history, pinned
+MP4 export and cancellation use EAC's existing persistence, engine and queue.
+No OpenMotion source/assets/runtime/dependency was copied or installed. Reference
+scope and explicit product boundaries are in motion-editor.md and ADR-020.
+
+Caller review included native registration, remote host proxy, HTTP routes,
+stdio/local MCP, template-render callers and existing design/workspace consumers.
+The first combined regression exposed the missing remote host route; both host
+and MCP now forward read/save to dedicated motion routes, with real shared-engine
+revision/conflict tests. The generic HTTP tool whitelist remains unchanged.
+
+The browser regression exposed deferred React history setters reading the mutated
+current ref: the second undo retained an unwanted key. Snapshotting history before
+mutation repaired it without relaxing key-count assertions. File switches remount
+by project/artifact identity to isolate drafts/history/late reads. Rotated/scaled
+resizing keeps the opposite corner fixed. Focused buttons retain native Space
+activation rather than being intercepted by playback. Filename trimming happens
+before customized-source checks, matching DesignStore's existing filename identity.
+
+Retained early UI failures include a requested non-frame-aligned seek, hidden-role
+lookup, invalid PNG fixture and the actual undo defect. The first new cancellation
+check expected immediate terminal status from an asynchronous acknowledgement;
+it now checks HTTP acceptance and still requires the UI/backend to reach cancelled,
+with no MP4 or capture-frame staging directory left. No timeout, production retry,
+assertion tolerance or skip was added to hide a failure.
+
+Before the final source-line-ending portability check, focused serial verification
+passed 87/87 with zero skips. Real 320x180/6fps/1s MP4 capture/encode/QA pinned revision
+1 while the artifact advanced to revision 2; repeated frames were byte-identical.
+UI checks cover text, image import, layer order/visibility/lock, keyframe dragging,
+gesture undo/redo, transformed resize, save locks, history, conflicts, independent
+file drafts, first save, reload, 320/390/560/760px layouts, light/dark themes and the
+owned plugin sidebar. Actual running DSH acceptance is still separate.
+
+PR #21 was independently merged upstream at 2026-12-05T18:14:52Z (dec83686).
+The new feature uses feat/native-motion-editor rebased onto cdd3d83, preserving the
+upstream 0.7.0 release, package metadata and replacement README screenshots. It is
+a follow-up PR rather than a rewrite of the merged PR; no deployment is authorized.
+
+Raw evidence is local/ignored under artifacts/architecture/motion-editor/:
+model-render.log, ui-{first,second,third,fourth,fifth,sixth,history-fix}.log,
+focused.log, transports-first.log, focused-switch.log, focused-final.log, screenshots,
+render.mp4/render-source.html/render-receipt.json and line-endings-red.log.
+After rebasing, npm ci/build/architecture succeeded on the 0.7.0 main baseline.
+Architecture: 89 modules / 467 imports / zero cycles or violations. The first full
+Node 26.7.0 npm test passed 599 total / 586 passed / zero failures / 13 optional or
+platform skips. This run preceded the following explicit portability correction.
+
+An LF-vs-CRLF source-module experiment then proved generated HTML was different,
+so the exact canonical comparison would reject Windows revisions on macOS. Only
+the serialized function source now normalizes to LF; a regression imports both
+source variants and requires identical bytes plus cross-reading. The original
+two failing hashes remain in line-endings-red.log; line-endings-green.log records
+matching hashes after repair. Images also inherit the canvas layer's corner radius
+to match the standalone renderer. The final motion model/render/UI set passed
+28/28 with zero skips (portable-focused.log), including real cancellation cleanup
+and native keyboard Save activation. Both desktop theme screenshots and the
+rendered MP4 frame were visually inspected; no human content approval is implied.
+
+npm ci still reports four existing advisories (three moderate, one critical); no
+dependency/lockfile change or automatic audit fix was made. The missing optional
+local ASR model, real DSH host acceptance and historical A28/A29/A32 remain explicit
+limits. Node 22.23.5 focused native/HTTP/MCP/architecture checks passed 76/76,
+zero skips (node22-focused.log). The first final-source full run instead had 600
+total / 586 passes / one failure / 13 skips: the motion UI's history selector
+stayed disabled during selectOption at line 139. Preserve full-portable.log; a
+subsequent focused success alone is not a repair. Failure-only UI/network/draft
+capture was added before diagnosing that state. A later successful focused run
+(7 passed / one existing optional-motion skip) was retained as diagnosis only.
+
+The history regression was made deterministic: keep an element handle to the
+editor body, load v1 and require that handle to remain connected. Original code
+failed this assertion (history-body-red.log/png/json). Capture shows v1 had loaded
+as a draft, busy=false and the history selector disabled by the legitimate dirty
+state; the original whole-editor loading branch had detached the active control.
+That detachment is consistent with the intermittent selectOption retry/timeout,
+although no state capture exists for the original full failure. Retain the editor
+while loading history instead of unmounting it. The original selectOption, timeout,
+restored copy and version assertions remain, plus the connected-node regression.
+
+The user then requested direct DSH right-sidebar registration. A dedicated
+EAC · 动效编辑器 guide/tab (eac-motion-editor) opens view=design&panel=motion without
+changing composer mode, with current-session injection, keepMounted, refresh and
+the existing owned-frame theme bridge. The composer shortcut targets the same tab.
+The host fixture now resolves registered tab kinds/slot keys rather than always
+rendering the canvas component. A real browser test exercises the direct registry
+entry in normal mode, switches sessions and verifies the editor URL and page.
+Native registration/disposal, motion UI, themes and existing source editor checks
+passed 34/34 with zero skips (sidebar-history-focused.log). This is host-fixture
+integration, not evidence of installation into the running DSH application.
+Final Windows/Node 26.7.0 npm test on the sidebar/history implementation passed
+600 total / 587 passed / zero failures / 13 existing optional/platform skips /
+zero cancelled (full-sidebar.log). Node 22.23.5 native/HTTP/MCP/architecture checks
+passed 76/76 with zero skips on the same implementation (node22-sidebar.log).
+Build and git diff --check passed; architecture remains 89 modules / 467 imports /
+zero cycles or violations (build-sidebar.log, architecture-sidebar.log).
+No source change followed this final full run; only this evidence record changed.
+GitHub run/PR identity and final head are preserved in the ignored verification
+receipt and follow-up PR. These results do not imply deployment or live DSH-host
+acceptance, or establish a repair for retained A28/A29/A32 failures.
 ## Retained failures and diagnostic limits
 
 - **A28, unresolved:** first closing Node 22 failed two-slide captureScreenshot without a format label;

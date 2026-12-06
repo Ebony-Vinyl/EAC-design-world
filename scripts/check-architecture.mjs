@@ -7,7 +7,7 @@ import { ROOT } from '../src/paths.mjs';
 
 const moduleExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const portable = path => path.replaceAll('\\', '/');
-const browserShared = new Set(['src/preview-policy.mjs', 'src/template-preview-bridge.mjs']);
+const browserShared = new Set(['src/preview-policy.mjs', 'src/template-preview-bridge.mjs', 'src/motion-composition.mjs']);
 const catalogConsumers = new Set(['src/engine.mjs', 'src/server.mjs', 'src/render-template.mjs']);
 const browserModule = file => (file.startsWith('ui/') && file !== 'ui/verify.mjs')
   || file === 'plugin/client.js' || browserShared.has(file);
@@ -117,7 +117,7 @@ export function architectureViolations(graph) {
       violations.push(`Browser code depends on Node/runtime code: ${edge}`);
     }
     if (browserShared.has(from) && (!local || !browserShared.has(to))) {
-      violations.push(`Browser-shared policy must stay dependency-free: ${edge}`);
+      violations.push(`Browser-shared module must stay dependency-free: ${edge}`);
     }
   }
   for (const cycle of dependencyCycles(graph)) violations.push(`Dependency cycle: ${cycle.join(' <-> ')}`);

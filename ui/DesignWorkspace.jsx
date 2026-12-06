@@ -3,7 +3,7 @@ import {
   ArrowDownToLine, ArrowRight, Check, ChevronLeft, ChevronRight, CircleAlert,
   Code2, ExternalLink, Eye, FileImage, FileText, Film, FolderOpen, Layers3,
   LayoutGrid, ListVideo, LoaderCircle, Monitor, Palette, Plus, RefreshCw, Save,
-  Search, Smartphone, Sparkles, Tablet, Type, X,
+  Search, Smartphone, Sparkles, Tablet, Type, WandSparkles, X,
 } from 'lucide-react';
 import { api, fileUrl, outputPaths } from './api';
 import { kindLabel, resolveDesignSystems, resolveLibraryTemplates, sourceLabel } from './templates';
@@ -11,6 +11,7 @@ import './design-workspace.css';
 import LibraryThumbnail from './LibraryThumbnail';
 import Dialog from './Dialog';
 import ThemeControl from './ThemeControl';
+import MotionEditor from './MotionEditor';
 import { previewCsp } from '../src/preview-policy.mjs';
 
 function isolatedPreview(content) {
@@ -162,10 +163,10 @@ function SystemDialog({ system, onClose, onUse }) {
   </Dialog>;
 }
 
-function ProjectDialog({ selection, sessionId, onCreate, onClose, busy }) {
+function ProjectDialog({ selection, sessionId, onCreate, onClose, busy, defaultKind = 'website' }) {
   const [title, setTitle] = useState('');
   const [brief, setBrief] = useState('');
-  const [kind, setKind] = useState(designKinds.includes(selection?.kind) ? selection.kind : 'website');
+  const [kind, setKind] = useState(defaultKind === 'motion' ? 'motion' : designKinds.includes(selection?.kind) ? selection.kind : 'website');
   const submit = event => {
     event.preventDefault();
     onCreate({ title, brief, kind, ...(selection?.type === 'template' ? { templateId: selection.id } : {}), ...(selection?.type === 'system' ? { designSystemId: selection.id } : {}), sessionId });
@@ -421,8 +422,8 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
   const [selection, setSelection] = useState(null);
   const [systemDetail, setSystemDetail] = useState(null);
   const [projectDialog, setProjectDialog] = useState(false);
-  const [projectId, setProjectId] = useState('');
-  const [artifactId, setArtifactId] = useState('');
+  const [projectId, setProjectId] = useState(() => new URLSearchParams(location.search).get('project') || '');
+  const [artifactId, setArtifactId] = useState(() => new URLSearchParams(location.search).get('artifact') || '');
   const [busy, setBusy] = useState('');
   const [toast, setToast] = useState(null);
   const [connectionError, setConnectionError] = useState('');
@@ -512,7 +513,7 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
       notify(seeded ? `已创建「${created.title}」的起始文件，请按简报修改` : `已创建「${created.title}」`);
       setProjectId(created.id);
       setProjectDialog(false);
-      setView('editor');
+      setView(input.kind === 'motion' && !seeded ? 'motion' : 'editor');
       setArtifactId(seeded?.id || '');
       await loadDesign();
     } catch (error) { notify(error.message, 'error'); }
@@ -538,8 +539,8 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
     setSystemDetail(null);
     notify(`已选择设计体系「${system.name}」`);
   };
-  const openEditor = project => { setProjectId(project.id); setArtifactId(project.artifacts?.[0]?.id || ''); setView('editor'); };
-  const tab = (id, Icon, label, count) => <button role="tab" aria-selected={view === id} className={view === id ? 'selected' : ''} onClick={() => setView(id)}><Icon size={15} />{label}{count !== undefined && <span className="count">{count}</span>}</button>;
+  const openEditor = project => { setProjectId(project.id); setArtifactId(project.artifacts?.[0]?.id || ''); setView(project.kind === 'motion' ? 'motion' : 'editor'); };
+  const tab = (id, Icon, label, count) => <button role="tab" aria-selected={view === id} disabled={busy === 'save'} className={view === id ? 'selected' : ''} onClick={() => setView(id)}><Icon size={15} />{label}{count !== undefined && <span className="count">{count}</span>}</button>;
 
   return <div className={`dw-shell ${embedded ? 'dw-embedded' : ''}`}>
     <div className="dw-topbar">
@@ -547,10 +548,11 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
         {tab('library', Palette, '设计库', systems.length + templates.length)}
         {tab('projects', FolderOpen, '我的作品', projects.length)}
         {tab('editor', Code2, '编辑与预览')}
+        {tab('motion', WandSparkles, '动效编辑器')}
       </div>
       <div className="dw-topbar-right">
         {(embedded || !providedLibrary) && <ThemeControl />}
-        <Button icon={Plus} variant="primary" onClick={() => setProjectDialog(true)}>新建作品</Button>
+        <Button icon={Plus} variant="primary" disabled={busy === 'save'} onClick={() => setProjectDialog(true)}>新建作品</Button>
         <span className={`availability ${connectionError ? '' : 'available'}`} />
         <span className="muted">{connectionError ? '设计服务未连接' : `${systems.length} 设计体系 · ${templates.length} 模板`}</span>
         <button className="icon-button" title="刷新设计作品" aria-label="刷新设计作品" onClick={loadDesign}><RefreshCw size={16} /></button>
@@ -559,6 +561,12 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
     {selection && <div className="dw-selection-bar"><span className="tiny-dot" /><strong>{selection.type === 'system' ? '设计体系' : '创作模板'}</strong><span>{selection.name}</span><span className="muted">· {kindLabel(selection.kind)}</span><Button icon={Plus} variant="primary" onClick={() => setProjectDialog(true)}>用它新建作品</Button><button className="icon-button" title="清除选择" aria-label="清除选择" onClick={() => setSelection(null)}><X size={15} /></button></div>}
     {connectionError && <div className="connection-banner" role="status"><CircleAlert size={16} /><span>设计作品服务未连接<span className="connection-detail"> · {connectionError}</span></span><Button icon={RefreshCw} variant="ghost" onClick={loadDesign}>重试</Button></div>}
     <div className="dw-body">
+      {view === 'motion' && <>
+        <div className="me-project-picker"><label>动效项目<select aria-label="选择动效项目" value={selectedProject?.kind === 'motion' ? projectId : ''} disabled={busy === 'save'} onChange={event => { setProjectId(event.target.value); setArtifactId(''); }}><option value="">选择一个动效项目</option>{projects.filter(item => item.kind === 'motion').map(item => <option value={item.id} key={item.id}>{item.title}</option>)}</select></label></div>
+        {selectedProject?.kind === 'motion' ? <MotionEditor key={`${selectedProject.id}:${artifactId || 'new'}`} project={selectedProject} artifactId={artifactId} onSelectArtifact={setArtifactId}
+          onSaved={async saved => { await loadDesign(); setArtifactId(saved.id); }} onBusy={value => setBusy(value ? 'save' : '')} onSource={() => setView('editor')} notify={notify} />
+          : <Empty icon={Film} title="新建或选择动效项目" description="在画布上编辑文字、图形和图片，用图层时间线与关键帧制作动效。" action={<Button icon={Plus} variant="primary" onClick={() => setProjectDialog(true)}>新建动效项目</Button>} />}
+      </>}
       {view === 'library' && <LibraryPanel templates={templates} systems={systems} loading={libraryState.loading} error={libraryState.error}
         kindFilter={kindFilter} setKindFilter={setKindFilter} query={query} setQuery={setQuery} selected={selection}
         onSelectTemplate={pickTemplate} onSelectSystem={pickSystem} onOpenSystem={setSystemDetail} onRetry={loadLibrary}
@@ -568,7 +576,7 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
         ? <EditorPanel key={selectedProject.id} project={selectedProject} artifacts={selectedProject.artifacts || []} artifactId={artifactId} onSelectArtifact={setArtifactId} onSave={saveArtifact} busy={busy} notify={notify} />
         : <Empty icon={Code2} title="先选择一个作品" description="在「我的作品」中选择或新建一个作品，然后在这里编写与预览文件。" action={<Button icon={FolderOpen} variant="primary" onClick={() => setView('projects')}>前往我的作品</Button>} />)}
     </div>
-    {projectDialog && <ProjectDialog selection={selection} sessionId={sessionId} onCreate={createProject} onClose={() => setProjectDialog(false)} busy={busy === 'project'} />}
+    {projectDialog && <ProjectDialog selection={view === 'motion' && selection?.kind !== 'motion' ? null : selection} defaultKind={view === 'motion' ? 'motion' : 'website'} sessionId={sessionId} onCreate={createProject} onClose={() => setProjectDialog(false)} busy={busy === 'project'} />}
     {systemDetail && <SystemDialog system={systemDetail} onClose={() => setSystemDetail(null)} onUse={pickSystem} />}
     {toast && <div className={`toast ${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>{toast.type === 'error' ? <CircleAlert size={18} /> : <Check size={18} />}<span>{toast.message}</span><button className="icon-button" title="关闭提示" aria-label="关闭提示" onClick={() => setToast(null)}><X size={15} /></button></div>}
   </div>;

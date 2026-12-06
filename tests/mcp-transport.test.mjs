@@ -9,6 +9,7 @@ import { ROOT } from '../src/paths.mjs';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 import { mcpRoute } from '../src/mcp.mjs';
+import { createMotionComposition, createMotionLayer } from '../src/motion-composition.mjs';
 
 test('MCP route forwards exactly the provided asset import selector', () => {
   const template = mcpRoute('asset_import', { projectId: 'p 1', templateId: 'sc-blur-slide' });
@@ -20,6 +21,10 @@ test('MCP route forwards exactly the provided asset import selector', () => {
   // No phantom keys: an absent selector must not reach the engine as undefined/null.
   assert.deepEqual(mcpRoute('asset_import', { projectId: 'p 1' })[2], { projectId: 'p 1' });
   assert.equal(mcpRoute('unknown_tool', {}), null);
+  const motion = { action: 'save', projectId: 'p /1', revision: 0, composition: createMotionComposition() };
+  assert.deepEqual(mcpRoute('motion_composition', motion), ['POST', '/api/design/projects/p%20%2F1/motion', motion]);
+  assert.deepEqual(mcpRoute('motion_composition', { action: 'read', projectId: 'p', artifactId: 'a /2', revision: 1 }), ['GET', '/api/design/projects/p/motion/a%20%2F2?revision=1']);
+  assert.throws(() => mcpRoute('motion_composition', { action: 'delete' }), /read.*save/);
 });
 
 test('real stdio MCP imports a Shotcraft templateId through the HTTP server', { timeout: 60000 }, async () => {
@@ -54,6 +59,15 @@ test('real stdio MCP imports a Shotcraft templateId through the HTTP server', { 
     assert.match(conflict.content[0].text, /path|templateId/);
     const missing = await client.callTool({ name: 'asset_import', arguments: { projectId: project.id } });
     assert.equal(missing.isError, true);
+    const design = await call('design_project_create', { title: 'MCP editable motion', kind: 'motion' });
+    const composition = createMotionComposition();
+    composition.layers.push(createMotionLayer('text', composition, 'title'));
+    const motion = await call('motion_composition', { action: 'save', projectId: design.id, name: 'motion.html', revision: 0, composition });
+    const restored = await call('motion_composition', { action: 'read', projectId: design.id, artifactId: motion.id, revision: 1 });
+    assert.deepEqual(restored.composition, composition);
+    const stale = await client.callTool({ name: 'motion_composition', arguments: { action: 'save', projectId: design.id, name: motion.name, revision: 0, composition } });
+    assert.equal(stale.isError, true);
+    assert.match(stale.content[0].text, /其他保存更新/);
   } finally {
     await client.close().catch(() => {});
     await app.close();

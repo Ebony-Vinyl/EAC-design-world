@@ -7,6 +7,10 @@ const dict = {};
 let plugin;
 let revealSidebar = () => {};
 const tabDefinitions = [];
+const openSidebar = (kind, { params = {} } = {}) => {
+  if (!tabDefinitions.some(item => item.kind === kind)) throw new Error('Missing tab type');
+  revealSidebar({ kind, params });
+};
 const Menu = ({ anchor, open, items, onSelect, onClose }) => <span>{anchor}{open && <span className="qa-menu" role="menu">{items.map(item => <button role="menuitem" key={item.id} disabled={item.disabled} onClick={() => onSelect(item.id)}>{item.label}</button>)}<button onClick={onClose}>关闭菜单</button></span>}</span>;
 const Modal = ({ open, children, className }) => open ? <div role="dialog" className={`qa-modal ${className}`}>{children}</div> : null;
 window.__ModuleLoader__ = { load(entry) {
@@ -21,7 +25,7 @@ window.__ModuleLoader__ = { load(entry) {
     effect: callback => callback(),
     slots: { inject: (_name, callback) => callback(), register: (options, component) => { registrations.push({ options, component }); return () => {}; } },
     sidebarRightTabs: { register: definition => { tabDefinitions.push(definition); return () => {}; } },
-    sidebarRight: { openTab: (kind, { params }) => { if (!tabDefinitions.some(item => item.kind === kind)) throw new Error('Missing tab type'); revealSidebar(params); } },
+    sidebarRight: { openTab: openSidebar },
   });
 } };
 const backend = new URLSearchParams(location.search).get('backend');
@@ -30,7 +34,6 @@ if (backend && /^http:\/\/127\.0\.0\.1:\d+$/.test(backend)) {
   new Function(source.replace("const ORIGIN = 'http://127.0.0.1:4173';", `const ORIGIN = '${backend}';`))();
 } else await import('/plugin/client.js');
 const Controls = registrations.find(item => item.options.name === 'conversation.input.left').component;
-const Canvas = registrations.find(item => item.options.name === 'sidebar.right.pane.tab').component;
 const Settings = registrations.find(item => item.options.name === 'settings.section').component;
 function App() {
   const [draft, setDraft] = useState('');
@@ -38,6 +41,9 @@ function App() {
   const [phase, setPhase] = useState('hero');
   const [canvas, setCanvas] = useState(null);
   const [settings, setSettings] = useState(false);
+  const definition = canvas && tabDefinitions.find(item => item.kind === canvas.kind);
+  const pane = definition && registrations.find(item => item.options.name === 'sidebar.right.pane.tab' && item.options.key === definition.id);
+  const Canvas = pane?.component;
   revealSidebar = setCanvas;
   const inputActions = {
     captureInsertion: () => ({ start: draft.length, end: draft.length, draftRev: draft.length }),
@@ -51,6 +57,7 @@ function App() {
   const wideLayout = new URLSearchParams(location.search).get('wideLayout') === '1';
   return <main style={wideLayout ? { maxWidth: 'none', marginLeft: 180, marginRight: 0 } : undefined}>
     <h1>宿主模式切换与右侧画布验收</h1>
+    <nav aria-label="DSH 右侧边栏入口">{tabDefinitions.map(tab => <button key={tab.id} onClick={() => openSidebar(tab.kind)}>{tab.title()}</button>)}</nav>
     <div className="qa-meta">测试会话：{sessionId}<button onClick={() => setSettings(value => !value)}>打开插件维护</button><button onClick={() => setSession(value => value === 'qa-composer-session' ? 'qa-second-session' : 'qa-composer-session')}>切换测试会话</button><button onClick={() => setPhase(value => value === 'hero' ? 'active' : 'hero')}>切换对话阶段</button><button onClick={() => setDraft('')}>清空测试草稿</button></div>
     <div data-phase={phase}>
       <div data-composer-card="true" style={wideLayout ? { maxWidth: 760, width: '100%', marginInline: 'auto' } : undefined}>
@@ -59,7 +66,7 @@ function App() {
       </div>
     </div>
     {settings && <section aria-label="插件维护模拟"><Settings /></section>}
-    {canvas && <aside className="qa-sidebar" aria-label="原生侧栏模拟"><button onClick={() => setCanvas(null)}>关闭预览侧栏</button><div><Canvas sessionId={sessionId} useTabInfo={() => ({ tab: { navigation: { params: canvas }, actions: { bindCommands: () => () => {} } } })} /></div></aside>}
+    {Canvas && <aside className="qa-sidebar" aria-label="原生侧栏模拟"><button onClick={() => setCanvas(null)}>关闭预览侧栏</button><div><Canvas {...pane.options.inject(sessionId)} useTabInfo={() => ({ tab: { navigation: { params: canvas.params }, actions: { bindCommands: () => () => {} } } })} /></div></aside>}
   </main>;
 }
 createRoot(document.getElementById('root')).render(<App />);
