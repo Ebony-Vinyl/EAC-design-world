@@ -1,0 +1,229 @@
+{
+  "source": "assets/reference/approved-film-preview.mp4",
+  "note": "Demo frames taken from the approved reference film. Frames for shots 15-37 already contain the approved typography, so the renderer skips the transparent title overlay for these to avoid double lettering. Replace images/sceneNN.png with clean generated stills to use the real title overlays.",
+  "fps": 25,
+  "scenes": [
+    {
+      "scene_id": "scene01",
+      "shot": 1,
+      "frame": 16,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene02",
+      "shot": 2,
+      "frame": 45,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene03",
+      "shot": 3,
+      "frame": 71,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene04",
+      "shot": 4,
+      "frame": 89,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene05",
+      "shot": 5,
+      "frame": 98,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene06",
+      "shot": 6,
+      "frame": 104,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene07",
+      "shot": 7,
+      "frame": 113,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene08",
+      "shot": 8,
+      "frame": 127,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene09",
+      "shot": 9,
+      "frame": 141,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene10",
+      "shot": 10,
+      "frame": 155,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene11",
+      "shot": 11,
+      "frame": 169,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene12",
+      "shot": 12,
+      "frame": 183,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene13",
+      "shot": 13,
+      "frame": 197,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene14",
+      "shot": 14,
+      "frame": 211,
+      "has_baked_typography": false
+    },
+    {
+      "scene_id": "scene15",
+      "shot": 15,
+      "frame": 223,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene16",
+      "shot": 16,
+      "frame": 232,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene17",
+      "shot": 17,
+      "frame": 241,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene18",
+      "shot": 18,
+      "frame": 250,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene19",
+      "shot": 19,
+      "frame": 262,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene20",
+      "shot": 20,
+      "frame": 272,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene21",
+      "shot": 21,
+      "frame": 281,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene22",
+      "shot": 22,
+      "frame": 290,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene23",
+      "shot": 23,
+      "frame": 298,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene24",
+      "shot": 24,
+      "frame": 307,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene25",
+      "shot": 25,
+      "frame": 316,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene26",
+      "shot": 26,
+      "frame": 323,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene27",
+      "shot": 27,
+      "frame": 330,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene28",
+      "shot": 28,
+      "frame": 338,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene29",
+      "shot": 29,
+      "frame": 345,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene30",
+      "shot": 30,
+      "frame": 353,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene31",
+      "shot": 31,
+      "frame": 360,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene32",
+      "shot": 32,
+      "frame": 366,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene33",
+      "shot": 33,
+      "frame": 373,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene34",
+      "shot": 34,
+      "frame": 380,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene35",
+      "shot": 35,
+      "frame": 387,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene36",
+      "shot": 36,
+      "frame": 392,
+      "has_baked_typography": true
+    },
+    {
+      "scene_id": "scene37",
+      "shot": 37,
+      "frame": 397,
+      "has_baked_typography": true
+    }
+  ]
+}

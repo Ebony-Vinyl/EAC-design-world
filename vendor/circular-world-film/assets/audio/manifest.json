@@ -1,0 +1,14 @@
+{
+  "file": "reference-score.m4a",
+  "source_file": "A2_v7_咫尺之间_两镜重新生成_青花瓷封面.mp4",
+  "source_sha256": "f113c79344b3bfdbcc1da9844cb2aa8cb2c5c91ffb5e198342993403bed65b98",
+  "audio_sha256": "ece1721e976deeb842cc028264eb147674563502ecf09910afe7c867300f67ef",
+  "extraction": "Original AAC packets copied from the approved final film without re-encoding. No time shift or extra silence.",
+  "timeline_start_seconds": 0,
+  "duration_seconds": 20.08,
+  "sample_rate": 48000,
+  "channels": 2,
+  "decoded_pcm_sha256": "50196d500a636ea3b6f730f8e3e3f95a75e90681354071c9e6b1e7baa7b1b253",
+  "decoded_audio_matches_source": true,
+  "purpose": "Default original reference music; custom music is optional."
+}

@@ -105,6 +105,7 @@ test('host design mode context resolves only the current session and prefixes re
   assert.equal(design.sections.length, 1);
   assert.match(design.sections[0].text, /eac_design_project_create/);
   assert.match(design.sections[0].text, /od-deck/);
+  assert.equal(Number.isFinite(design.sections[0].order), true, 'assembled sections need a finite order so the persisted system/message stays JSON-serializable');
   const normal = await assemble(base, { agent: { id: 'other-session' } }, async () => base);
   assert.equal(normal.sections.length, 0);
   await active.close();

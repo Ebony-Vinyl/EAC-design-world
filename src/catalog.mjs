@@ -47,6 +47,14 @@ export const templates = [
     source: 'local-skill', entry: 'vendor/motion-promo-film-v2/references/example-film.html',
     prompt: 'vendor/motion-promo-film-v2/SKILL.md', width: 1920, height: 1080, duration: 65,
     status: 'source-ready', license: 'local-skill-see-notices'
+  },
+  {
+    id: 'circular-world-film', name: '圆弧万象 · 概念片', category: '概念',
+    description: '以圆弧为视觉锚点的 37 场景概念片：20.08 秒 / 502 帧 / 38 硬切 / 25fps，复古颗粒与递进字幕',
+    source: 'local-skill', entry: 'vendor/circular-world-film/entry.html',
+    prompt: 'vendor/circular-world-film/SKILL.md', width: 1920, height: 1080, duration: 20.08,
+    status: 'source-ready', license: 'local-skill-see-notices',
+    thumbnail: '/vendor/circular-world-film/assets/reference/contact-sheet.jpg'
   }
 ];
 

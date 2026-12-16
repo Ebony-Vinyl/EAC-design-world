@@ -211,7 +211,10 @@ export function activate(ctx, config = {}, dependencies = {}) {
         const hint = designContextFor(record);
         if (!hint) return resolved;
         const text = hint.replace(/\b[a-z_]+\b/g, word => handles.has(word) ? `eac_${word}` : word);
-        return { ...resolved, sections: [...resolved.sections, { name: 'eac-design-world:composer', text, interpolate: false }] };
+        // `order` is required: the host copies every assembled section's `order` into
+        // the persisted system/message source, and an undefined property fails the
+        // session store's lossless-JSON snapshot ("carries non-JSON-serializable data").
+        return { ...resolved, sections: [...resolved.sections, { name: 'eac-design-world:composer', order: 8600, text, interpolate: false }] };
       }));
       return { engine, server, close };
     } catch (error) {

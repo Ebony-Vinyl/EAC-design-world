@@ -1,0 +1,24 @@
+{
+ "total_seconds": 167.3,
+ "tracks": [
+  {
+   "path": "C:/path/to/项目根/配乐/完整原曲/01_Track-A.mp3",
+   "start": 41.0
+  },
+  {
+   "path": "C:/path/to/项目根/配乐/完整原曲/02_Track-B.mp3",
+   "start": 3.0
+  },
+  {
+   "path": "C:/path/to/项目根/配乐/完整原曲/03_Track-C.mp3",
+   "start": 43.0
+  }
+ ],
+ "min_segment": 50.0,
+ "crossfade": 0.8,
+ "edge_fade": 1.2,
+ "compress": "acompressor=threshold=0.12:ratio=2.2:attack=30:release=600:makeup=1.4",
+ "ffmpeg": "C:/tools/ffmpeg/bin/ffmpeg.exe",
+ "sample_rate": 48000,
+ "target_rms_dbfs": -21
+}

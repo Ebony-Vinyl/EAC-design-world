@@ -1,0 +1,1289 @@
+{
+  "schema_version": 1,
+  "preset": "circular-world-approved-20s",
+  "fps": 25,
+  "total_frames": 502,
+  "duration_s": 20.08,
+  "width": 1920,
+  "height": 1080,
+  "aspect_ratio": "16:9",
+  "logical_shots": 38,
+  "unique_scenes": 37,
+  "time_domain": "zero-based output presentation frame index, half-open ranges",
+  "cuts_frames": [
+    0,
+    32,
+    58,
+    84,
+    95,
+    101,
+    107,
+    120,
+    135,
+    148,
+    162,
+    177,
+    190,
+    204,
+    219,
+    227,
+    237,
+    245,
+    256,
+    268,
+    276,
+    286,
+    294,
+    302,
+    313,
+    320,
+    326,
+    334,
+    342,
+    349,
+    357,
+    363,
+    370,
+    377,
+    384,
+    390,
+    395,
+    400,
+    502
+  ],
+  "transition": "hard_cut",
+  "audio": {
+    "start_offset_s": 0,
+    "source_in_s": 0,
+    "duration_s": 20.08,
+    "sample_rate": 48000,
+    "channels": 2,
+    "reference_measured_lufs": -15.2,
+    "reference_true_peak_dbfs": -1.2,
+    "original_normalization_target_lufs": -15,
+    "note": "Template timing is locked to the bundled original reference soundtrack assets/audio/reference-score.m4a at 0.00 s, with no time-stretch. It is the default. An optional replacement soundtrack must be conformed to this cue grid to preserve timing."
+  },
+  "copy": {
+    "main": [
+      "Within",
+      "every form",
+      "a universe"
+    ],
+    "ending": [
+      "咫尺之间",
+      "万象自生"
+    ]
+  },
+  "typography": {
+    "body_font_family": "Georgia",
+    "ending_font_family": "Songti SC",
+    "body_bottom_y": 530,
+    "horizontal_alignment": "center",
+    "ivory_rgb": [
+      247,
+      241,
+      222
+    ],
+    "near_black_rgb": [
+      26,
+      25,
+      22
+    ],
+    "ending_rgb": [
+      247,
+      241,
+      225
+    ],
+    "static_within_shot": true,
+    "change_size_on_cut": true,
+    "render_oversample": 3,
+    "font_programs_bundled": false,
+    "distress": {
+      "stable_random_seed_per_title": true,
+      "alpha_speckle_p_under_0_018_multiplier": 0.24,
+      "alpha_speckle_p_under_0_07_multiplier": 0.78,
+      "coarse_grid_divisor": 7,
+      "coarse_random_range_inclusive": [
+        185,
+        254
+      ],
+      "coarse_resize": "bicubic",
+      "coarse_modulation": [
+        0.87,
+        0.13
+      ]
+    },
+    "curved_baseline": {
+      "bend_px": "max(4,round(mask_width*0.031))",
+      "vertical_shift_per_column": "round(bend*((2*x/(mask_width-1)-1)**2))",
+      "direction": "ends lower than centre"
+    }
+  },
+  "film_texture": {
+    "default_frame_grain_sigma_8bit": 2.1,
+    "ending_frame_grain_sigma_8bit": 1.25,
+    "distribution": "zero mean gaussian monochrome; same value applied to RGB per pixel",
+    "note": "Generated material may already contain paper/film grain; avoid double distressing. Text grain is static per title, image grain changes per frame."
+  },
+  "closing": {
+    "start_frame": 400,
+    "end_frame": 502,
+    "scene_id": "scene01",
+    "switch_frame": 433,
+    "copy": [
+      "咫尺之间",
+      "万象自生"
+    ],
+    "font_size": 86,
+    "text_top_at_rest_px": 462,
+    "text_texture_seeds": [
+      450,
+      451
+    ],
+    "text_curved": false,
+    "text_overlays": [
+      "assets/titles/closing01.png",
+      "assets/titles/closing02.png"
+    ],
+    "image_shift_at_rest_px": 730,
+    "image_shift_formula": "round(730-rise_px)",
+    "text_top_formula": "round(462-rise_px)",
+    "fill": "mean RGB of source image top 24 rows",
+    "keyframes": [
+      {
+        "frame": 400,
+        "rise_px": 0
+      },
+      {
+        "frame": 433,
+        "rise_px": 0
+      },
+      {
+        "frame": 434,
+        "rise_px": 0
+      },
+      {
+        "frame": 435,
+        "rise_px": 0
+      },
+      {
+        "frame": 436,
+        "rise_px": 0
+      },
+      {
+        "frame": 437,
+        "rise_px": 0
+      },
+      {
+        "frame": 438,
+        "rise_px": 0
+      },
+      {
+        "frame": 439,
+        "rise_px": 0
+      },
+      {
+        "frame": 440,
+        "rise_px": 0
+      },
+      {
+        "frame": 441,
+        "rise_px": 0
+      },
+      {
+        "frame": 442,
+        "rise_px": 0
+      },
+      {
+        "frame": 443,
+        "rise_px": 0
+      },
+      {
+        "frame": 444,
+        "rise_px": 0
+      },
+      {
+        "frame": 445,
+        "rise_px": 0
+      },
+      {
+        "frame": 446,
+        "rise_px": 0
+      },
+      {
+        "frame": 447,
+        "rise_px": 0
+      },
+      {
+        "frame": 448,
+        "rise_px": 0
+      },
+      {
+        "frame": 449,
+        "rise_px": 0
+      },
+      {
+        "frame": 450,
+        "rise_px": 0
+      },
+      {
+        "frame": 451,
+        "rise_px": 0
+      },
+      {
+        "frame": 452,
+        "rise_px": 0
+      },
+      {
+        "frame": 453,
+        "rise_px": 0
+      },
+      {
+        "frame": 454,
+        "rise_px": 0
+      },
+      {
+        "frame": 455,
+        "rise_px": 0
+      },
+      {
+        "frame": 456,
+        "rise_px": 0
+      },
+      {
+        "frame": 457,
+        "rise_px": 0
+      },
+      {
+        "frame": 458,
+        "rise_px": 0
+      },
+      {
+        "frame": 459,
+        "rise_px": 6
+      },
+      {
+        "frame": 460,
+        "rise_px": 6
+      },
+      {
+        "frame": 461,
+        "rise_px": 6
+      },
+      {
+        "frame": 462,
+        "rise_px": 12
+      },
+      {
+        "frame": 463,
+        "rise_px": 18
+      },
+      {
+        "frame": 464,
+        "rise_px": 18
+      },
+      {
+        "frame": 465,
+        "rise_px": 24
+      },
+      {
+        "frame": 466,
+        "rise_px": 30
+      },
+      {
+        "frame": 467,
+        "rise_px": 36
+      },
+      {
+        "frame": 468,
+        "rise_px": 42
+      },
+      {
+        "frame": 469,
+        "rise_px": 48
+      },
+      {
+        "frame": 470,
+        "rise_px": 54
+      },
+      {
+        "frame": 471,
+        "rise_px": 60
+      },
+      {
+        "frame": 472,
+        "rise_px": 72
+      },
+      {
+        "frame": 473,
+        "rise_px": 78
+      },
+      {
+        "frame": 474,
+        "rise_px": 90
+      },
+      {
+        "frame": 475,
+        "rise_px": 102
+      },
+      {
+        "frame": 476,
+        "rise_px": 114
+      },
+      {
+        "frame": 477,
+        "rise_px": 126
+      },
+      {
+        "frame": 478,
+        "rise_px": 138
+      },
+      {
+        "frame": 479,
+        "rise_px": 156
+      },
+      {
+        "frame": 480,
+        "rise_px": 168
+      },
+      {
+        "frame": 481,
+        "rise_px": 186
+      },
+      {
+        "frame": 482,
+        "rise_px": 210
+      },
+      {
+        "frame": 483,
+        "rise_px": 228
+      },
+      {
+        "frame": 484,
+        "rise_px": 252
+      },
+      {
+        "frame": 485,
+        "rise_px": 276
+      },
+      {
+        "frame": 486,
+        "rise_px": 306
+      },
+      {
+        "frame": 487,
+        "rise_px": 336
+      },
+      {
+        "frame": 488,
+        "rise_px": 366
+      },
+      {
+        "frame": 489,
+        "rise_px": 396
+      },
+      {
+        "frame": 490,
+        "rise_px": 438
+      },
+      {
+        "frame": 492,
+        "rise_px": 500
+      },
+      {
+        "frame": 496,
+        "rise_px": 600
+      },
+      {
+        "frame": 501,
+        "rise_px": 730
+      },
+      {
+        "frame": 502,
+        "rise_px": 756
+      }
+    ],
+    "interpolation": "piecewise linear between keyframes",
+    "note": "Hold almost still through frame458 then accelerate upward; foreground horizon enters from below. Do not add a shot/cut at frame433; only the title changes.",
+    "overlay_is_tight_rgba": true
+  },
+  "shots": [
+    {
+      "shot": 1,
+      "scene_id": "scene01",
+      "start_frame": 0,
+      "end_frame": 32,
+      "frames": 32,
+      "in_s": 0,
+      "out_s": 1.28,
+      "duration_s": 1.28,
+      "title_index": null,
+      "role": "macro_cosmic_bookend",
+      "example_subject": "地球弧形地平线",
+      "closing": false
+    },
+    {
+      "shot": 2,
+      "scene_id": "scene02",
+      "start_frame": 32,
+      "end_frame": 58,
+      "frames": 26,
+      "in_s": 1.28,
+      "out_s": 2.32,
+      "duration_s": 1.04,
+      "title_index": null,
+      "role": "micro_fluid",
+      "example_subject": "微观水墨液体",
+      "closing": false
+    },
+    {
+      "shot": 3,
+      "scene_id": "scene03",
+      "start_frame": 58,
+      "end_frame": 84,
+      "frames": 26,
+      "in_s": 2.32,
+      "out_s": 3.36,
+      "duration_s": 1.04,
+      "title_index": null,
+      "role": "iridescent_liquid",
+      "example_subject": "彩色皂膜",
+      "closing": false
+    },
+    {
+      "shot": 4,
+      "scene_id": "scene04",
+      "start_frame": 84,
+      "end_frame": 95,
+      "frames": 11,
+      "in_s": 3.36,
+      "out_s": 3.8,
+      "duration_s": 0.44,
+      "title_index": null,
+      "role": "bright_organic_cut",
+      "example_subject": "荔枝切面",
+      "closing": false
+    },
+    {
+      "shot": 5,
+      "scene_id": "scene05",
+      "start_frame": 95,
+      "end_frame": 101,
+      "frames": 6,
+      "in_s": 3.8,
+      "out_s": 4.04,
+      "duration_s": 0.24,
+      "title_index": null,
+      "role": "living_cell",
+      "example_subject": "半透明细胞膜",
+      "closing": false
+    },
+    {
+      "shot": 6,
+      "scene_id": "scene06",
+      "start_frame": 101,
+      "end_frame": 107,
+      "frames": 6,
+      "in_s": 4.04,
+      "out_s": 4.28,
+      "duration_s": 0.24,
+      "title_index": null,
+      "role": "quiet_monochrome_orb",
+      "example_subject": "月面地平线",
+      "closing": false
+    },
+    {
+      "shot": 7,
+      "scene_id": "scene07",
+      "start_frame": 107,
+      "end_frame": 120,
+      "frames": 13,
+      "in_s": 4.28,
+      "out_s": 4.8,
+      "duration_s": 0.52,
+      "title_index": null,
+      "role": "mathematical_craft",
+      "example_subject": "中式规矩几何",
+      "closing": false
+    },
+    {
+      "shot": 8,
+      "scene_id": "scene08",
+      "start_frame": 120,
+      "end_frame": 135,
+      "frames": 15,
+      "in_s": 4.8,
+      "out_s": 5.4,
+      "duration_s": 0.6,
+      "title_index": null,
+      "role": "delicate_fiber",
+      "example_subject": "象牙白蕾丝圆扇",
+      "closing": false
+    },
+    {
+      "shot": 9,
+      "scene_id": "scene09",
+      "start_frame": 135,
+      "end_frame": 148,
+      "frames": 13,
+      "in_s": 5.4,
+      "out_s": 5.92,
+      "duration_s": 0.52,
+      "title_index": null,
+      "role": "plant_microtexture",
+      "example_subject": "叶片表皮与露珠",
+      "closing": false
+    },
+    {
+      "shot": 10,
+      "scene_id": "scene10",
+      "start_frame": 148,
+      "end_frame": 162,
+      "frames": 14,
+      "in_s": 5.92,
+      "out_s": 6.48,
+      "duration_s": 0.56,
+      "title_index": null,
+      "role": "growth_rings",
+      "example_subject": "木材年轮",
+      "closing": false
+    },
+    {
+      "shot": 11,
+      "scene_id": "scene11",
+      "start_frame": 162,
+      "end_frame": 177,
+      "frames": 15,
+      "in_s": 6.48,
+      "out_s": 7.08,
+      "duration_s": 0.6,
+      "title_index": null,
+      "role": "iridescent_animal_fiber",
+      "example_subject": "孔雀羽毛",
+      "closing": false
+    },
+    {
+      "shot": 12,
+      "scene_id": "scene12",
+      "start_frame": 177,
+      "end_frame": 190,
+      "frames": 13,
+      "in_s": 7.08,
+      "out_s": 7.6,
+      "duration_s": 0.52,
+      "title_index": null,
+      "role": "glaze_and_water",
+      "example_subject": "青瓷碗沿与水",
+      "closing": false
+    },
+    {
+      "shot": 13,
+      "scene_id": "scene13",
+      "start_frame": 190,
+      "end_frame": 204,
+      "frames": 14,
+      "in_s": 7.6,
+      "out_s": 8.16,
+      "duration_s": 0.56,
+      "title_index": null,
+      "role": "saturated_textile",
+      "example_subject": "朱红绣线团扇",
+      "closing": false
+    },
+    {
+      "shot": 14,
+      "scene_id": "scene14",
+      "start_frame": 204,
+      "end_frame": 219,
+      "frames": 15,
+      "in_s": 8.16,
+      "out_s": 8.76,
+      "duration_s": 0.6,
+      "title_index": null,
+      "role": "architectural_rim",
+      "example_subject": "天坛琉璃瓦局部",
+      "closing": false
+    },
+    {
+      "shot": 15,
+      "scene_id": "scene15",
+      "start_frame": 219,
+      "end_frame": 227,
+      "frames": 8,
+      "in_s": 8.76,
+      "out_s": 9.08,
+      "duration_s": 0.32,
+      "title_index": 0,
+      "role": "aged_metal",
+      "example_subject": "方孔圆钱",
+      "closing": false,
+      "typography": {
+        "text": "Within",
+        "font_family": "Georgia",
+        "font_size": 68.73065015479877,
+        "bbox": [
+          853,
+          469,
+          1066,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 900,
+        "overlay": "assets/titles/shot15.png"
+      }
+    },
+    {
+      "shot": 16,
+      "scene_id": "scene16",
+      "start_frame": 227,
+      "end_frame": 237,
+      "frames": 10,
+      "in_s": 9.08,
+      "out_s": 9.48,
+      "duration_s": 0.4,
+      "title_index": 1,
+      "role": "organic_hollow_cross_section",
+      "example_subject": "莲藕切面",
+      "closing": false,
+      "typography": {
+        "text": "Within",
+        "font_family": "Georgia",
+        "font_size": 75.85139318885449,
+        "bbox": [
+          842,
+          463,
+          1078,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 901,
+        "overlay": "assets/titles/shot16.png"
+      }
+    },
+    {
+      "shot": 17,
+      "scene_id": "scene17",
+      "start_frame": 237,
+      "end_frame": 245,
+      "frames": 8,
+      "in_s": 9.48,
+      "out_s": 9.8,
+      "duration_s": 0.32,
+      "title_index": 2,
+      "role": "enamel_inlay",
+      "example_subject": "景泰蓝珐琅",
+      "closing": false,
+      "typography": {
+        "text": "Within",
+        "font_family": "Georgia",
+        "font_size": 82.35294117647058,
+        "bbox": [
+          833,
+          458,
+          1086,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 902,
+        "overlay": "assets/titles/shot17.png"
+      }
+    },
+    {
+      "shot": 18,
+      "scene_id": "scene18",
+      "start_frame": 245,
+      "end_frame": 256,
+      "frames": 11,
+      "in_s": 9.8,
+      "out_s": 10.24,
+      "duration_s": 0.44,
+      "title_index": 3,
+      "role": "printed_pattern",
+      "example_subject": "黄纸木刻水纹",
+      "closing": false,
+      "typography": {
+        "text": "Within",
+        "font_family": "Georgia",
+        "font_size": 90.09287925696594,
+        "bbox": [
+          821,
+          450,
+          1098,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 903,
+        "overlay": "assets/titles/shot18.png"
+      }
+    },
+    {
+      "shot": 19,
+      "scene_id": "scene19",
+      "start_frame": 256,
+      "end_frame": 268,
+      "frames": 12,
+      "in_s": 10.24,
+      "out_s": 10.72,
+      "duration_s": 0.48,
+      "title_index": 4,
+      "role": "carved_organic_relief",
+      "example_subject": "雕漆云纹",
+      "closing": false,
+      "typography": {
+        "text": "Within",
+        "font_family": "Georgia",
+        "font_size": 99.07120743034056,
+        "bbox": [
+          808,
+          442,
+          1112,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 904,
+        "overlay": "assets/titles/shot19.png"
+      }
+    },
+    {
+      "shot": 20,
+      "scene_id": "scene20",
+      "start_frame": 268,
+      "end_frame": 276,
+      "frames": 8,
+      "in_s": 10.72,
+      "out_s": 11.04,
+      "duration_s": 0.32,
+      "title_index": 5,
+      "role": "translucent_mineral",
+      "example_subject": "翡翠玉镯",
+      "closing": false,
+      "typography": {
+        "text": "every form",
+        "font_family": "Georgia",
+        "font_size": 107.55813953488371,
+        "bbox": [
+          704,
+          421,
+          1215,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 905,
+        "overlay": "assets/titles/shot20.png"
+      }
+    },
+    {
+      "shot": 21,
+      "scene_id": "scene21",
+      "start_frame": 276,
+      "end_frame": 286,
+      "frames": 10,
+      "in_s": 11.04,
+      "out_s": 11.44,
+      "duration_s": 0.4,
+      "title_index": 6,
+      "role": "circular_settlement",
+      "example_subject": "福建围楼局部",
+      "closing": false,
+      "typography": {
+        "text": "every form",
+        "font_family": "Georgia",
+        "font_size": 113.0813953488372,
+        "bbox": [
+          692,
+          416,
+          1228,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 906,
+        "overlay": "assets/titles/shot21.png"
+      }
+    },
+    {
+      "shot": 22,
+      "scene_id": "scene22",
+      "start_frame": 286,
+      "end_frame": 294,
+      "frames": 8,
+      "in_s": 11.44,
+      "out_s": 11.76,
+      "duration_s": 0.32,
+      "title_index": 7,
+      "role": "wind_textile",
+      "example_subject": "五色经幡",
+      "closing": false,
+      "typography": {
+        "text": "every form",
+        "font_family": "Georgia",
+        "font_size": 120.93023255813952,
+        "bbox": [
+          673,
+          408,
+          1247,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 907,
+        "overlay": "assets/titles/shot22.png"
+      }
+    },
+    {
+      "shot": 23,
+      "scene_id": "scene23",
+      "start_frame": 294,
+      "end_frame": 302,
+      "frames": 8,
+      "in_s": 11.76,
+      "out_s": 12.08,
+      "duration_s": 0.32,
+      "title_index": 8,
+      "role": "radial_botanical",
+      "example_subject": "向日葵花盘",
+      "closing": false,
+      "typography": {
+        "text": "every form",
+        "font_family": "Georgia",
+        "font_size": 127.03488372093024,
+        "bbox": [
+          658,
+          402,
+          1261,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 908,
+        "overlay": "assets/titles/shot23.png"
+      }
+    },
+    {
+      "shot": 24,
+      "scene_id": "scene24",
+      "start_frame": 302,
+      "end_frame": 313,
+      "frames": 11,
+      "in_s": 12.08,
+      "out_s": 12.52,
+      "duration_s": 0.44,
+      "title_index": 9,
+      "role": "microscopic_botanical",
+      "example_subject": "植物组织切片",
+      "closing": false,
+      "typography": {
+        "text": "every form",
+        "font_family": "Georgia",
+        "font_size": 132.2674418604651,
+        "bbox": [
+          646,
+          397,
+          1274,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 909,
+        "overlay": "assets/titles/shot24.png"
+      }
+    },
+    {
+      "shot": 25,
+      "scene_id": "scene25",
+      "start_frame": 313,
+      "end_frame": 320,
+      "frames": 7,
+      "in_s": 12.52,
+      "out_s": 12.8,
+      "duration_s": 0.28,
+      "title_index": 10,
+      "role": "layered_fiber",
+      "example_subject": "宣纸层叠",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 162.12534059945506,
+        "bbox": [
+          597,
+          384,
+          1322,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 910,
+        "overlay": "assets/titles/shot25.png"
+      }
+    },
+    {
+      "shot": 26,
+      "scene_id": "scene26",
+      "start_frame": 320,
+      "end_frame": 326,
+      "frames": 6,
+      "in_s": 12.8,
+      "out_s": 13.04,
+      "duration_s": 0.24,
+      "title_index": 11,
+      "role": "tactile_game",
+      "example_subject": "象棋棋子",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 162.39782016348775,
+        "bbox": [
+          596,
+          384,
+          1323,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 911,
+        "overlay": "assets/titles/shot26.png"
+      }
+    },
+    {
+      "shot": 27,
+      "scene_id": "scene27",
+      "start_frame": 326,
+      "end_frame": 334,
+      "frames": 8,
+      "in_s": 13.04,
+      "out_s": 13.36,
+      "duration_s": 0.32,
+      "title_index": 12,
+      "role": "shelter_dome",
+      "example_subject": "蒙古包毡顶",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 168.39237057220708,
+        "bbox": [
+          583,
+          378,
+          1337,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 912,
+        "overlay": "assets/titles/shot27.png"
+      }
+    },
+    {
+      "shot": 28,
+      "scene_id": "scene28",
+      "start_frame": 334,
+      "end_frame": 342,
+      "frames": 8,
+      "in_s": 13.36,
+      "out_s": 13.68,
+      "duration_s": 0.32,
+      "title_index": 13,
+      "role": "painted_ceramic",
+      "example_subject": "红底青花瓷盘",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 173.29700272479565,
+        "bbox": [
+          572,
+          374,
+          1348,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 913,
+        "overlay": "assets/titles/shot28.png"
+      }
+    },
+    {
+      "shot": 29,
+      "scene_id": "scene29",
+      "start_frame": 342,
+      "end_frame": 349,
+      "frames": 7,
+      "in_s": 13.68,
+      "out_s": 13.96,
+      "duration_s": 0.28,
+      "title_index": 14,
+      "role": "printing_craft",
+      "example_subject": "木活字字模",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 179.0190735694823,
+        "bbox": [
+          559,
+          369,
+          1360,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 914,
+        "overlay": "assets/titles/shot29.png"
+      }
+    },
+    {
+      "shot": 30,
+      "scene_id": "scene30",
+      "start_frame": 349,
+      "end_frame": 357,
+      "frames": 8,
+      "in_s": 13.96,
+      "out_s": 14.28,
+      "duration_s": 0.32,
+      "title_index": 15,
+      "role": "architectural_wall",
+      "example_subject": "回音壁局部",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 188.0108991825613,
+        "bbox": [
+          539,
+          361,
+          1380,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 915,
+        "overlay": "assets/titles/shot30.png"
+      }
+    },
+    {
+      "shot": 31,
+      "scene_id": "scene31",
+      "start_frame": 357,
+      "end_frame": 363,
+      "frames": 6,
+      "in_s": 14.28,
+      "out_s": 14.52,
+      "duration_s": 0.24,
+      "title_index": 16,
+      "role": "chased_metal",
+      "example_subject": "錾刻银镯",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 194.27792915531336,
+        "bbox": [
+          525,
+          356,
+          1395,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 916,
+        "overlay": "assets/titles/shot31.png"
+      }
+    },
+    {
+      "shot": 32,
+      "scene_id": "scene32",
+      "start_frame": 363,
+      "end_frame": 370,
+      "frames": 7,
+      "in_s": 14.52,
+      "out_s": 14.8,
+      "duration_s": 0.28,
+      "title_index": 17,
+      "role": "counting_instrument",
+      "example_subject": "木算盘",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 201.9073569482289,
+        "bbox": [
+          508,
+          349,
+          1412,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 917,
+        "overlay": "assets/titles/shot32.png"
+      }
+    },
+    {
+      "shot": 33,
+      "scene_id": "scene33",
+      "start_frame": 370,
+      "end_frame": 377,
+      "frames": 7,
+      "in_s": 14.8,
+      "out_s": 15.08,
+      "duration_s": 0.28,
+      "title_index": 18,
+      "role": "woven_craft",
+      "example_subject": "竹蒸笼",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 207.08446866485014,
+        "bbox": [
+          497,
+          345,
+          1422,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 918,
+        "overlay": "assets/titles/shot33.png"
+      }
+    },
+    {
+      "shot": 34,
+      "scene_id": "scene34",
+      "start_frame": 377,
+      "end_frame": 384,
+      "frames": 7,
+      "in_s": 15.08,
+      "out_s": 15.36,
+      "duration_s": 0.28,
+      "title_index": 19,
+      "role": "moulded_food",
+      "example_subject": "月饼浮雕",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 217.43869209809264,
+        "bbox": [
+          474,
+          335,
+          1446,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 919,
+        "overlay": "assets/titles/shot34.png"
+      }
+    },
+    {
+      "shot": 35,
+      "scene_id": "scene35",
+      "start_frame": 384,
+      "end_frame": 390,
+      "frames": 6,
+      "in_s": 15.36,
+      "out_s": 15.6,
+      "duration_s": 0.24,
+      "title_index": 20,
+      "role": "inlaid_craft",
+      "example_subject": "螺钿漆器",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 219.07356948228883,
+        "bbox": [
+          470,
+          334,
+          1449,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 920,
+        "overlay": "assets/titles/shot35.png"
+      }
+    },
+    {
+      "shot": 36,
+      "scene_id": "scene36",
+      "start_frame": 390,
+      "end_frame": 395,
+      "frames": 5,
+      "in_s": 15.6,
+      "out_s": 15.8,
+      "duration_s": 0.2,
+      "title_index": 21,
+      "role": "crackle_glaze",
+      "example_subject": "孔雀蓝开片釉",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 221.5258855585831,
+        "bbox": [
+          464,
+          332,
+          1455,
+          530
+        ],
+        "polarity": "ivory",
+        "curved": true,
+        "texture_seed": 921,
+        "overlay": "assets/titles/shot36.png"
+      }
+    },
+    {
+      "shot": 37,
+      "scene_id": "scene37",
+      "start_frame": 395,
+      "end_frame": 400,
+      "frames": 5,
+      "in_s": 15.8,
+      "out_s": 16.0,
+      "duration_s": 0.2,
+      "title_index": 22,
+      "role": "translucent_paper",
+      "example_subject": "红纸灯笼",
+      "closing": false,
+      "typography": {
+        "text": "a universe",
+        "font_family": "Georgia",
+        "font_size": 222.88828337874656,
+        "bbox": [
+          461,
+          330,
+          1458,
+          530
+        ],
+        "polarity": "near-black",
+        "curved": true,
+        "texture_seed": 922,
+        "overlay": "assets/titles/shot37.png"
+      }
+    },
+    {
+      "shot": 38,
+      "scene_id": "scene01",
+      "start_frame": 400,
+      "end_frame": 502,
+      "frames": 102,
+      "in_s": 16,
+      "out_s": 20.08,
+      "duration_s": 4.08,
+      "title_index": null,
+      "role": "macro_cosmic_bookend_return",
+      "example_subject": "地球弧形地平线",
+      "closing": true
+    }
+  ]
+}

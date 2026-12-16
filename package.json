@@ -37,6 +37,7 @@
     "scripts",
     "feed",
     "docs",
+    "skills",
     "ui",
     "public",
     "index.html",
@@ -60,7 +61,8 @@
     "verify:maintenance": "node scripts/verify-maintenance-package.mjs",
     "verify:npm": "node scripts/verify-npm-runtime.mjs",
     "mcp:local": "node src/mcp-local.mjs",
-    "build:lock-runtime": "node scripts/build-lock-runtime.mjs"
+    "build:lock-runtime": "node scripts/build-lock-runtime.mjs",
+    "skill:sync": "node scripts/sync-promo-film-skill.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.25.2",

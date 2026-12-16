@@ -195,8 +195,10 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
       }
     }
     let browserPath, browserError;
-    try { browserPath = browserLaunchOptions((await import('playwright')).chromium).executablePath; }
-    catch (error) { browserError = error.message; }
+    try {
+      const { loadChromium } = await import('./playwright.mjs');
+      browserPath = browserLaunchOptions(await loadChromium()).executablePath;
+    } catch (error) { browserError = error.message; }
     if (!capabilityCache.has('transcript')) {
       const { transcriptCapabilities } = await import('./transcript.mjs');
       capabilityCache.set('transcript', await transcriptCapabilities());

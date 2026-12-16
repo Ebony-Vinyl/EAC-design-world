@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Circular World Film · 咫尺万象</title>
+<style>
+  /* ============ 主题 ============ */
+  :root{
+    --bg:#050505;
+    --ivory:247,241,222;
+    --ink:26,25,22;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+  body{-webkit-font-smoothing:antialiased}
+
+  /* 舞台：所有图层绝对定位，逐帧由 JS 驱动 */
+  #stage{position:absolute;inset:0;overflow:hidden;background:#000}
+  #shotLayer{position:absolute;inset:0;overflow:hidden}
+  #shotImg{position:absolute;left:0;top:0;width:100%;height:100%;
+    object-fit:cover;transform-origin:50% 52%;will-change:transform;
+    backface-visibility:hidden;image-rendering:auto}
+
+  /* 透明字幕层（默认 25 张 RGBA 图层之一） */
+  #titleLayer{position:absolute;inset:0;pointer-events:none}
+  #titleImg{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0}
+
+  /* 收尾：两段短语，独立定位 */
+  #closeLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  #closeImg1,#closeImg2{position:absolute;left:50%;transform:translateX(-50%);opacity:0}
+
+  /* 片基颗粒：逐帧变化的模拟胶片颗粒 */
+  #grain{position:absolute;inset:-40px;pointer-events:none;z-index:20;opacity:.5;mix-blend-mode:overlay}
+
+  /* 收尾时画面整体上浮的遮罩外框（保证上浮时下方不露黑） */
+  #closeFill{position:absolute;left:0;right:0;bottom:0;top:0;z-index:5;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="shotLayer"><img id="shotImg" alt=""></div>
+  <div id="closeFill"></div>
+  <div id="titleLayer"><img id="titleImg" alt=""></div>
+  <div id="closeLayer">
+    <img id="closeImg1" alt="">
+    <img id="closeImg2" alt="">
+  </div>
+  <div id="grain"></div>
+</div>
+
+<script>
+/* ============================================================================
+   Circular World Film · 逐帧渲染契约
+   ----------------------------------------------------------------------------
+   时间线唯一权威：assets/timeline.json
+   本页面把该时间线原样内联，暴露：
+     window.__seek(t)   —— 跳到秒 t，同步更新所有视觉状态
+     window.__DUR       —— 20.08
+     window.__FPS       —— 25
+     window.__ready     —— 首次 seek 后置 true
+
+   设计要点（与 timeline.json 对齐）：
+     1. 38 个硬切槽位 / 37 个唯一场景 / scene01 只在收尾复用
+     2. stills 路线：每个镜头内围绕锚点做缓慢推近（1.00 -> 1.035）
+     3. 字幕：第 219 帧起三段递进，尺寸随切点增大，画面内不变
+     4. 收尾：第 400 帧起，102 帧，按 closing.keyframes 上浮
+     5. 颗粒：画面 σ2.1/255，收尾 σ1.25/255；字幕墨迹纹理稳定不闪
+   ========================================================================== */
+
+const TIMELINE = __TIMELINE_JSON__;
+
+const FPS = TIMELINE.fps;
+const DUR = TIMELINE.duration_s;
+const TOTAL = TIMELINE.total_frames;
+const W = TIMELINE.width, H = TIMELINE.height;
+const SHOTS = TIMELINE.shots;
+const CLOSING = TIMELINE.closing;
+
+/* 素材映射：由构建脚本注入。
+   demo 模式用 assets/demo/sceneNN.jpg（取自原片，15-37 镜已含字幕）；
+   正式模式用 images/sceneNN.png（干净底图）+ 透明字幕图层。 */
+const ASSETS = __ASSET_MAP__;
+const DEMO_TYPED = __DEMO_TYPED_SHOTS__;   // demo 模式下已含字幕的镜头号
+/* demo 帧取自已批准的成片，本身已带原片颗粒与墨迹纹理；
+   此时再叠满 σ 就是双重施胶，所以按比例折减。 */
+const SOURCE_HAS_GRAIN = __SOURCE_HAS_GRAIN__;
+/* closing.fill = 源图顶部 24 行的平均 RGB，由 scripts/sample_fill.py 采样后内联，
+   用于填充收尾时图片上移露出的上方空隙（不是纯黑）。 */
+const FILLS = __FILL_MAP__;
+
+const shotImg = document.getElementById('shotImg');
+const shotLayer = document.getElementById('shotLayer');
+const titleImg = document.getElementById('titleImg');
+const close1 = document.getElementById('closeImg1');
+const close2 = document.getElementById('closeImg2');
+const closeFill = document.getElementById('closeFill');
+const grain = document.getElementById('grain');
+
+/* ---------- 预加载 ---------- */
+const cache = new Map();
+function preload(src) {
+  if (cache.has(src)) return cache.get(src);
+  const p = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+  cache.set(src, p);
+  return p;
+}
+
+/* ---------- 工具 ---------- */
+const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* 帧号 -> 镜头索引（半开区间 [start,end)） */
+function shotAtFrame(frame) {
+  for (let i = 0; i < SHOTS.length; i++) {
+    const s = SHOTS[i];
+    if (frame >= s.start_frame && frame < s.end_frame) return { shot: s, index: i };
+  }
+  return { shot: SHOTS[SHOTS.length - 1], index: SHOTS.length - 1 };
+}
+
+/* 镜头内归一化进度 0..1（用于推近） */
+function shotProgress(shot, frame) {
+  const span = shot.end_frame - shot.start_frame;
+  if (span <= 1) return 1;
+  return clamp((frame - shot.start_frame) / (span - 1), 0, 1);
+}
+
+/* ---------- 颗粒 ---------- */
+/* 用离屏 canvas 生成确定性颗粒：seed 由帧号决定，逐帧变化。
+   σ 的单位是 8-bit 码值（timeline.film_texture 定义），所以噪声是 128 ± σ，
+   再由 overlay 混合做轻度对比调制；直接乘 255 会过曝成雪花。 */
+const grainCanvas = document.createElement('canvas');
+grainCanvas.width = 960; grainCanvas.height = 540;
+const grainCtx = grainCanvas.getContext('2d');
+grain.style.width = '1920px'; grain.style.height = '1080px';
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function drawGrain(frame, sigma) {
+  /* 素材本身已带颗粒时不要重复施胶（timeline.film_texture 明确警告
+     "avoid double distressing"）：直接关掉本层，让源素材自己的颗粒成立。 */
+  if (SOURCE_HAS_GRAIN) {
+    grain.style.opacity = '0';
+    return;
+  }
+  const rnd = mulberry32(frame * 7919 + 104729);
+  const w = grainCanvas.width, h = grainCanvas.height;
+  const data = grainCtx.createImageData(w, h);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const u1 = rnd(), u2 = rnd();
+    const n = (u1 + u2 - 1) * sigma;          // 128 ± σ 码值
+    const v = clamp(128 + n, 0, 255);
+    px[i] = px[i + 1] = px[i + 2] = v;
+    px[i + 3] = 255;
+  }
+  grainCtx.putImageData(data, 0, 0);
+  grain.style.backgroundImage = `url(${grainCanvas.toDataURL('image/png')})`;
+  grain.style.backgroundSize = '1920px 1080px';
+  /* overlay 在中灰附近增益约 1，σ 即实际码值偏移；不透明度只做轻微收敛 */
+  grain.style.opacity = '0.9';
+}
+
+/* ---------- 收尾上浮 ---------- */
+function closingRise(frame) {
+  const keys = CLOSING.keyframes;
+  if (frame <= keys[0].frame) return keys[0].rise_px;
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (frame >= a.frame && frame < b.frame) {
+      return lerp(a.rise_px, b.rise_px, (frame - a.frame) / (b.frame - a.frame));
+    }
+  }
+  return keys[keys.length - 1].rise_px;
+}
+
+/* ---------- 主渲染 ---------- */
+function renderAtTime(time) {
+  const frame = clamp(Math.round(time * FPS), 0, TOTAL - 1);
+  const { shot, index } = shotAtFrame(frame);
+
+  const sceneId = shot.scene_id;
+  const isClosing = Boolean(shot.closing);
+  const sceneSrc = ASSETS[sceneId];
+
+  /* --- 1. 画面 --- */
+  if (sceneSrc) {
+    const cached = cache.get(sceneSrc);
+    if (cached && shotImg.dataset.src !== sceneSrc) {
+      shotImg.dataset.src = sceneSrc;
+    }
+    shotImg.src = sceneSrc;
+  }
+
+  /* 推近：stills 路线，锚点居中缓慢放大 */
+  const p = shotProgress(shot, frame);
+  let scale, shiftY = 0;
+
+  if (isClosing) {
+    /* 收尾：底图从下方进入。
+       closing.image_shift_at_rest_px = 730，image_shift_formula = round(730-rise_px)：
+       rise=0 时图片下移 730px（只露出顶部暗场），rise=730 时回到原位。
+       图片上移后露出的上方空隙由 closing.fill（源图顶部 24 行的平均色）填充，
+       不是纯黑——这正是原片里那片深蓝而不是死黑的原因。 */
+    const rise = closingRise(frame);
+    shiftY = Math.round(CLOSING.image_shift_at_rest_px - rise);
+    scale = 1;
+    /* 填充色放在 shotLayer 的背景上：图片上移露出的上方空隙显示这个颜色，
+       而不是盖一整层（盖整层会把字幕和画面全部遮掉）。 */
+    const fill = FILLS[sceneId] || [0, 0, 0];
+    shotLayer.style.background = `rgb(${fill[0]},${fill[1]},${fill[2]})`;
+    closeFill.style.opacity = '0';
+    shotImg.style.transformOrigin = '50% 0%';
+    shotImg.style.transform = `translateY(${shiftY}px)`;
+  } else {
+    /* 普通镜头：1.00 -> 1.035 的缓推，围绕锚点 */
+    scale = lerp(1.0, 1.035, p);
+    const anchor = shot.anchor || [0.5, 0.52];
+    shotImg.style.transformOrigin = `${anchor[0] * 100}% ${anchor[1] * 100}%`;
+    shotImg.style.transform = `scale(${scale})`;
+    shotLayer.style.background = '#000';
+    closeFill.style.opacity = '0';
+  }
+  /* --- 2. 字幕 --- */
+  const hasBaked = DEMO_TYPED.includes(shot.shot);
+  const typo = shot.typography;
+
+  if (isClosing) {
+    titleImg.style.opacity = '0';
+    /* 收尾两段短语：closing.text_top_formula = round(462 - rise_px)，
+       在第 switch_frame(433) 帧切换第二句。文字随图片同步上移出画面。 */
+    const rise = closingRise(frame);
+    const topPx = Math.round(CLOSING.text_top_at_rest_px - rise);
+    const useSecond = frame >= CLOSING.switch_frame;
+    const ov = CLOSING.text_overlays[useSecond ? 1 : 0];
+    if (ov) {
+      const img = useSecond ? close2 : close1;
+      img.src = ov;
+      img.style.top = `${topPx}px`;
+      img.style.opacity = '1';
+      (useSecond ? close1 : close2).style.opacity = '0';
+    }
+  } else {
+    close1.style.opacity = '0';
+    close2.style.opacity = '0';
+    if (typo && !hasBaked && typo.overlay) {
+      titleImg.src = typo.overlay;
+      titleImg.style.opacity = '1';
+    } else {
+      titleImg.style.opacity = '0';
+    }
+  }
+
+  /* --- 3. 颗粒 --- */
+  const sigma = isClosing
+    ? TIMELINE.film_texture.ending_frame_grain_sigma_8bit
+    : TIMELINE.film_texture.default_frame_grain_sigma_8bit;
+  drawGrain(frame, sigma);
+
+  return { frame, shot: shot.shot, sceneId, isClosing };
+}
+
+/* ---------- 对外契约 ---------- */
+window.__FPS = FPS;
+window.__DUR = DUR;
+window.__TOTAL_FRAMES = TOTAL;
+window.__seek = function (t) {
+  const result = renderAtTime(clamp(Number(t) || 0, 0, DUR));
+  window.__ready = true;
+  return result;
+};
+window.__ready = false;
+
+/* 预热：把所有素材预加载，避免渲染时闪白 */
+(async function boot() {
+  const list = Object.values(ASSETS).filter(Boolean);
+  await Promise.all(list.map(preload));
+  /* 预加载全部字幕层 */
+  const overlays = [];
+  for (const s of SHOTS) if (s.typography?.overlay) overlays.push(s.typography.overlay);
+  for (const o of CLOSING.text_overlays || []) overlays.push(o);
+  await Promise.all(overlays.map(preload));
+  renderAtTime(0);
+  window.__ready = true;
+  window.__booted = true;
+})();
+</script>
+</body>
+</html>

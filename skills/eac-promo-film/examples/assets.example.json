@@ -1,0 +1,39 @@
+{
+ "root": "C:/path/to/项目根",
+ "raw_dir": "工程/v7/素材_原始",
+ "out_dir": "工程/输出/_asset_test",
+ "specs": [
+  {
+   "name": "ta-ppt-02.png",
+   "mode": "white",
+   "target_ar": 1.81,
+   "max_edge": 1600
+  },
+  {
+   "name": "ta-02c.png",
+   "mode": "keep",
+   "target_ar": 1.6,
+   "max_edge": 1600
+  },
+  {
+   "name": "tut-01.png",
+   "mode": "keep"
+  }
+ ],
+ "white": {
+  "thr": 246,
+  "minfrac": 0.002,
+  "pad": 10
+ },
+ "black": {
+  "thr": 45,
+  "minfrac": 0.6,
+  "pad": 0
+ },
+ "band": {
+  "thr": 238,
+  "dens_cut": 0.03,
+  "pad": 16,
+  "enabled": false
+ }
+}

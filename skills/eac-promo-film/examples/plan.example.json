@@ -1,0 +1,45 @@
+{
+ "fps": 30,
+ "xfade_frames": 9,
+ "render_pad": 33,
+ "lead": 1.5,
+ "tail": 1.5,
+ "vo_dir": "C:/path/to/项目根/工程/输出/vo",
+ "vo_dur_json": "C:/path/to/项目根/工程/脚本/vo_dur.json",
+ "ffprobe": "C:/tools/ffmpeg/bin/ffprobe.exe",
+ "cards": [
+  {
+   "id": "s00-intro",
+   "name": "片头·主题总览",
+   "fixed": 3.0
+  },
+  {
+   "id": "s01-pain",
+   "name": "现状与痛点"
+  },
+  {
+   "id": "s02-arch",
+   "name": "总体架构"
+  },
+  {
+   "id": "s03-scene-a",
+   "name": "应用场景一"
+  },
+  {
+   "id": "s04-scene-b",
+   "name": "应用场景二"
+  },
+  {
+   "id": "s05-data",
+   "name": "数据与成效"
+  },
+  {
+   "id": "s06-demo",
+   "name": "功能演示"
+  },
+  {
+   "id": "s07-outro",
+   "name": "片尾·愿景"
+  }
+ ]
+}

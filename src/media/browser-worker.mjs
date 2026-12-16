@@ -21,7 +21,8 @@ process.on('message', cancel);
 if (process.connected) process.send('ready');
 try {
   const { url, actions, width, height, directory } = JSON.parse(await readFile(process.argv[2], 'utf8'));
-  const { chromium } = await import('playwright');
+  const { loadChromium } = await import('../playwright.mjs');
+  const chromium = await loadChromium();
   if (cancelled) throw new Error('Browser recording aborted');
   context = await chromium.launchPersistentContext(join(directory, 'profile'), {
     headless: true, timeout: 30_000,

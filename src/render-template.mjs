@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { ROOT } from './paths.mjs';
 import { resolveTemplate } from './catalog.mjs';
 import { qualityCheck, runMediaProcess } from './media/index.mjs';
-import { chromium } from 'playwright';
+import { loadChromium } from './playwright.mjs';
 
 const within = (root, file) => { const rel = relative(root, file); return !rel.startsWith('..') && !isAbsolute(rel); };
 const motionAssetRoots = ['vendor/onetake/lib', 'vendor/motion-web', 'vendor/eac-motion'];
@@ -49,6 +49,9 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
   if (template.id === '04-3d-render' && !htmlPath) throw new Error('此三维模板依赖预渲染 Blender 资产，请先生成其资产再渲染');
   scale = Number(scale);
   if (!Number.isFinite(scale) || scale < 0.2 || scale > 1) throw new Error('scale 必须为 0.2 至 1');
+  // Resolve the driver before touching the filesystem: if Playwright is unusable we
+  // fail with an actionable message instead of leaving frame directories behind.
+  const chromium = await loadChromium();
   const assetRoot = await realpath(sourceRoot);
   await mkdir(dirname(outputPath), { recursive: true });
   const framesDir = await mkdtemp(join(dirname(outputPath), '.eac-frames-'));

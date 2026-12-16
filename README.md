@@ -311,3 +311,13 @@ CC-BY 条目的作者与来源记录在本地 catalog 中。可选 PolyForm Nonc
 <sub>EAC design world · 让创作，自成世界</sub>
 
 </div>
+
+
+## 内置 Skill：eac-promo-film
+
+本插件自带宣传片/循环暖场片制作 skill，位于 `skills/eac-promo-film/`。
+安装或升级插件后，DSH 会自动收录该 skill（无需手动复制到工作区）。
+
+- 唯一真相源：`skills/eac-promo-film/`
+- 同步到工作区/用户级：`npm run skill:sync -- --workspace "<工作区>" --user`
+- 详细说明：`docs/eac-promo-film-skill.md`
