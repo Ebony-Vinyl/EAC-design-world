@@ -27,7 +27,7 @@ export default function GenerationModels({ kind, settings, draft, onSet, onProvi
     } catch (cause) { if (!controller.signal.aborted) setError(cause.message); }
     finally { if (!controller.signal.aborted) setRefreshing(false); }
   };
-  if (managed) return <p className="muted" role="status">{label}生成{config.stopped.includes(kind) ? '已停用' : '使用独立连接'}，请在「生成连接」中管理。下方原设置仅在切回时生效。</p>;
+  if (managed) return <p className="muted" role="status">{label}生成{config.stopped.includes(kind) ? '已停用' : '使用独立连接'}，请在「生成连接」中管理。原设置已隐藏，切回「沿用输出与制作」后恢复显示。</p>;
   const providers = data?.providers || [];
   const draftBase = (draft[`${kind}ApiBase`] || '').trim().replace(/\/+$/, '');
   const providerId = providers.find(provider => provider.id !== 'compatible' && provider.base === draftBase)?.id || 'compatible';

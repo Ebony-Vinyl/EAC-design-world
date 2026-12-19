@@ -112,7 +112,7 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
       assert.equal(await page.getByRole('spinbutton', { name: '分镜 1 素材入点', exact: true }).inputValue(), '1.5');
       assert.equal(await page.getByRole('combobox', { name: '分镜 2 素材', exact: true }).inputValue(), 'image-one', 'path-only clips bind existing assets');
       assert.equal(writes.length, 0, 'draft extraction never calls the server');
-      assert.equal(await button(page, '精修时间线').isDisabled(), true, 'save is required before using project shortcuts');
+      assert.equal(await button(page, '导入素材').isDisabled(), true, 'save is required before using project shortcuts');
       await description(page).fill('暂时保留的草稿');
       await button(page, '从当前时间线建立分镜').click(); await button(page, '取消').click();
       assert.equal(await description(page).inputValue(), '暂时保留的草稿');
@@ -128,11 +128,11 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
       assert.deepEqual(project.clips, originalClips);
       assert.deepEqual(project.lastOutput, { path: 'C:/输出/existing.mp4' });
       assert.equal(project.production.planApproval, undefined);
-      for (const name of ['导入素材', '精修时间线', '查看项目任务']) await button(page, name).click();
-      assert.deepEqual(await page.evaluate(() => window.navigationCalls), ['assets', 'timeline', 'jobs']);
+      for (const name of ['导入素材', '查看项目任务']) await button(page, name).click();
+      assert.deepEqual(await page.evaluate(() => window.navigationCalls), ['assets', 'jobs']);
       await setProps(page, { busy: 'render' });
       await page.waitForFunction(() => [...document.querySelectorAll('button')].find(element => element.textContent === '从当前时间线建立分镜')?.disabled);
-      for (const name of ['从当前时间线建立分镜', '导入素材', '精修时间线', '查看项目任务']) assert.equal(await button(page, name).isDisabled(), true, name);
+      for (const name of ['从当前时间线建立分镜', '导入素材', '查看项目任务']) assert.equal(await button(page, name).isDisabled(), true, name);
     });
 
     await t.test('unsupported timeline structures leave the existing draft intact', async () => {
@@ -455,7 +455,7 @@ test('ProductionBoard protects drafts, review intent and request ownership', { t
         catch (error) { throw new Error(`${error.message}\nPage errors: ${JSON.stringify(errors)}\nVisible text: ${(await page.locator('body').innerText()).slice(0, 2000)}`); }
         try { await ready(page); }
         catch (error) { throw new Error(`${error.message}\nPage errors: ${JSON.stringify(errors)}\nRequests: ${JSON.stringify(requests)}\nBoard: ${await board.innerText()}`); }
-        for (const [name, heading] of [['导入素材', '项目素材'], ['精修时间线', '多轨时间线'], ['查看项目任务', null]]) {
+        for (const [name, heading] of [['导入素材', '项目素材'], ['查看项目任务', null]]) {
           await button(page, name).click();
           if (heading) await page.getByRole('heading', { name: heading, exact: true }).waitFor();
           else assert.equal(await page.getByRole('tab', { name: /^项目任务/ }).getAttribute('aria-selected'), 'true');

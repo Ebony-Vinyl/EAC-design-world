@@ -85,7 +85,17 @@ async function saveTimeline(page) {
     return node && !node.disabled;
   });
   await button.click();
-  await page.getByText(/时间线已保存/).waitFor();
+  // Saving with an export intent queued (e.g. after clicking 导出 MP4) immediately fires the
+  // render notification, which replaces the save toast in the single toast slot.
+  await page.getByText(/时间线已保存|已提交修订/).waitFor();
+}
+
+async function openVideoTimeline(page, projectId) {
+  await page.goto(`${base}?view=design&panel=video`, { waitUntil: 'domcontentloaded' });
+  const select = page.getByRole('combobox', { name: '选择剪辑项目', exact: true });
+  await select.waitFor();
+  await select.selectOption(projectId);
+  await page.getByRole('heading', { name: '多轨时间线', exact: true }).waitFor();
 }
 
 async function openExportPanel(page) {
@@ -184,20 +194,19 @@ test('export panel exports only the selected targets and never double submits', 
 test('timeline exposes camera and creative LUT paths and blocks exporting unsaved edits', { timeout: 180000 }, async () => {
   const { context, page, errors } = await openPage();
   try {
-    await page.goto(base, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('tab', { name: '时间线编辑', exact: true }).click();
-    await page.getByRole('heading', { name: '多轨时间线', exact: true }).waitFor();
+    await openVideoTimeline(page, project.id);
     await page.getByText('高级：相机输入 LUT / 创意 LUT').click();
     const input = page.getByRole('textbox', { name: '片段 1 相机输入 LUT', exact: true });
     const creative = page.getByRole('textbox', { name: '片段 1 创意 LUT', exact: true });
     await input.fill(inputLut);
     await creative.fill(creativeLut);
     await page.getByRole('spinbutton', { name: '片段 1 开始 / 秒', exact: true }).fill('0.1');
-    await page.getByRole('button', { name: '导出续剪工程', exact: true }).click();
+    await page.getByRole('button', { name: '导出 MP4', exact: true }).click();
     await page.getByText(/请先保存当前编排/).waitFor();
     assert.equal(await page.getByRole('heading', { name: '多轨时间线', exact: true }).count(), 1);
 
     await saveTimeline(page);
+    await openExportPanel(page);
     await page.getByRole('heading', { name: '导出续剪工程', exact: true }).waitFor();
     const saved = await engine.handle('project_get', { projectId: project.id });
     assert.equal(saved.clips[0].inputLut, await realpath(inputLut));
@@ -227,12 +236,7 @@ test('custom grading without a preset is labelled as such and explicit zeros sur
       clips: [{ ...current.clips[0], grading: customClip }],
       look: customLook,
     });
-    await context.addInitScript(id => {
-      try { localStorage.setItem('eac:project', id); } catch { /* first about:blank pass */ }
-    }, projectId);
-    await page.goto(base, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('tab', { name: '时间线编辑', exact: true }).click();
-    await page.getByRole('heading', { name: '多轨时间线', exact: true }).waitFor();
+    await openVideoTimeline(page, projectId);
 
     const lookSelect = page.getByRole('combobox', { name: '项目级调色 look', exact: true });
     assert.equal(await lookSelect.inputValue(), '__custom');
@@ -342,12 +346,7 @@ test('timeline scalar controls show inherited preset values, mark overrides and 
       clips: [{ ...current.clips[0], grading: { contrast: 0.2, curves } }],
       look: { preset: 'golden-hour' },
     });
-    await context.addInitScript(id => {
-      try { localStorage.setItem('eac:project', id); } catch { /* first about:blank pass */ }
-    }, scratch.id);
-    await page.goto(base, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('tab', { name: '时间线编辑', exact: true }).click();
-    await page.getByRole('heading', { name: '多轨时间线', exact: true }).waitFor();
+    await openVideoTimeline(page, scratch.id);
 
     const exposure = page.getByRole('spinbutton', { name: '曝光 exposure', exact: true }).first();
     const contrast = page.getByRole('spinbutton', { name: '对比 contrast', exact: true }).first();
@@ -394,24 +393,13 @@ test('dragging a timeline block moves it and edge handles trim without breaking 
       clips: [{ ...fixtureClips('drag')[0], assetId: imported.assets[0].id }],
     });
     assert.equal(seeded.clips[0].start, 0);
-    // The workspace picks its active project from localStorage on first render, so seed the
-    // value before any document script runs instead of navigating twice and racing the reset.
-    await context.addInitScript(id => {
-      try { localStorage.setItem('eac:project', id); } catch { /* first about:blank pass */ }
-    }, scratch.id);
-    await page.goto(base, { waitUntil: 'domcontentloaded' });
-    // Wait for the workspace to finish its first /api/state round trip; clicking while the
-    // connection banner is up lands on the banner instead of the tab.
-    await page.locator('.connection-banner').waitFor({ state: 'hidden' }).catch(() => {});
-    await page.getByRole('tab', { name: '时间线编辑', exact: true }).click();
-    await page.getByRole('heading', { name: '多轨时间线', exact: true }).waitFor();
-    // Guard against silently dragging the wrong project's clip. The indicator span exists in
-    // two places (header and heading actions) and one copy is display:none, so only its text
-    // is meaningful here.
-    assert.ok(await page.locator('.current-project', { hasText: 'Timeline drag regression' }).count() > 0,
+    await openVideoTimeline(page, scratch.id);
+    // Guard against silently dragging the wrong project's clip.
+    assert.equal(await page.getByRole('combobox', { name: '选择剪辑项目', exact: true }).inputValue(), scratch.id,
       'the workspace must show the scratch project as active');
     const block = page.locator('.timeline-block').first();
     await block.waitFor();
+    await block.scrollIntoViewIfNeeded();
     const before = await block.boundingBox();
     const startField = page.getByRole('spinbutton', { name: '片段 1 开始 / 秒', exact: true });
     const durationField = page.getByRole('spinbutton', { name: '片段 1 保留时长 / 秒', exact: true });
@@ -489,9 +477,7 @@ async function openTimelineFixture(context, page, clip) {
     clips: [{ ...fixtureClips('draft')[0], assetId: imported.assets[0].id, ...clip }],
   });
   await context.addInitScript(id => localStorage.setItem('eac:project', id), scratch.id);
-  await page.goto(base, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('tab', { name: '时间线编辑', exact: true }).click();
-  await page.getByRole('heading', { name: '多轨时间线', exact: true }).waitFor();
+  await openVideoTimeline(page, scratch.id);
   return seeded;
 }
 
@@ -526,6 +512,7 @@ for (const outcome of ['success', 'failure', 'conflict']) {
       }
       // Keep an actual pointer gesture active when the keyboard submits the save.
       await save.focus();
+      await page.locator('.timeline-surface').scrollIntoViewIfNeeded();
       const box = await page.locator('.timeline-block').first().boundingBox();
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;
@@ -533,11 +520,11 @@ for (const outcome of ['success', 'failure', 'conflict']) {
       await page.mouse.down();
       await page.mouse.move(x + 30, y, { steps: 6 });
       assert.ok(Number(await start.inputValue()) > 0.5);
-      const draft = () => page.locator('.timeline-editor input, .timeline-editor select').evaluateAll(nodes => nodes.map(node => node.value));
+      const draft = () => page.locator('.timeline-editing-area input, .timeline-editing-area select').evaluateAll(nodes => nodes.map(node => node.value));
       const snapshot = await draft();
       await page.keyboard.press('Enter');
       await received.promise;
-      const controls = await page.locator('.timeline-editor input, .timeline-editor select, .timeline-clip-editor button, .timeline-layer-controls button, .timeline-block')
+      const controls = await page.locator('.timeline-editing-area input, .timeline-editing-area select, .timeline-clip-editor button, .timeline-layer-controls button, .timeline-block')
         .evaluateAll(nodes => nodes.map(node => ({ label: node.getAttribute('aria-label') || node.className, disabled: node.matches(':disabled') })));
       assert.deepEqual(controls.filter(node => !node.disabled), [], 'all draft mutations must be disabled until the save settles');
       assert.equal(await save.isDisabled(), true);
@@ -582,6 +569,7 @@ for (const speed of [0.5, 1, 2]) {
       const values = async () => ({ start: Number(await start.inputValue()), duration: Number(await duration.inputValue()), sourceIn: Number(await sourceIn.inputValue()) });
       const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 0.025, `${label}: ${actual} vs ${expected}`);
       const drag = async (edge, delta) => {
+        await page.locator('.timeline-surface').scrollIntoViewIfNeeded();
         const scale = Number(await page.locator('.timeline-ruler').getAttribute('data-duration'));
         const track = await page.locator('.timeline-track > div').first().boundingBox();
         const handle = await page.locator(`.timeline-handle-${edge}`).first().boundingBox();
