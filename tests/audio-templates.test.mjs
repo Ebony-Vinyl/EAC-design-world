@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { createAudioTemplates, downloadVoiceAsset } from '../src/audio-templates.mjs';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
+import { localVoiceConfiguration } from '../src/local-voice.mjs';
 const sha = b => createHash('sha256').update(b).digest('hex');
 async function fixture(fn) { const directory = await mkdtemp(join(tmpdir(), 'eac-audio-')); try { return await fn(directory); } finally { await rm(directory,{recursive:true,force:true}); } }
 async function done(manager) {
@@ -101,6 +102,30 @@ test('failed installation can retry using verified cached resources',()=>fixture
     assert.equal(retry.installation.status,'failed');assert.match(retry.installation.error,/fixture bootstrap failed/);
     assert.equal((await readFile(join(directory,'voice/downloads/mambo-v1/engine.zip'))).toString(),'model-bytes');
   } finally { await manager.close(); }
+}));
+
+test('catalog never pairs a pre-publication configuration read with a later completed installation',()=>fixture(async directory=>{
+  const bootstrapStarted=Promise.withResolvers(),finishBootstrap=Promise.withResolvers();
+  const catalogRead=Promise.withResolvers(),finishCatalogRead=Promise.withResolvers();
+  let holdNextRead=false;
+  const manager=createAudioTemplates({...options(directory,{pause:async()=>{bootstrapStarted.resolve();await finishBootstrap.promise;}}),
+    readConfiguration:async args=>{
+      const config=await localVoiceConfiguration(args).catch(()=>null);
+      if(holdNextRead){holdNextRead=false;catalogRead.resolve();await finishCatalogRead.promise;}
+      return config;
+    }});
+  let pending;
+  try {
+    await manager.install();await bootstrapStarted.promise;
+    holdNextRead=true;pending=manager.catalog('');await catalogRead.promise;
+    finishBootstrap.resolve();
+    const completed=await done(manager);
+    assert.equal(completed.installation.status,'completed');assert.equal(completed.templates[1].installed,true);
+    finishCatalogRead.resolve();
+    const beforePublication=await pending;
+    assert.equal(beforePublication.templates[1].installed,false);
+    assert.equal(beforePublication.installation.status,'running');
+  } finally {finishBootstrap.resolve();finishCatalogRead.resolve();await pending;await manager.close();}
 }));
 
 test('cancelling installation leaves the default configuration unpublished',()=>fixture(async directory=>{

@@ -315,17 +315,45 @@ test('remote proxy maps every engine operation and preserves HTTP failures', asy
     return { ok: !failure, status: failure ? 409 : 200,
       json: async () => failure ? { error: 'revision conflict' } : { ok: true } };
   });
-  for (const tool of toolDefinitions) await engine.handle(tool.name, { projectId: 'p', jobId: 'j' });
+  for (const tool of toolDefinitions) {
+    const args = { projectId: 'p', jobId: 'j' };
+    if (tool.name === 'job_status') delete args.projectId;
+    if (tool.name === 'motion_composition') args.action = 'save';
+    if (tool.name === 'generation_models') Object.assign(args, { action: 'list', kind: 'image' });
+    if (['motion_images', 'video_generations', 'voice_generations', 'audio_generations'].includes(tool.name)) args.action = 'list';
+    if (tool.name === 'creation_workflow') args.action = 'guide';
+    if (tool.name === 'job_recover') args.action = 'resume';
+    await engine.handle(tool.name, args);
+  }
   assert.deepEqual(requests.map(r => [r.method, r.url.split('4173')[1]]), [
     ['GET', '/api/state'], ['POST', '/api/projects'], ['GET', '/api/projects/p'],
     ['POST', '/api/projects/p/production'],
     ['POST', '/api/projects/p/assets'], ['POST', '/api/projects/p/plan'], ['PUT', '/api/projects/p/timeline'],
-    ['POST', '/api/projects/p/color'], ['POST', '/api/stock/search'],
-    ['POST', '/api/jobs'], ['GET', '/api/jobs/j'], ['POST', '/api/jobs/j/cancel'],
+    ['POST', '/api/projects/p/timeline/restore'],
+    ['POST', '/api/projects/p/review/agent'], ['POST', '/api/projects/p/color'], ['POST', '/api/stock/search'],
+    ['POST', '/api/jobs'], ['GET', '/api/jobs/j'], ['GET', '/api/projects/p/audio-generations'],
+    ['POST', '/api/jobs/j/cancel'], ['POST', '/api/jobs/j/recover'],
     ['POST', '/api/tools/template_read'], ['POST', '/api/tools/library_read'],
+    ['POST', '/api/tools/template_detail'], ['POST', '/api/design/template-copies'], ['POST', '/api/design/template-packages'],
     ['POST', '/api/design/projects'], ['POST', '/api/design/artifacts'], ['GET', '/api/design/state'],
+    ['POST', '/api/design/projects/p/motion'],
+    ['GET', '/api/design/projects/p/images'],
+    ['GET', '/api/generation/models?kind=image'],
+    ['GET', '/api/projects/p/voices'],
+    ['GET', '/api/projects/p/generations'],
     ['POST', '/api/tools/library_list'],
+    ['POST', '/api/design/artifacts/restore'],
+    ['POST', '/api/creation-workflow'],
   ]);
+  await engine.handle('motion_composition', { action: 'read', projectId: 'p /1', artifactId: 'a /2', revision: 3 });
+  assert.equal(requests.at(-1).url, 'http://127.0.0.1:4173/api/design/projects/p%20%2F1/motion/a%20%2F2?revision=3');
+  assert.equal(requests.at(-1).method, 'GET');
+  assert.equal(requests.at(-1).body, undefined);
+  await engine.handle('motion_composition', { action: 'read', projectId: 'p', artifactId: 'a' });
+  assert.equal(requests.at(-1).url, 'http://127.0.0.1:4173/api/design/projects/p/motion/a');
+  const count = requests.length;
+  assert.throws(() => engine.handle('motion_composition', { action: 'delete' }), /read.*save/);
+  assert.equal(requests.length, count);
   failure = true;
   await assert.rejects(engine.handle('timeline_update', {}), { code: 'EAC_REMOTE_ERROR', message: 'revision conflict' });
 });
@@ -367,6 +395,7 @@ test('client never resizes a host composer it does not own', async () => {
 test('client uses genuine official slots and releases every registration', async () => {
   const module = await loadClient();
   const registrations = [];
+  const tabs = [];
   const disposers = [];
   let disposed = 0;
   module.apply({
@@ -376,10 +405,11 @@ test('client uses genuine official slots and releases every registration', async
     },
     effect: action => { disposers.push(action()); },
     sidebarRightTabs: { register: definition => {
-      assert.equal(definition.kind, 'eac-canvas');
+      tabs.push(definition);
       return () => disposed++;
     } },
     sidebarRight: { openTab() {} },
+    layout: { selectPanel() {} },
     slots: {
       inject: (_name, action) => action(),
       register: (options, component) => {
@@ -388,8 +418,17 @@ test('client uses genuine official slots and releases every registration', async
       },
     },
   });
-  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']);
+  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'layout']);
   assert.ok(registrations.some(row => row.options.name === 'sidebar.right.pane.tab' && row.options.key === 'eac-design-world/canvas'));
+  assert.deepEqual(tabs.map(tab => tab.kind), ['eac-canvas']);
+  const motion = registrations.find(row => row.options.name === 'main' && row.options.key === 'eac-motion-editor');
+  assert.ok(motion);
+  const motionFrame = renderToStaticMarkup(React.createElement(motion.component));
+  assert.match(motionFrame, /src="http:\/\/127\.0\.0\.1:4173\/\?view=design&amp;panel=motion"/);
+  const motionNav = registrations.find(row => row.options.name === 'sidebar.panellist' && row.options.id === 'eac-motion-editor');
+  assert.ok(motionNav);
+  assert.equal(motionNav.options.label(), 'motionEditor');
+  assert.match(renderToStaticMarkup(React.createElement(motionNav.component, { size: 18 })), /width="18"/);
   assert.ok(registrations.some(row => row.options.name === 'conversation.input.left'),
     'mode controls must live inside the composer toolbar');
   assert.ok(!registrations.some(row => row.options.name === 'conversation.composer.dock'),
@@ -412,7 +451,7 @@ test('client uses genuine official slots and releases every registration', async
   assert.match(restoredSelection, /Editing mode/);
   assert.match(restoredSelection, /data-eac-selected-template="03-isometric"/);
   for (const dispose of disposers.reverse()) dispose();
-  assert.equal(disposed, registrations.length + 2);
+  assert.equal(disposed, registrations.length + tabs.length + 1);
 });
 
 test('template messages require the exact picker iframe and loopback origin', async () => {

@@ -10,6 +10,7 @@ import { createCaptionScript } from './captions.mjs';
 import { localVoiceConfiguration, MAMBO_VOICE_ID } from '../local-voice.mjs';
 import { describeGrading, mergeGrading, normalizeGrading, writeCubeLut } from './grading.mjs';
 import { validateClipMotion } from '../clip-motion.mjs';
+import { pictureInPictureRect, validateClipPip } from '../clip-pip.mjs';
 
 export { remapTranscriptToTimeline } from './captions.mjs';
 export { run as runMediaProcess };
@@ -684,6 +685,7 @@ function validateProject(project) {
       grading: clip.grading ?? null,
       speed: number(clip.speed, 'clip.speed', 0.25, 4, 1),
       motion: validateClipMotion(clip.motion, index),
+      pip: validateClipPip(clip.pip, clip.kind),
       windows: validateWindows(clip.windows, index),
       inputLut: validateExternalLut(clip.inputLut, index, 'inputLut'),
       lut: validateExternalLut(clip.lut, index),
@@ -968,9 +970,14 @@ export async function renderTimeline({ project, outputPath, onProgress, signal }
       const label = batched ? `v${clip.index}` : await clipVisualChain(clip, `${clip.index}:v:0`, filters, { offset: true });
       if (batched) filters.push(`[${position}:v:0]setpts=PTS+${clip.start}/TB[${label}]`);
       const next = `composite${clip.index}`;
+      // Both direct and batched clips have already been graded and letterboxed.
+      const inset = pictureInPictureRect(clip, timeline);
+      const layer = inset ? `inset${clip.index}` : label;
+      if (inset) filters.push(`[${label}]scale=${inset.width}:${inset.height},setsar=1[${layer}]`);
+      const placement = inset ? `x=${inset.x}:y=${inset.y}:` : '';
       // repeatlast defaults to on: a clip whose intermediate ends a frame short of the enable
       // window holds its last frame instead of punching a black gap (the "flicker" at cuts).
-      filters.push(`[${previous}][${label}]overlay=eof_action=pass:enable='gte(t,${clip.start})*lt(t,${clip.start + clip.duration})'[${next}]`);
+      filters.push(`[${previous}][${layer}]overlay=${placement}eof_action=pass:enable='gte(t,${clip.start})*lt(t,${clip.start + clip.duration})'[${next}]`);
       previous = next;
     }
     const polish = [];

@@ -11,7 +11,6 @@ import {
 import { api, downloadUrl, fileUrl, jobNames, outputPaths, resultWarnings, statusNames } from './api';
 import { kindLabel, localTemplates, resolveDesignSystems, resolveTemplates, sourceLabel } from './templates';
 import DesignWorkspace, { DesignCanvas } from './DesignWorkspace';
-import TimelineEditor from './TimelineEditor';
 import TemplatePickerGallery from './TemplatePickerGallery';
 import { TemplateDetail } from './TemplatePreview';
 import MaintenancePanel from './MaintenancePanel';
@@ -19,6 +18,8 @@ import AudioTemplates from './AudioTemplates';
 import ProductionBoard from './ProductionBoard';
 import Dialog from './Dialog';
 import ThemeControl from './ThemeControl';
+import GenerationModels from './GenerationModels';
+import GenerationConnections from './GenerationConnections';
 import './styles.css';
 import './polish.css';
 
@@ -31,17 +32,21 @@ const imagePattern = /\.(png|jpe?g|webp|gif|avif|svg)(?:\?|$)/i;
 const displayDate = date => date ? new Date(date).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }) : '';
 const hasAudio = asset => asset.kind === 'audio' || (asset.kind === 'video'
   && (asset.probe?.streams?.some(stream => stream.codec_type === 'audio') ?? false));
-const productionCapabilities = new Set(['ffmpeg', 'browser', 'desktop', 'voice', 'music', 'transcription', 'captions', 'semantic-review', 'grading', 'stock', 'nle-export']);
+const productionCapabilities = new Set(['ffmpeg', 'browser', 'desktop', 'voice', 'cloud-voice', 'music', 'transcription', 'captions', 'semantic-review', 'grading', 'stock', 'nle-export']);
 const embeddedInHost = window.parent !== window;
 if (embeddedInHost) document.documentElement.setAttribute('data-embedded', '');
 const editableSettings = settings => ({ outputRoot: settings.outputRoot || '', ttsVoice: settings.ttsVoice || '', quality: settings.quality || 'draft',
-  jianyingDraftRoot: settings.jianyingDraftRoot || '' });
+  jianyingDraftRoot: settings.jianyingDraftRoot || '', imageApiBase: settings.imageApiBase || '', imageModel: settings.imageModel || '', videoApiBase: settings.videoApiBase || '', videoModel: settings.videoModel || '' });
 // Provider credentials are write-only: the API returns only *Configured booleans, never key values.
 // An untouched secret is omitted from the save body so the stored value stays exactly as it is.
 const secretSettings = [
   ['pexelsApiKey', 'Pexels API Key', 'pexels.com/api 免费注册'],
   ['pixabayApiKey', 'Pixabay API Key', 'pixabay.com/api/docs 免费注册'],
   ['jamendoClientId', 'Jamendo Client ID', 'devportal.jamendo.com 免费注册（CC 配乐）'],
+  ['imageApiKey', '图像 API Key', '填写图像服务密钥'],
+  ['videoApiKey', '视频 API Key', '填写视频服务密钥'],
+  ['ttsApiKey', '云端配音 API Key', '填写 fal.ai Key，仅用于 Kokoro 配音'],
+  ['audioApiKey', '音乐与音效 API Key（fal）', '填写 fal 音乐与音效服务密钥'],
 ];
 const secretConfigured = (settings, key) => Boolean(settings?.[`${key}Configured`]);
 const pickerIdPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
@@ -292,12 +297,21 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
   const [cleared, setCleared] = useState(() => new Set());
   const [dirty, setDirty] = useState(false);
   const [section, setSection] = useState('production');
+  const [catalogVersion, setCatalogVersion] = useState(0);
   useEffect(() => { if (!dirty) setDraft(editableSettings(settings)); }, [settings, dirty]);
   const set = (key, value) => { setDraft(current => ({ ...current, [key]: value })); setDirty(true); };
   const setSecret = (key, value) => {
     setSecrets(current => ({ ...current, [key]: value }));
     setCleared(current => { if (!current.has(key)) return current; const next = new Set(current); next.delete(key); return next; });
     setDirty(true);
+  };
+  const setGenerationBase = (kind, value) => {
+    const key = `${kind}ApiKey`;
+    if ((draft[`${kind}ApiBase`] || '').trim().replace(/\/+$/, '') !== value.trim().replace(/\/+$/, '')) {
+      setSecrets(current => ({ ...current, [key]: '' }));
+      setCleared(current => new Set(current).add(key));
+    }
+    set(`${kind}ApiBase`, value);
   };
   const clearSecret = key => {
     setSecrets(current => ({ ...current, [key]: '' }));
@@ -315,9 +329,14 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
       if (cleared.has(key)) body[key] = '';
       else if (typed) body[key] = typed;
     }
-    if (await onSave(body)) { setDirty(false); resetSecrets(); }
+    if (await onSave(body)) { setDirty(false); resetSecrets(); setCatalogVersion(value => value + 1); }
   };
-  const sections = [['production', Folder, '输出与制作'], ['capabilities', Radio, '服务能力']];
+  const sections = [['production', Folder, '输出与制作'], ['connections', Radio, '供应商连接'], ['capabilities', Radio, '服务能力']];
+  const generationConnections = settings.generationConnections;
+  const managedGeneration = kind => Boolean(generationConnections)
+    && (generationConnections.routes?.[kind] !== 'legacy' || generationConnections.stopped?.includes(kind));
+  const managedImage = managedGeneration('image');
+  const managedVideo = managedGeneration('video');
   return <div className="settings-workspace">
     <nav className="settings-subnav" aria-label="设置分区">{sections.map(([id, Icon, label]) => <button key={id} className={section === id ? 'active' : ''} onClick={() => setSection(id)}><Icon size={15} />{label}</button>)}</nav>
     <div className="settings-pane">
@@ -326,6 +345,10 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
         <label>输出目录<input required value={draft.outputRoot || ''} placeholder="D:\EAC design world\output" onChange={event => set('outputRoot', event.target.value)} /></label>
         <div className="form-row"><label>旁白声音<input list="narration-voices" value={draft.ttsVoice || ''} placeholder="系统默认或已安装声线名称" onChange={event => set('ttsVoice', event.target.value)} /></label><label>默认画质<select aria-label="默认画质" value={draft.quality || 'draft'} onChange={event => set('quality', event.target.value)}><option value="draft">草稿 · Draft</option><option value="production">正式 · Production</option></select></label></div>
         <datalist id="narration-voices"><option value="mambo-zh">曼波中文 · 本地</option></datalist>
+        <div className="section-heading small"><Radio size={16} /><div><h3>Kokoro 云端配音</h3><p>在动效工作台的「视频剪辑」中选择语言和音色，生成候选后试听并采纳；本地旁白仍使用上方声音。</p></div></div>
+        <SecretField settingKey="ttsApiKey" label="云端配音 API Key" hint="填写 fal.ai Key，仅发送至官方配音队列；按服务实际用量计费" configured={secretConfigured(settings, 'ttsApiKey')} value={secrets.ttsApiKey} cleared={cleared.has('ttsApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('ttsApiKey', value)} onClear={() => clearSecret('ttsApiKey')} />
+        <SecretField settingKey="audioApiKey" label="音乐与音效 API Key（fal）" hint="填写独立的 fal 音乐与音效密钥" configured={secretConfigured(settings, 'audioApiKey')} value={secrets.audioApiKey} cleared={cleared.has('audioApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('audioApiKey', value)} onClear={() => clearSecret('audioApiKey')} />
+        <p className="muted">音乐与音效请求会发送至 fal 服务并按实际用量计费；云端权限和额度以账号为准。</p>
         <div className="button-row"><Button type="button" variant="secondary" disabled={!mamboVoice?.available || draft.ttsVoice === 'mambo-zh'} onClick={() => set('ttsVoice', 'mambo-zh')}>使用曼波中文</Button><span className="muted">{draft.ttsVoice === 'mambo-zh' ? '已选择曼波中文' : '留空使用系统默认声音'}{mamboVoice?.available === false ? ` · ${mamboVoice.detail}` : ''}</span></div>
         <div className="section-heading small"><Search size={16} /><div><h3>网络素材与配乐</h3><p>免费注册获取 API Key 后填入；已保存的 Key 不会显示，留空即保持不变</p></div></div>
         <div className="form-row">{secretSettings.slice(0, 2).map(([key, label, hint]) => <SecretField key={key} settingKey={key} label={label} hint={hint} configured={secretConfigured(settings, key)}
@@ -333,8 +356,23 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
         <div className="form-row"><SecretField settingKey="jamendoClientId" label="Jamendo Client ID" hint="devportal.jamendo.com 免费注册（CC 配乐）" configured={secretConfigured(settings, 'jamendoClientId')}
           value={secrets.jamendoClientId} cleared={cleared.has('jamendoClientId')} disabled={busy === 'settings'} onChange={value => setSecret('jamendoClientId', value)} onClear={() => clearSecret('jamendoClientId')} />
           <label>剪映草稿目录<input value={draft.jianyingDraftRoot || ''} placeholder="留空自动检测 JianyingPro 草稿目录" onChange={event => set('jianyingDraftRoot', event.target.value)} /></label></div>
+        <div className="section-heading small"><FileImage size={16} /><div><h3>图像生成服务</h3><p>支持 OpenAI Images 兼容接口与 fal.ai 原生生图；按服务实际用量计费，本机服务可不填密钥</p></div></div>
+        <GenerationModels kind="image" settings={settings} draft={draft} dirty={dirty} busy={Boolean(busy)} version={catalogVersion} onSet={set}
+          onProviderChange={provider => { if (!provider || provider.base === draft.imageApiBase) return; setDraft(current => ({ ...current, imageApiBase: provider.base, imageModel: '' })); clearSecret('imageApiKey'); }} />
+        {managedImage ? <Button type="button" variant="secondary" onClick={() => setSection('connections')}>前往供应商连接</Button> : <>
+          <div className="form-row"><label>图像 API 地址<input aria-label="图像 API 地址" value={draft.imageApiBase} placeholder="https://api.example.com/v1" onChange={event => setGenerationBase('image', event.target.value)} /></label><label>图像模型<input aria-label="图像模型" value={draft.imageModel} placeholder="填写服务支持的模型 ID" onChange={event => set('imageModel', event.target.value)} /></label></div>
+          <SecretField settingKey="imageApiKey" label="图像 API Key" hint="填写图像服务密钥" configured={secretConfigured(settings, 'imageApiKey')} value={secrets.imageApiKey} cleared={cleared.has('imageApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('imageApiKey', value)} onClear={() => clearSecret('imageApiKey')} />
+        </>}
+        <div className="section-heading small"><Film size={16} /><div><h3>视频生成服务</h3><p>支持 OpenAI Videos 与 fal.ai 原生异步生视频；按服务实际用量计费，本机服务可不填密钥</p></div></div>
+        <GenerationModels kind="video" settings={settings} draft={draft} dirty={dirty} busy={Boolean(busy)} version={catalogVersion} onSet={set}
+          onProviderChange={provider => { if (!provider || provider.base === draft.videoApiBase) return; setDraft(current => ({ ...current, videoApiBase: provider.base, videoModel: '' })); clearSecret('videoApiKey'); }} />
+        {managedVideo ? <Button type="button" variant="secondary" onClick={() => setSection('connections')}>前往供应商连接</Button> : <>
+          <div className="form-row"><label>视频 API 地址<input aria-label="视频 API 地址" value={draft.videoApiBase} placeholder="https://api.example.com/v1" onChange={event => setGenerationBase('video', event.target.value)} /></label><label>视频模型<input aria-label="视频模型" value={draft.videoModel} placeholder="填写支持视频生成的模型 ID" onChange={event => set('videoModel', event.target.value)} /></label></div>
+          <SecretField settingKey="videoApiKey" label="视频 API Key" hint="填写视频服务密钥" configured={secretConfigured(settings, 'videoApiKey')} value={secrets.videoApiKey} cleared={cleared.has('videoApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('videoApiKey', value)} onClear={() => clearSecret('videoApiKey')} />
+        </>}
         <div className="settings-actions"><span className="muted">{dirty ? '有未保存的更改' : '配置与服务保持同步'}</span><Button icon={Check} variant="primary" busy={busy} disabled={!connected || !dirty} type="submit">保存设置</Button></div>
       </form>}
+      {section === 'connections' && <GenerationConnections settings={settings} busy={Boolean(busy)} connected={connected} onSave={onSave} />}
       {section === 'capabilities' && <div className="settings-capabilities">
         <div className="section-heading"><Radio size={19} /><div><h2>服务能力</h2><p>本地服务检测到的实际可用能力</p></div></div>
         <CapabilityList capabilities={capabilities} connected={connected} />
@@ -375,12 +413,11 @@ const exportTargets = [
   ['bundle', '交付说明', 'README 逐项说明哪些能力已保留、哪些需人工重建'],
 ];
 
-function ExportPanel({ project, jobs = [], busy, settings = {}, capabilities = [], onJob, focusToken }) {
+function ExportPanel({ project, jobs = [], busy, settings = {}, capabilities = [], onJob }) {
   const [targets, setTargets] = useState(() => exportTargets.map(([id]) => id));
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const submitting = useRef(false);
-  const panel = useRef(null);
   const exportJobs = jobs.filter(job => job.type === 'export');
   const latest = exportJobs[0];
   const active = exportJobs.find(isActive);
@@ -419,12 +456,7 @@ function ExportPanel({ project, jobs = [], busy, settings = {}, capabilities = [
     try { await navigator.clipboard.writeText(text); setNotice(`${label}已复制：${text}`); }
     catch { setNotice(`请手动复制：${text}`); }
   };
-  useEffect(() => {
-    if (!focusToken) return;
-    panel.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    document.getElementById('export-submit')?.focus({ preventScroll: true });
-  }, [focusToken]);
-  return <section ref={panel} id="export-panel" className="workflow-step export-panel">
+  return <section id="export-panel" className="workflow-step export-panel">
     <div className="step-heading"><span>07</span><div><h2>导出续剪工程</h2><p>选择目标后导出到本地，再把工程交给剪映 / PR / 达芬奇人工续剪</p></div><ExternalLink size={20} /></div>
     <p className="export-revision" role="status">导出已保存修订 r{exportedRevision ?? '—'} · {project?.clips?.length || 0} 个片段{project?.captions?.length ? ` · ${project.captions.length} 段字幕` : ''}{project?.look ? ' · 项目 look' : ''}</p>
     <div role="group" aria-label="导出目标" className="export-targets">
@@ -470,7 +502,7 @@ function NarrationOutput({ project }) {
   return <div className="narration-output"><div className="button-row"><strong>旁白试听 · {project.voiceInfo?.name || '系统声音'}</strong><a className="button secondary" href={downloadUrl(project.voicePath)} download><ArrowDownToLine size={15} />下载旁白</a></div><audio key={project.voicePath} aria-label="旁白试听" src={fileUrl(project.voicePath)} controls preload="metadata" onError={() => setError(true)} />{error && <p className="inline-error" role="alert">旁白暂不可播放，请检查输出文件。</p>}</div>;
 }
 
-function WorkflowView({ project, busy, onJob, onPlan, jobs, capabilities, connected, template, settings, exportFocus }) {
+function WorkflowView({ project, busy, onJob, onPlan, jobs, capabilities, connected, template, settings }) {
   const [url, setUrl] = useState('');
   const [actions, setActions] = useState('');
   const [duration, setDuration] = useState(15);
@@ -521,8 +553,8 @@ function WorkflowView({ project, busy, onJob, onPlan, jobs, capabilities, connec
   const latestCaptionJob = jobs.find(job => job.type === 'captions' && job.params?.assetId === speechAsset?.id);
   const voiceCapability = capabilities.find(item => item.id === 'voice');
   const voiceLabel = voiceCapability?.voices?.find(item => item.id === (settings?.ttsVoice || ''))?.name || settings?.ttsVoice || '系统默认';
-  const voiceJob = jobs.find(job => job.type === 'voice' && isActive(job));
-  const lastVoiceJob = jobs.find(job => job.type === 'voice');
+  const voiceJob = jobs.find(job => job.type === 'voice' && job.params?.provider !== 'fal' && isActive(job));
+  const lastVoiceJob = jobs.find(job => job.type === 'voice' && job.params?.provider !== 'fal');
   const captionDisabled = !connected || Boolean(busy) || Boolean(speechJob) || Boolean(captionJob)
     || !speechAsset?.transcript?.segments?.length || !project?.clips?.some(clip => clip.assetId === speechAsset?.id);
   return <div className="workflow-layout"><div className="workflow-main">
@@ -550,7 +582,7 @@ function WorkflowView({ project, busy, onJob, onPlan, jobs, capabilities, connec
       <div className="button-row"><Button icon={Palette} busy={busy === 'grade-preview'} disabled={!project || !project.clips?.length} onClick={() => onJob('grade-preview', {})}>生成调色对比预览</Button><Button icon={AudioLines} busy={busy === 'scopes'} disabled={!project} onClick={() => onJob('scopes', {})}>生成示波器图</Button></div>
       <Warnings messages={resultWarnings(project?.lastGradePreview)} />
     </section>
-    <ExportPanel project={project} jobs={jobs} busy={busy} settings={settings} capabilities={capabilities} onJob={onJob} focusToken={exportFocus} />
+    <ExportPanel project={project} jobs={jobs} busy={busy} settings={settings} capabilities={capabilities} onJob={onJob} />
   </div><aside className="capability-panel"><div className="section-title"><Radio size={16} /><h2>制作环境</h2></div><CapabilityList capabilities={capabilities} connected={connected} /></aside></div>;
 }
 
@@ -576,13 +608,17 @@ function FileRow({ path, name, onPreview }) {
 
 function App() {
   const picker = pickerPage;
-  const [view, setView] = useState(picker ? 'templates' : maintenancePage ? 'maintenance' : pickerQuery.get('view') === 'workflow' ? 'workflow' : pickerQuery.get('view') === 'audio' ? 'audio' : 'studio');
-  const [data, setData] = useState({ projects: [], jobs: [], templates: [], settings: {}, capabilities: [], gradingPresets: [] });
+  const [view, setView] = useState(picker ? 'templates' : maintenancePage ? 'maintenance' : pickerQuery.get('view') === 'workflow' ? 'workflow' : pickerQuery.get('view') === 'audio' ? 'audio' : pickerQuery.get('view') === 'settings' ? 'settings' : 'studio');
+  const [data, setData] = useState({ projects: [], jobs: [], templates: [], settings: {}, capabilities: [] });
   const [library, setLibrary] = useState({ templates: [], designSystems: [] });
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [connectionError, setConnectionError] = useState('');
-  const [selectedId, setSelectedId] = useState(() => { try { return localStorage.getItem('eac:project') || ''; } catch { return ''; } });
+  const [selectedId, setSelectedId] = useState(() => {
+    const requested = pickerQuery.get('projectId');
+    if (requested && pickerIdPattern.test(requested)) return requested;
+    try { return localStorage.getItem('eac:project') || ''; } catch { return ''; }
+  });
   const [templateId, setTemplateId] = useState(() => picker ? pickerInitialTemplateId : '01-flat-vector');
   const [designSystemId, setDesignSystemId] = useState('');
   const [pickerModeState, setPickerModeState] = useState(pickerMode);
@@ -593,7 +629,6 @@ function App() {
   const [dialog, setDialog] = useState(null);
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const [studioTab, setStudioTab] = useState('overview');
-  const [exportFocus, setExportFocus] = useState(0);
   const [jobFilter, setJobFilter] = useState('all');
   const requestInFlight = useRef(false);
   const mounted = useRef(true);
@@ -622,7 +657,7 @@ function App() {
         setData(current => ({ projects: state.projects.map(item => {
           const known = current.projects.find(existing => existing.id === item.id);
           return known?.revision > item.revision ? known : item;
-        }), jobs: state.jobs.filter(job => Object.hasOwn(jobNames, job.type)), templates: state.templates || [], settings: state.settings || {}, capabilities: (state.capabilities || []).filter(capability => productionCapabilities.has(capability.id)), gradingPresets: state.gradingPresets || [] }));
+        }), jobs: state.jobs.filter(job => Object.hasOwn(jobNames, job.type)), templates: state.templates || [], settings: state.settings || {}, capabilities: (state.capabilities || []).filter(capability => productionCapabilities.has(capability.id)) }));
         setConnected(true);
         setConnectionError('');
       }
@@ -713,6 +748,7 @@ function App() {
     if (planned?.id) updateProject(planned);
   };
   const updateProject = updated => setData(current => ({ ...current, projects: current.projects.map(item => item.id === updated.id && item.revision <= updated.revision ? updated : item) }));
+  const addGuideProject = created => setData(current => ({ ...current, projects: [created, ...current.projects.filter(item => item.id !== created.id)] }));
   const cancelJob = id => mutate(`cancel-${id}`, () => api(`/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }), '已请求取消任务');
   const importAsset = path => mutate('asset', () => api(`/projects/${encodeURIComponent(project.id)}/assets`, { method: 'POST', body: { path } }), '素材已导入');
   const importShots = items => mutate('shotlist', async () => {
@@ -751,28 +787,24 @@ function App() {
       {view !== 'settings' && <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}<span className="heading-dot">.</span></h1><p>{subtitle}</p></div>{!['maintenance', 'audio'].includes(view) && <div className="heading-actions">{project && <span className="current-project"><Folder size={14} />{project.title}</span>}{view !== 'design' && <Button icon={Plus} variant="primary" onClick={newProject}>新建项目</Button>}</div>}</div>}
       {!connected && !loading && <div className="connection-banner" role="status"><CircleAlert size={16} /><span>本地 API 未连接<span className="connection-detail"> · {connectionError}</span></span><Button icon={RefreshCw} variant="ghost" onClick={refresh}>重试</Button></div>}
       {view === 'studio' && <>
-        <div className="studio-tabs"><div role="tablist" aria-label="工作台视图"><button role="tab" aria-selected={studioTab === 'overview'} className={studioTab === 'overview' ? 'selected' : ''} onClick={() => setStudioTab('overview')}><SlidersHorizontal size={15} />制作概览</button><button role="tab" aria-selected={studioTab === 'jobs'} className={studioTab === 'jobs' ? 'selected' : ''} onClick={() => setStudioTab('jobs')}><Clock3 size={15} />项目任务<span>{projectJobs.length}</span></button><button role="tab" aria-selected={studioTab === 'timeline'} className={studioTab === 'timeline' ? 'selected' : ''} onClick={() => setStudioTab('timeline')}><Scissors size={15} />时间线编辑</button></div><span className="studio-format">{project ? `${project.width} × ${project.height} / ${project.fps} fps` : '1920 × 1080 / 30 fps'}</span></div>
+        <div className="studio-tabs"><div role="tablist" aria-label="工作台视图"><button role="tab" aria-selected={studioTab === 'overview'} className={studioTab === 'overview' ? 'selected' : ''} onClick={() => setStudioTab('overview')}><SlidersHorizontal size={15} />制作概览</button><button role="tab" aria-selected={studioTab === 'jobs'} className={studioTab === 'jobs' ? 'selected' : ''} onClick={() => setStudioTab('jobs')}><Clock3 size={15} />项目任务<span>{projectJobs.length}</span></button></div><span className="studio-format">{project ? `${project.width} × ${project.height} / ${project.fps} fps` : '1920 × 1080 / 30 fps'}</span></div>
         {studioTab === 'overview' ? <div className="studio-layout"><div className="studio-main"><Preview project={project} template={selectedTemplate} onPreviewTemplate={() => setPreviewTemplate(selectedTemplate)} /><ClipStrip project={project} onPlan={() => planProject()} busy={busy === 'plan'} />
           <section className="recommendations"><div className="section-toolbar"><div className="section-title"><Grid2X2 size={15} /><h2>视觉风格</h2><span className="count">{templates.length}</span></div><Button icon={ArrowRight} variant="ghost" onClick={() => changeView('templates')}>浏览全部</Button></div><div className="template-strip">{templates.slice(0, 4).map((template, index) => <button key={template.id} className={`mini-template ${template.id === templateId ? 'selected' : ''}`} style={{ '--i': index }} onClick={() => selectTemplate(template)}><div><Thumbnail template={template} />{template.id === templateId && <span className="selected-mark"><Check size={12} /></span>}</div><span>{template.name}{template.id === templateId && <Check size={12} />}</span></button>)}</div></section>
         </div><aside className="brief-panel"><header><div className="section-title"><FileImage size={16} /><h2>制作简报</h2></div><span className={`tag ${project ? 'teal-tag' : ''}`}>{project ? '已创建' : '新项目'}</span></header>
           {project ? <><div className="project-summary"><h3>{project.title}</h3><p>{project.brief}</p><dl><div><dt>视觉风格</dt><dd>{templates.find(item => item.id === project.templateId)?.name || project.templateId}</dd></div><div><dt>画面规格</dt><dd>{project.width} × {project.height}</dd></div><div><dt>帧率</dt><dd>{project.fps} fps</dd></div><div><dt>项目素材</dt><dd>{project.assets?.length || 0} 个文件</dd></div><div><dt>更新时间</dt><dd>{displayDate(project.updatedAt) || '—'}</dd></div></dl></div>{templateId && templateId !== project.templateId && <div className="template-change"><Sparkles size={15} /><span>{selectedTemplate.renderable === false ? '创作参考' : '模板渲染'}将使用「{selectedTemplate.name}」</span></div>}<div className="brief-actions"><Button variant="primary" icon={Workflow} onClick={() => changeView('workflow')}>一键制作与工作流<ArrowRight size={14} /></Button><Button icon={Play} busy={busy === 'render'} onClick={() => runJob('render')}>渲染项目</Button><Button icon={Clapperboard} busy={busy === 'render-template'} disabled={!templateId || selectedTemplate.renderable === false} title={selectedTemplate.renderable === false ? '此镜头需定制源码；可先从选片单导入视频素材' : undefined} onClick={() => runJob('render-template')}>渲染所选模板</Button></div></> : <ProjectForm form={form} setForm={setForm} templates={templates} onSubmit={createProject} busy={busy === 'project'} onTemplateChange={setTemplateId} />}
           <div className="brief-bottom"><span className="tiny-dot" />{data.settings.quality === 'production' ? '正式制作' : '草稿制作'}<span>本地工作空间</span></div>
-        </aside></div> : studioTab === 'timeline' ? (project ? <TimelineEditor key={project.id} project={project} presets={data.gradingPresets} busy={busy === 'timeline'} onExport={() => { setExportFocus(token => token + 1); changeView('workflow'); }} onSave={async inputs => {
-          const saved = await mutate('timeline', () => api(`/projects/${encodeURIComponent(project.id)}/timeline`, { method: 'PUT', body: inputs }), '时间线已保存');
-          if (saved?.id) updateProject(saved);
-          return saved;
-        }} /> : <Empty icon={Scissors} title="先创建制作项目" description="导入素材后可以在此调整每段素材的入点、时长、音量和轨道。" />) : <JobList jobs={projectJobs} onCancel={cancelJob} busy={busy} projects={data.projects} />}
+        </aside></div> : <JobList jobs={projectJobs} onCancel={cancelJob} busy={busy} projects={data.projects} />}
       </>}
       {view === 'templates' && <TemplateGallery templates={templates} selectedId={templateId} onSelect={selectTemplate} onImportShots={project ? importShots : undefined} />}
       {view === 'audio' && <AudioTemplates onChanged={refresh} notify={notify} />}
       {view === 'design' && <DesignWorkspace sessionId={appSessionId} initialView="library" embedded={window.parent !== window} library={library} />}
       {view === 'workflow' && <><ProductionBoard key={`production-${project?.id || 'none'}`} project={project} jobs={projectJobs}
-        busy={busy} connected={connected} quality={data.settings.quality} onProject={updateProject} onJob={runJob}
+        busy={busy} connected={connected} quality={data.settings.quality} onProject={updateProject} onJob={runJob} onCreated={addGuideProject} onOpen={setSelectedId}
         onNavigate={target => { if (target === 'assets') changeView('assets'); else { setStudioTab(target); changeView('studio'); } }} />
-        <WorkflowView key={`workflow-${project?.id || 'none'}`} project={project} template={templateId ? selectedTemplate : null} busy={busy} onJob={runJob} onPlan={planProject} jobs={projectJobs} capabilities={data.capabilities} connected={connected} settings={data.settings} exportFocus={exportFocus} /></>}
+        <WorkflowView key={`workflow-${project?.id || 'none'}`} project={project} template={templateId ? selectedTemplate : null} busy={busy} onJob={runJob} onPlan={planProject} jobs={projectJobs} capabilities={data.capabilities} connected={connected} settings={data.settings} /></>}
       {view === 'jobs' && <><div className="jobs-toolbar"><div className="filter-tabs">{[['all', '全部任务'], ['active', '进行中'], ['completed', '已完成'], ['failed', '失败']].map(([id, label]) => <button key={id} className={jobFilter === id ? 'selected' : ''} onClick={() => setJobFilter(id)}>{label}{id === 'active' && <span className="count">{activeJobs.length}</span>}</button>)}</div><IconButton icon={RefreshCw} label="刷新任务" onClick={refresh} /></div><JobList jobs={data.jobs.filter(job => jobFilter === 'all' || (jobFilter === 'active' ? isActive(job) : job.status === jobFilter))} onCancel={cancelJob} busy={busy} projects={data.projects} /></>}
       {view === 'assets' && <AssetsView project={project} jobs={data.jobs} onImport={importAsset} busy={busy === 'asset'} />}
-      {view === 'settings' && <SettingsView settings={data.settings} capabilities={data.capabilities} connected={connected} onSave={draft => mutate('settings', () => api('/settings', { method: 'PUT', body: draft }), '设置已保存')} busy={busy === 'settings'} />}
+      {view === 'settings' && (loading ? <p role="status">正在读取设置…</p> : <SettingsView settings={data.settings} capabilities={data.capabilities} connected={connected} onSave={draft => mutate('settings', () => api('/settings', { method: 'PUT', body: draft }), '设置已保存')} busy={busy === 'settings'} />)}
       {view === 'maintenance' && <MaintenancePanel notify={notify} />}
       </div>
       {view !== 'settings' && <footer className="page-footer"><span>EAC design world<span className="footer-divider">/</span>让创作有序发生</span><span><span className={`availability ${connected ? 'available' : ''}`} />{connected ? '工作空间已同步' : loading ? '正在连接' : '离线浏览'}</span></footer>}
@@ -793,5 +825,5 @@ function Toast({ toast, onClose }) {
 
 createRoot(document.getElementById('root')).render(canvasPage
   ? <DesignCanvas sessionId={appSessionId} mode={canvasMode} />
-  : designPage ? <div className="route-page"><DesignWorkspace sessionId={appSessionId} embedded={embeddedInHost} /></div>
+  : designPage ? <div className="route-page"><DesignWorkspace sessionId={appSessionId} initialView={['motion', 'video'].includes(pickerQuery.get('panel')) ? pickerQuery.get('panel') : 'library'} embedded={embeddedInHost} /></div>
     : <App />);

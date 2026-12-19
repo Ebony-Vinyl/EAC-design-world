@@ -1,0 +1,18 @@
+.generation-connections fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.generation-connections legend { color: var(--ink); font-weight: 600; padding: 0 5px; }
+.generation-connections .connection-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+.generation-connections .connection-toggles { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.generation-connections .connection-toggles label, .generation-connections label.connection-toggle { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.generation-connections input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--blue); }
+.generation-connections .form-row { align-items: end; }
+.generation-connections .button-row { flex-wrap: wrap; }
+.generation-connections label, .generation-connections select { min-width: 0; }
+.generation-connections p { font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; margin: 0; }

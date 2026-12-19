@@ -1,10 +1,12 @@
-export function previewCsp(kind, origin, assetBase = "'none'") {
-  const sources = origin ? [origin] : [];
+export function previewCsp(kind, origin, assetBase = "'none'", { resourceBase } = {}) {
+  const scoped = resourceBase && origin ? new URL(resourceBase, origin) : null;
+  if (scoped && (scoped.origin !== new URL(origin).origin || !scoped.pathname.startsWith('/design-preview/') || !scoped.pathname.endsWith('/'))) throw new Error('Invalid design resource scope');
+  const sources = scoped ? [scoped.href] : origin ? [origin] : [];
   if (origin) {
-    const alias = new URL(origin);
+    const alias = new URL(scoped?.href || origin);
     if (alias.hostname === '127.0.0.1' || alias.hostname === 'localhost') {
       alias.hostname = alias.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
-      sources.push(alias.origin);
+      sources.push(scoped ? alias.href : alias.origin);
     }
   }
   const local = sources.length ? [...new Set(sources)].join(' ') : "'none'";

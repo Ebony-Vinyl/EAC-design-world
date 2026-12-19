@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Clapperboard, Plus, Trash2 } from 'lucide-react';
 import Dialog from './Dialog.jsx';
+import MotionGuide from './MotionGuide.jsx';
 import { api, downloadUrl, fileUrl, jobNames, resultWarnings, statusNames } from './api.js';
 import './production-board.css';
 
@@ -21,7 +22,7 @@ function shotsFromTimeline(project) {
     if (!['video', 'image'].includes(kind) || !Number.isFinite(clip.duration) || clip.duration < 0.1
       || !Number.isFinite(sourceIn) || sourceIn < 0 || sourceIn > 3600) throw new Error('时间线包含无效的画面、时长或素材入点，请先在时间线中检查。');
     if ((clip.speed ?? 1) !== 1 || !Number.isFinite(start) || Math.abs(start - end) > 1 / (project.fps || 30)) {
-      throw new Error('分镜仅支持连续、无叠轨且无变速的画面。请继续精修时间线，或手动添加分镜。');
+      throw new Error('分镜仅支持连续、无叠轨且无变速的画面。请在设计工作台的「视频剪辑」中继续精修，或手动添加分镜。');
     }
     end = start + clip.duration;
     if (end > 3600) throw new Error('分镜总时长不能超过 3600 秒。');
@@ -41,12 +42,12 @@ function checkedBoard(result, project) {
   return result;
 }
 
-export default function ProductionBoard({ project, jobs = [], busy, onProject, onJob, onNavigate, connected = true, quality }) {
+export default function ProductionBoard({ project, jobs = [], busy, onProject, onJob, onNavigate, onCreated, onOpen, connected = true, quality }) {
   if (!project) return <section className="workflow-step production-board" aria-label="制作看板"><p className="muted">先创建或选择项目，再开始分镜制作。</p></section>;
-  return <ProjectBoard key={project.id} project={project} jobs={jobs} busy={busy} onProject={onProject} onJob={onJob} onNavigate={onNavigate} connected={connected} quality={quality} />;
+  return <ProjectBoard key={project.id} project={project} jobs={jobs} busy={busy} onProject={onProject} onJob={onJob} onNavigate={onNavigate} onCreated={onCreated} onOpen={onOpen} connected={connected} quality={quality} />;
 }
 
-function ProjectBoard({ project, jobs = [], busy, onProject, onJob, onNavigate, connected = true, quality }) {
+function ProjectBoard({ project, jobs = [], busy, onProject, onJob, onNavigate, onCreated, onOpen, connected = true, quality }) {
   const [draft, setDraft] = useState(() => copyShots(project));
   const [baseRevision, setBaseRevision] = useState(project.revision);
   const [dirty, setDirty] = useState(false);
@@ -209,8 +210,8 @@ function ProjectBoard({ project, jobs = [], busy, onProject, onJob, onNavigate, 
     <div className="step-heading"><span><Clapperboard size={18} /></span><div><h2>分镜制作看板</h2><p>保存方案 → 人工确认 → 绑定真实素材 → 生成时间线 → 渲染审片</p></div></div>
     <div className="section-toolbar"><p className="muted" role="status">{dirty ? `有未保存分镜 · 编辑基于 r${baseRevision}` : `已保存修订 r${currentProject.revision}`} · {draft.length} 个分镜</p>
       <button type="button" className="button ghost" disabled={locked} onClick={() => setRefresh(value => value + 1)}>刷新制作状态</button></div>
-    {onNavigate && <nav className="button-row production-actions" aria-label="项目制作入口">{[['assets', '导入素材'], ['timeline', '精修时间线'], ['jobs', '查看项目任务']].map(([target, label]) => <button key={target} type="button" className="button secondary" disabled={locked || dirty} onClick={() => onNavigate(target)}>{label}</button>)}</nav>}
-    {onNavigate && dirty && <p className="muted">先保存分镜，或重载已保存稿，再前往素材、时间线或任务页面。</p>}
+    {onNavigate && <nav className="button-row production-actions" aria-label="项目制作入口">{[['assets', '导入素材'], ['jobs', '查看项目任务']].map(([target, label]) => <button key={target} type="button" className="button secondary" disabled={locked || dirty} onClick={() => onNavigate(target)}>{label}</button>)}</nav>}
+    {onNavigate && dirty && <p className="muted">先保存分镜，或重载已保存稿，再前往素材或任务页面。</p>}
     {!connected && <p className="inline-error" role="alert">服务未连接，草稿仍保留；连接恢复后可继续。</p>}
     {loading && <p className="muted" role="status">正在读取制作状态…</p>}
     {pending && <p className="muted" role="status">{pending === 'save-plan' ? '正在保存分镜…' : '正在提交，请稍候…'}</p>}
@@ -278,6 +279,7 @@ function ProjectBoard({ project, jobs = [], busy, onProject, onJob, onNavigate, 
         {currentProject.production?.deliveryApproval && <p className="production-message">{statusReady && board.deliveryApproved ? '当前成片已确认交付' : '历史成片审片记录'} · {currentProject.production.deliveryApproval.at}<br />{currentProject.production.deliveryApproval.note}</p>}
       </> : <p className="muted">尚无真实成片。生成时间线并提交渲染后，再观看输出与审片图。</p>}
     </div>
+    <MotionGuide project={currentProject} busy={locked} dirty={dirty} connected={connected} onProject={onProject} onCreated={onCreated} onOpen={onOpen} />
     {dialog && <Dialog title={dialog === 'reload' ? '重载已保存分镜' : dialog === 'timeline' ? '从时间线建立分镜草稿' : '替换已保存时间线'} onClose={() => { if (!submitting.current) setDialog(null); }}>
       <div className="production-dialog-body"><p>{dialog === 'reload' ? '将丢弃当前未保存的分镜草稿，并重新读取已保存方案。确认继续？' : dialog === 'timeline'
         ? '将用当前顺序时间线的画面说明、旁白文案、时长、素材和入点替换分镜草稿。当前时间线、字幕、配乐与成片保持不变；不会自动保存或审批。以后重新生成时间线会重置片段音量、轨道和效果，请重新精修。确认继续？'

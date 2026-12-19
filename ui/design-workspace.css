@@ -1,8 +1,12 @@
 /* Design workspace + canvas. Ink / white / light-blue glass language.
    Sizes are tuned so the workspace reads naturally inside the 500-700px host pane. */
 
+.audio-generation audio{display:block;width:min(100%,640px);margin:8px 0}.audio-generation .form-row>label{flex:1 1 140px}.audio-generation .audio-choice{display:flex;flex-direction:row;align-items:center;align-self:center;gap:8px}.audio-generation .audio-choice input{width:16px;min-width:16px}
+
 .dw-surface-tabs{margin:8px 0 12px}.dw-editor-split.dw-surface-preview,.dw-editor-split.dw-surface-source{grid-template-columns:minmax(0,1fr)}.dw-surface-preview>.dw-code,.dw-surface-source>.dw-editor-preview{display:none}
 .dw-export-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 0}
+.dw-saved-template-action{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}.dw-saved-template-action p{font-size:10px;color:var(--muted);overflow-wrap:anywhere}.dw-project-card>footer{flex-wrap:wrap}.dw-template-card>.button{align-self:flex-start}
+.dw-source-export{min-width:0;border:1px solid var(--line);border-radius:var(--r-sm);padding:12px;font-size:12px;line-height:1.8}.dw-source-export summary{cursor:pointer;color:var(--blue-ink);font-weight:600}.dw-source-export p{margin-top:8px;overflow-wrap:anywhere}.dw-source-export form{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin-top:12px}.dw-source-export fieldset{border:0;padding:0;margin:0;min-width:0;width:100%}.dw-source-export legend{font-size:11px;color:var(--muted)}.dw-source-export-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.dw-source-export-fields label{min-width:0;gap:6px;font-size:11px}.dw-source-export-fields input{min-width:0;width:100%}.dw-source-export-confirm{display:flex;flex-direction:row;align-items:flex-start;gap:8px;margin-top:12px;line-height:1.7}.dw-source-export-confirm input{width:14px;height:14px;flex-shrink:0;margin-top:3px}.dw-source-job{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:10px}.dw-source-job video{width:100%;max-width:640px;border-radius:var(--r-sm);background:#111}.dw-source-job .button{max-width:100%;white-space:normal}
 .dw-system-cover{display:block;position:relative;width:100%;aspect-ratio:16/10;padding:0;border:1px solid var(--line-2);border-radius:12px;overflow:hidden;background:var(--bg-deep);transition:border-color var(--speed) ease,box-shadow var(--speed) ease}
 .dw-system-cover>span{position:absolute;bottom:10px;right:10px;background:rgba(var(--surface-rgb), .94);border-radius:8px;padding:5px 9px;font-size:10px;opacity:0;transition:opacity .2s;box-shadow:var(--shadow-sm)}
 .dw-system-cover:hover>span{opacity:1}
@@ -194,6 +198,9 @@
   .dw-preview-frame[data-device="mobile"]{aspect-ratio:9/16}
 }
 @media(max-width:560px){
+  .dw-topbar-right{flex-wrap:wrap;max-width:100%}
+  .dw-project-form{padding:16px;max-height:72dvh;overflow-y:auto}
+  .dw-editor-toolbar .button{max-width:100%;white-space:normal}
   .dw-tabs button{font-size:11px;padding:7px 10px;gap:5px}
   .dw-system-grid,.dw-template-grid,.dw-project-grid{grid-template-columns:minmax(0,1fr)}
   .dw-selection-bar>.button{margin-left:0;width:100%}
@@ -203,3 +210,6 @@
 @media(prefers-reduced-motion:reduce){
   .dw-preview-frame{transition:none}
 }
+
+/* Local first-frame inputs for video generation. */
+.video-generation-reference{min-width:0}.video-generation-reference input[type=file]{width:100%;max-width:100%;min-width:0;font-size:12px}.video-generation-reference figure{display:grid;justify-items:start;gap:8px;margin:0;min-width:0}.video-generation-reference img{display:block;width:min(100%,280px);height:140px;object-fit:contain}.video-generation-reference figcaption{max-width:100%;overflow-wrap:anywhere;color:var(--muted)}.video-generation .form-row>label{flex:1 1 130px}.video-generation select{min-width:0;max-width:100%;width:100%}

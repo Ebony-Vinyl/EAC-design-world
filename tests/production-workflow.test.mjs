@@ -247,7 +247,7 @@ test('HTTP/native/MCP share planning while approval stays outside advertised AI 
     assert.deepEqual((await remote.handle('production_workflow', args)).project.production, saved.project.production);
     assert.equal(toolDefinitions.some(tool => tool.name === 'production_review'), false);
     const definition = toolDefinitions.find(tool => tool.name === 'production_workflow');
-    assert.deepEqual(definition.inputSchema.properties.action.enum, ['get', 'save-plan', 'assemble']);
+    assert.deepEqual(definition.inputSchema.properties.action.enum, ['get', 'save-plan', 'assemble', 'get-guide', 'save-guide', 'reuse-guide']);
     assert.equal(mcpRoute('production_review', {}), null);
     assert.throws(() => remote.handle('production_review', {}), /Unknown/);
     const reviewPath = `${app.url}/api/projects/${project.id}/production/review`;
