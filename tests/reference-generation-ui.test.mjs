@@ -205,7 +205,9 @@ test('GPT edit keeps ordered duplicate references and draft snapshots, submits o
   f.state.jobGate = Promise.withResolvers(); f.state.postStarted = Promise.withResolvers();
   await f.images.locator('form').evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
   const submitted = await f.state.postStarted.promise;
-  assert.deepEqual(submitted, { projectId: 'motion-ui', type: 'image-generate', params: { prompt: 'Retain the subject and change the background', count: 1, referenceImages: ordered } });
+  const { clientRequestId, ...request } = submitted;
+  assert.match(clientRequestId, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
+  assert.deepEqual(request, { projectId: 'motion-ui', type: 'image-generate', params: { prompt: 'Retain the subject and change the background', count: 1, referenceImages: ordered } });
   assert.equal(await picker.isDisabled(), true);
   f.state.jobGate.resolve(); await waitIdle(f.images); await barrier(f);
   assert.equal(jobPosts(f).length, 1);
@@ -380,7 +382,11 @@ test('I2V requires one actual first frame, submits resolution only, preserves di
   assert.equal(await adopt.isDisabled(), true);
   assert.equal((await f.page.evaluate(() => window.referenceUI.read())).imports.length, 0);
   await f.page.waitForFunction(() => document.querySelector('.video-generation video')?.readyState >= 2);
-  const decoded = await f.video.getByLabel('生成视频预览', { exact: true }).evaluate(video => {
+  const decoded = await f.video.getByLabel('生成视频预览', { exact: true }).evaluate(async video => {
+    const seeked = new Promise(resolve => video.addEventListener('seeked', resolve, { once: true }));
+    video.currentTime = 0.1;
+    if (video.seeking) await seeked;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
     const context = canvas.getContext('2d'); context.drawImage(video, 0, 0, 1, 1);
     return { width: video.videoWidth, height: video.videoHeight, blue: context.getImageData(0, 0, 1, 1).data[2] };

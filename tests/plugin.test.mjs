@@ -315,13 +315,24 @@ test('remote proxy maps every engine operation and preserves HTTP failures', asy
     return { ok: !failure, status: failure ? 409 : 200,
       json: async () => failure ? { error: 'revision conflict' } : { ok: true } };
   });
-  for (const tool of toolDefinitions) await engine.handle(tool.name, { projectId: 'p', jobId: 'j', ...(tool.name === 'motion_composition' ? { action: 'save' } : tool.name === 'generation_models' ? { action: 'list', kind: 'image' } : ['motion_images', 'video_generations', 'voice_generations'].includes(tool.name) ? { action: 'list' } : {}) });
+  for (const tool of toolDefinitions) {
+    const args = { projectId: 'p', jobId: 'j' };
+    if (tool.name === 'job_status') delete args.projectId;
+    if (tool.name === 'motion_composition') args.action = 'save';
+    if (tool.name === 'generation_models') Object.assign(args, { action: 'list', kind: 'image' });
+    if (['motion_images', 'video_generations', 'voice_generations', 'audio_generations'].includes(tool.name)) args.action = 'list';
+    if (tool.name === 'creation_workflow') args.action = 'guide';
+    if (tool.name === 'job_recover') args.action = 'resume';
+    await engine.handle(tool.name, args);
+  }
   assert.deepEqual(requests.map(r => [r.method, r.url.split('4173')[1]]), [
     ['GET', '/api/state'], ['POST', '/api/projects'], ['GET', '/api/projects/p'],
     ['POST', '/api/projects/p/production'],
     ['POST', '/api/projects/p/assets'], ['POST', '/api/projects/p/plan'], ['PUT', '/api/projects/p/timeline'],
+    ['POST', '/api/projects/p/timeline/restore'],
     ['POST', '/api/projects/p/review/agent'], ['POST', '/api/projects/p/color'], ['POST', '/api/stock/search'],
-    ['POST', '/api/jobs'], ['GET', '/api/jobs/j'], ['POST', '/api/jobs/j/cancel'],
+    ['POST', '/api/jobs'], ['GET', '/api/jobs/j'], ['GET', '/api/projects/p/audio-generations'],
+    ['POST', '/api/jobs/j/cancel'], ['POST', '/api/jobs/j/recover'],
     ['POST', '/api/tools/template_read'], ['POST', '/api/tools/library_read'],
     ['POST', '/api/tools/template_detail'], ['POST', '/api/design/template-copies'], ['POST', '/api/design/template-packages'],
     ['POST', '/api/design/projects'], ['POST', '/api/design/artifacts'], ['GET', '/api/design/state'],
@@ -331,6 +342,8 @@ test('remote proxy maps every engine operation and preserves HTTP failures', asy
     ['GET', '/api/projects/p/voices'],
     ['GET', '/api/projects/p/generations'],
     ['POST', '/api/tools/library_list'],
+    ['POST', '/api/design/artifacts/restore'],
+    ['POST', '/api/creation-workflow'],
   ]);
   await engine.handle('motion_composition', { action: 'read', projectId: 'p /1', artifactId: 'a /2', revision: 3 });
   assert.equal(requests.at(-1).url, 'http://127.0.0.1:4173/api/design/projects/p%20%2F1/motion/a%20%2F2?revision=3');

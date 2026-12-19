@@ -183,7 +183,7 @@ test('queued requests reject changed service destinations and shutdown drains ac
     response.write('{'); running.resolve();
   });
   const first = await submit(f); await running.promise;
-  const second = await submit(f); await f.engine.settingsUpdate({ videoModel: 'changed-model' });
+  const second = await submit(f); await f.engine.settingsUpdate({ videoApiBase: f.base.replace(/\/v1$/, '/v2') });
   await f.engine.handle('job_cancel', { jobId: first.id });
   const stale = await finished(f.engine, second.id);
   assert.equal(stale.status, 'failed'); assert.match(stale.error, /设置已变化/);

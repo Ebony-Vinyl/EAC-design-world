@@ -12,7 +12,8 @@ function ProposalChanges({ proposal }) {
     if (JSON.stringify(a) === JSON.stringify(b)) return [];
     return [{ id, a, b }];
   });
-  const cut = clip => clip ? `${time(clip.start)} / ${time(clip.duration)} / 入点 ${time(clip.sourceIn || 0)} / 轨 ${Number(clip.track || 0) + 1} / ${clip.speed || 1}× / 音量 ${clip.volume ?? 1}` : '无';
+  const cut = clip => clip ? `${time(clip.start)} / ${time(clip.duration)} / 入点 ${time(clip.sourceIn || 0)} / 轨 ${Number(clip.track || 0) + 1} / ${clip.speed || 1}× / 音量 ${clip.volume ?? 1}`
+    + (clip.pip ? ` / 画中画 ${clip.pip.corner} · 宽 ${Math.round(clip.pip.width * 100)}% · 边距 ${Math.round(clip.pip.margin * 100)}%` : '') : '无';
   return <details className="review-changes"><summary>查看修改差异（{rows.length} 个片段）</summary>
     {rows.map(({ id, a, b }) => <div key={id}><strong>{clipName(b || a)}</strong><p>原：{cut(a)}</p><p>新：{cut(b)}</p>{a && b && ['grading', 'motion', 'windows', 'inputLut', 'lut'].some(key => JSON.stringify(a[key]) !== JSON.stringify(b[key])) && <p>效果参数也有修改，需导出复核。</p>}</div>)}
     {JSON.stringify(proposal.before.captions) !== JSON.stringify(proposal.timeline.captions) && <p>字幕：{proposal.before.captions.length} → {proposal.timeline.captions.length} 条</p>}

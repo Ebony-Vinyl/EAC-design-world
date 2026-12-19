@@ -20,6 +20,7 @@ import ProductionBoard from './ProductionBoard';
 import Dialog from './Dialog';
 import ThemeControl from './ThemeControl';
 import GenerationModels from './GenerationModels';
+import GenerationConnections from './GenerationConnections';
 import './styles.css';
 import './polish.css';
 
@@ -46,6 +47,7 @@ const secretSettings = [
   ['imageApiKey', '图像 API Key', '填写图像服务密钥'],
   ['videoApiKey', '视频 API Key', '填写视频服务密钥'],
   ['ttsApiKey', '云端配音 API Key', '填写 fal.ai Key，仅用于 Kokoro 配音'],
+  ['audioApiKey', '音乐与音效 API Key（fal）', '填写 fal 音乐与音效服务密钥'],
 ];
 const secretConfigured = (settings, key) => Boolean(settings?.[`${key}Configured`]);
 const pickerIdPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
@@ -330,7 +332,7 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
     }
     if (await onSave(body)) { setDirty(false); resetSecrets(); setCatalogVersion(value => value + 1); }
   };
-  const sections = [['production', Folder, '输出与制作'], ['capabilities', Radio, '服务能力']];
+  const sections = [['production', Folder, '输出与制作'], ['connections', Radio, '供应商连接'], ['capabilities', Radio, '服务能力']];
   return <div className="settings-workspace">
     <nav className="settings-subnav" aria-label="设置分区">{sections.map(([id, Icon, label]) => <button key={id} className={section === id ? 'active' : ''} onClick={() => setSection(id)}><Icon size={15} />{label}</button>)}</nav>
     <div className="settings-pane">
@@ -341,6 +343,8 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
         <datalist id="narration-voices"><option value="mambo-zh">曼波中文 · 本地</option></datalist>
         <div className="section-heading small"><Radio size={16} /><div><h3>Kokoro 云端配音</h3><p>在动效工作台的「视频剪辑」中选择语言和音色，生成候选后试听并采纳；本地旁白仍使用上方声音。</p></div></div>
         <SecretField settingKey="ttsApiKey" label="云端配音 API Key" hint="填写 fal.ai Key，仅发送至官方配音队列；按服务实际用量计费" configured={secretConfigured(settings, 'ttsApiKey')} value={secrets.ttsApiKey} cleared={cleared.has('ttsApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('ttsApiKey', value)} onClear={() => clearSecret('ttsApiKey')} />
+        <SecretField settingKey="audioApiKey" label="音乐与音效 API Key（fal）" hint="填写独立的 fal 音乐与音效密钥" configured={secretConfigured(settings, 'audioApiKey')} value={secrets.audioApiKey} cleared={cleared.has('audioApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('audioApiKey', value)} onClear={() => clearSecret('audioApiKey')} />
+        <p className="muted">音乐与音效请求会发送至 fal 服务并按实际用量计费；云端权限和额度以账号为准。</p>
         <div className="button-row"><Button type="button" variant="secondary" disabled={!mamboVoice?.available || draft.ttsVoice === 'mambo-zh'} onClick={() => set('ttsVoice', 'mambo-zh')}>使用曼波中文</Button><span className="muted">{draft.ttsVoice === 'mambo-zh' ? '已选择曼波中文' : '留空使用系统默认声音'}{mamboVoice?.available === false ? ` · ${mamboVoice.detail}` : ''}</span></div>
         <div className="section-heading small"><Search size={16} /><div><h3>网络素材与配乐</h3><p>免费注册获取 API Key 后填入；已保存的 Key 不会显示，留空即保持不变</p></div></div>
         <div className="form-row">{secretSettings.slice(0, 2).map(([key, label, hint]) => <SecretField key={key} settingKey={key} label={label} hint={hint} configured={secretConfigured(settings, key)}
@@ -360,6 +364,7 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
         <SecretField settingKey="videoApiKey" label="视频 API Key" hint="填写视频服务密钥" configured={secretConfigured(settings, 'videoApiKey')} value={secrets.videoApiKey} cleared={cleared.has('videoApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('videoApiKey', value)} onClear={() => clearSecret('videoApiKey')} />
         <div className="settings-actions"><span className="muted">{dirty ? '有未保存的更改' : '配置与服务保持同步'}</span><Button icon={Check} variant="primary" busy={busy} disabled={!connected || !dirty} type="submit">保存设置</Button></div>
       </form>}
+      {section === 'connections' && <GenerationConnections settings={settings} busy={Boolean(busy)} connected={connected} onSave={onSave} />}
       {section === 'capabilities' && <div className="settings-capabilities">
         <div className="section-heading"><Radio size={19} /><div><h2>服务能力</h2><p>本地服务检测到的实际可用能力</p></div></div>
         <CapabilityList capabilities={capabilities} connected={connected} />

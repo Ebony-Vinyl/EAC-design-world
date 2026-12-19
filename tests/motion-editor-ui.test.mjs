@@ -27,7 +27,7 @@ test('motion save releases its lock without a second project-state request', { t
   const composition = createMotionComposition();
   composition.layers.push({ ...createMotionLayer('text', composition, 'title'), text: 'Before save' });
   const artifact = await engine.handle('motion_composition', { action: 'save', projectId: project.id, name: 'motion.html', composition, revision: 0 });
-  const app = await startServer({ engine, port: 0 });
+  const app = await startServer({ engine, port: 0, dev: true });
   const gate = Promise.withResolvers();
   let browser, page, passed = false;
   try {
@@ -41,7 +41,9 @@ test('motion save releases its lock without a second project-state request', { t
     await page.waitForFunction(() => document.querySelector('.me-shell')?.getAttribute('aria-busy') === 'false', null, { timeout: 10000 });
     await page.getByRole('combobox', { name: '恢复动效版本', exact: true }).selectOption('1');
     await page.waitForFunction(() => document.querySelector('[aria-label="动效文字"]')?.value === 'Before save');
-    assert.equal((await engine.designStore.readContent(artifact.id)).revision, 2);
+    await waitSaved(page, 3);
+    assert.equal((await engine.designStore.readContent(artifact.id)).revision, 3);
+    assert.equal(await page.getByRole('button', { name: '保存动效', exact: true }).isDisabled(), true);
     passed = true;
   } finally {
     gate.resolve();
@@ -59,7 +61,7 @@ test('native editor supports real editing, keys, gesture undo, save locks, versi
   const composition = createMotionComposition();
   composition.layers.push({ ...createMotionLayer('text', composition, 'title'), text: 'MOVE YOUR STORY', name: '标题', fontSize: 80 });
   const artifact = await engine.handle('motion_composition', { action: 'save', projectId: project.id, name: 'motion.html', composition, revision: 0 });
-  const app = await startServer({ engine, port: 0 });
+  const app = await startServer({ engine, port: 0, dev: true });
   let browser, page;
   const requests = [];
   try {
@@ -171,10 +173,13 @@ test('native editor supports real editing, keys, gesture undo, save locks, versi
     assert.equal(saved.layers[0].text, 'MAKE IT MOVE');
     assert.equal(saved.layers[1].keyframes.x.length, 2, JSON.stringify(saved.layers[1]));
     const editorBody = await page.locator('.me-body').elementHandle();
+    const restoreRequest = page.waitForRequest('**/api/design/artifacts/restore');
     await page.getByRole('combobox', { name: '恢复动效版本', exact: true }).selectOption('1');
+    assert.deepEqual((await restoreRequest).postDataJSON(), { projectId: project.id, artifactId: artifact.id, revision: 2, historyRevision: 1 });
     await page.waitForFunction(() => document.querySelector('[aria-label="动效文字"]')?.value === 'MOVE YOUR STORY');
     assert.equal(await editorBody.evaluate(element => element.isConnected), true, 'history restore retains the editor and active control');
-    await page.getByRole('button', { name: '保存动效', exact: true }).click(); await waitSaved(page, 3);
+    await waitSaved(page, 3);
+    assert.equal(await page.getByRole('button', { name: '保存动效', exact: true }).isDisabled(), true);
     assert.equal((await engine.designStore.readContent(artifact.id, 2)).revision, 2);
     const current = await engine.handle('motion_composition', { action: 'read', projectId: project.id, artifactId: artifact.id });
     current.composition.layers[0].text = 'AGENT UPDATE';
@@ -228,7 +233,7 @@ test('first save, file switches and real export cancellation retain independent 
   const composition = { ...createMotionComposition(), width: 320, height: 180, duration: 8, fps: 12 };
   composition.layers.push({ ...createMotionLayer('text', composition, 'other'), text: 'OTHER DOCUMENT' });
   const other = await engine.handle('motion_composition', { action: 'save', projectId: project.id, name: 'other.html', revision: 0, composition });
-  const app = await startServer({ engine, port: 0 });
+  const app = await startServer({ engine, port: 0, dev: true });
   let browser;
   try {
     browser = await chromium.launch(browserLaunchOptions(chromium));

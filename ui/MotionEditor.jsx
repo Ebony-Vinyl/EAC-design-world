@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Circle, Copy, Diamond, Eye, EyeOff, Film, ImagePlus, Layers3, LockKeyhole, Pause, Play, Plus, Redo2, Save, SkipBack, Square, Trash2, Type, Undo2, UnlockKeyhole } from 'lucide-react';
-import { api, downloadUrl, statusNames } from './api';
+import { api, createMotionVariant, downloadUrl, readMotionComposition, restoreDesignArtifact, saveMotionComposition, statusNames } from './api';
 import { createMotionComposition, createMotionLayer, motionEasings, motionLayerStyle, motionProperties, replaceMotionImage, sampleMotionLayer, validateMotionComposition } from '../src/motion-composition.mjs';
 import MotionImages from './MotionImages';
+import MotionTools from './MotionTools';
+import { selectedChart } from './motion-layers.mjs';
 import './motion-editor.css';
 
 const drafts = new Map();
 const propertyLabels = { x: 'X 位置', y: 'Y 位置', scale: '缩放', rotation: '旋转', opacity: '不透明度' };
 const easingLabels = { linear: '线性', 'ease-in': '渐入', 'ease-out': '渐出', 'ease-in-out': '渐入渐出', hold: '保持' };
+const aspects = { landscape: '横版', portrait: '竖版', square: '方版' };
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const rounded = value => Math.round(value * 1000) / 1000;
 const snapTime = (time, fps) => Math.round(time * fps) / fps;
@@ -61,6 +64,7 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [showImages, setShowImages] = useState(false);
+  const [tool, setTool] = useState('');
   const [scale, setScale] = useState(0.5);
   const preview = useRef(null), imageInput = useRef(null), gesture = useRef(null);
   const current = useRef(null), baseline = useRef(null), baselineName = useRef(''), draft = useRef(null), generation = useRef(0), locked = useRef(true);
@@ -69,6 +73,7 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
   const values = selected ? sampleMotionLayer(selected, seconds) : null;
   const dirty = Boolean(composition && (JSON.stringify(composition) !== baseline.current || name !== baselineName.current));
   const editable = !loading && !saving && Boolean(composition);
+  const savedCurrent = editable && !importing && !dirty && revision > 0 && revision === artifact?.revision;
   const activeJob = job && ['queued', 'running'].includes(job.status);
 
   useEffect(() => {
@@ -78,7 +83,7 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
     setLoading(true); setSaving(false); setImporting(false); setPlaying(false); setError(''); setComposition(null); setPast([]); setFuture([]); setSeconds(0); setSelectedId('');
     const load = async () => {
       try {
-        const result = artifactId ? await api(`/design/projects/${project.id}/motion/${artifactId}`, { signal: controller.signal }) : null;
+        const result = artifactId ? await readMotionComposition(project.id, artifactId, artifact?.revision, controller.signal) : null;
         if (version !== generation.current) return;
         const savedDraft = readDraft(draftKey);
         const base = result?.composition || createMotionComposition();
@@ -160,6 +165,10 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
     } catch (failure) { notify(failure.message, 'error'); }
   };
   const changeLayer = (layer, remember = true) => apply({ ...current.current, layers: current.current.layers.map(item => item.id === layer.id ? layer : item) }, remember);
+  const applyLayers = (doc, layer) => {
+    if (!layer || !apply(doc)) return;
+    setSelectedId(layer.id); setSeconds(layer.start); setPlaying(false); setTool('');
+  };
   const useImageCandidate = (candidate, layerId) => {
     if (locked.current) { notify('正在读取或保存动效，请完成后再采纳图片', 'error'); return false; }
     try {
@@ -207,7 +216,7 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
   };
   useEffect(() => {
     const key = event => {
-      if (isTyping(event.target) || !event.target?.closest('.me-shell') || !editable) return;
+      if (tool || isTyping(event.target) || !event.target?.closest('.me-shell') || !editable) return;
       const modifier = event.ctrlKey || event.metaKey;
       if (modifier && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo(); }
       else if (modifier && event.key.toLowerCase() === 'd') { event.preventDefault(); duplicate(); }
@@ -297,31 +306,57 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
     } catch (failure) { notify(failure.message, 'error'); }
     finally { if (version === generation.current) setImporting(false); }
   };
-  const save = async () => {
-    if (locked.current || !name.trim()) return;
-    const same = artifact?.name === name.trim();
-    if (project.artifacts?.some(item => item.id !== artifactId && item.name === name.trim())) { notify('同名文件已存在，请使用其他文件名。', 'error'); return; }
-    const version = generation.current, snapshot = current.current;
+  const withSaveLock = async operation => {
+    if (locked.current || importing) return;
+    const version = generation.current;
     locked.current = true; gesture.current = null; setPlaying(false); setSaving(true); onBusy(true);
-    try {
-      const saved = await api(`/design/projects/${project.id}/motion`, { method: 'POST', body: { name: name.trim(), composition: snapshot, revision: same ? revision : 0 } });
-      if (version !== generation.current) return;
-      persistDraft(draftKey, null); draft.current = null; baseline.current = JSON.stringify(snapshot); baselineName.current = saved.name; setName(saved.name); setRevision(saved.revision);
-      notify(`已保存 ${saved.name} · v${saved.revision}`); await onSaved(saved);
-    } catch (failure) { notify(failure.message, 'error'); }
+    try { return await operation(version); }
+    catch (failure) { if (version === generation.current) notify(failure.message, 'error'); }
     finally { if (version === generation.current) { locked.current = false; setSaving(false); } onBusy(false); }
   };
-  const restore = async version => {
-    if (!version || dirty || locked.current) return;
-    const request = generation.current;
-    locked.current = true; setLoading(true);
-    try {
-      const result = await api(`/design/projects/${project.id}/motion/${artifactId}?revision=${version}`);
+  const acceptBaseline = (saved, snapshot) => {
+    persistDraft(draftKey, null); draft.current = null;
+    baseline.current = JSON.stringify(snapshot); baselineName.current = saved.name;
+    setName(saved.name); setRevision(saved.revision);
+  };
+  const save = ({ aspect, component } = {}) => {
+    if (aspect && !savedCurrent) return;
+    const filename = component?.name ?? (aspect ? `${artifact.name.replace(/\.html$/i, '')}-${aspect}.html` : name.trim());
+    if (!filename) return;
+    if (project.artifacts?.some(item => (component || item.id !== artifactId) && item.name === filename)) { notify('同名文件已存在，请使用其他文件名。', 'error'); return; }
+    return withSaveLock(async version => {
+      const snapshot = component?.composition ?? current.current;
+      const saved = aspect
+        ? await createMotionVariant(project.id, { artifactId, revision, aspect, name: filename })
+        : await saveMotionComposition(project.id, { name: filename, composition: snapshot, revision: !component && artifact?.name === filename ? revision : 0 });
+      if (version !== generation.current) return;
+      if (aspect) notify(`已从 v${revision} 创建${aspects[aspect]}独立版本 ${saved.name}`);
+      else if (component) notify(`已将 ${snapshot.layers.length} 个图层存为组件 ${saved.name}`);
+      else {
+        acceptBaseline(saved, snapshot);
+        notify(`已保存 ${saved.name} · v${saved.revision}`);
+      }
+      await onSaved(saved, { select: !component });
+      return saved;
+    });
+  };
+  const restore = historyRevision => {
+    if (!savedCurrent || historyRevision < 1 || historyRevision >= revision) return;
+    return withSaveLock(async request => {
+      const saved = await restoreDesignArtifact({ projectId: project.id, artifactId, revision, historyRevision });
       if (request !== generation.current) return;
-      locked.current = false; apply(result.composition); setPlaying(false); setSeconds(0);
-      notify(`v${version} 已载入为草稿，保存后生成新版本`);
-    } catch (failure) { notify(failure.message, 'error'); }
-    finally { if (request === generation.current) { locked.current = false; setLoading(false); } }
+      await onSaved(saved);
+      try {
+        const result = await readMotionComposition(project.id, artifactId, saved.revision);
+        if (request !== generation.current) return;
+        acceptBaseline(saved, result.composition);
+        setComposition(result.composition); setPast([]); setFuture([]); setSeconds(0);
+        setSelectedId(result.composition.layers.at(-1)?.id || '');
+        notify(`已将 v${historyRevision} 恢复为新版本 v${saved.revision}`);
+      } catch (failure) {
+        if (request === generation.current) setError(`已恢复为 v${saved.revision}，读取动效失败。${failure.message}`);
+      }
+    });
   };
   const exportVideo = async () => {
     if (dirty || !artifact || activeJob || locked.current || exporting) return;
@@ -345,12 +380,15 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
         <input aria-label="动效文件名" value={name} disabled={!editable} onChange={event => setName(event.target.value)} />
         <span className="muted" role="status">{revision ? `v${revision}` : '未保存'}{dirty ? draftStored ? ' · 草稿已暂存' : ' · 草稿仅保留在本页，请及时保存' : ''}</span>
         <Button icon={Undo2} label="撤销" disabled={!editable || !past.length} onClick={undo} /><Button icon={Redo2} label="重做" disabled={!editable || !future.length} onClick={redo} />
-        <Button icon={Save} disabled={!editable || importing || !dirty && Boolean(artifact)} onClick={save}>{saving ? '正在保存…' : artifact && name.trim() !== artifact.name ? '另存动效' : '保存动效'}</Button>
+        <Button icon={Save} disabled={!editable || importing || !dirty && Boolean(artifact)} onClick={() => save()}>{saving ? '正在保存…' : artifact && name.trim() !== artifact.name ? '另存动效' : '保存动效'}</Button>
         <Button icon={Film} disabled={!editable || dirty || !artifact || Boolean(activeJob) || exporting} onClick={exportVideo}>{exporting ? '提交中…' : '导出 MP4'}</Button>
         <Button icon={ImagePlus} aria-expanded={showImages} onClick={() => setShowImages(value => !value)}>图像候选</Button>
+        {['组件', '图表', '标注', 'HTML 图层'].map(label => <Button key={label} disabled={!editable || importing} onClick={() => { setPlaying(false); setTool(label); }}>{label}</Button>)}
         {artifact && <a className="button secondary" href={`${artifact.downloadUrl}?revision=${revision}`} download>下载 HTML</a>}
       </header>
       {showImages && <MotionImages key={draftKey} projectId={project.id} selected={selected} editable={editable} onUse={useImageCandidate} notify={notify} />}
+      {tool && <MotionTools tool={tool} project={project} artifact={artifact} composition={composition} selected={selected}
+        canExport={savedCurrent} saving={saving} onSave={component => save({ component })} onBusy={onBusy} onApply={applyLayers} onClose={() => setTool('')} />}
       <div className="me-body">
         <aside className="me-layers" aria-label="图层面板">
           <h3><Layers3 size={14} />图层<span>{composition.layers.length}</span></h3>
@@ -382,6 +420,7 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
           {selected ? <>
             <fieldset disabled={!editable || selected.locked}>
               <label>图层名称<input value={selected.name} maxLength={100} onChange={event => changeLayer({ ...selected, name: event.target.value })} /></label>
+              {selectedChart(composition, selected.id) && <Button onClick={() => { setPlaying(false); setTool('编辑图表'); }}>编辑图表数据</Button>}
               {selected.type === 'text' && <><label>文字内容<textarea aria-label="动效文字" rows={3} value={selected.text} onChange={event => changeLayer({ ...selected, text: event.target.value })} /></label><div className="me-field-grid"><Numeric label="字号" value={selected.fontSize} min={6} max={800} onChange={value => changeLayer({ ...selected, fontSize: value })} /><label>字重<select value={selected.fontWeight} onChange={event => changeLayer({ ...selected, fontWeight: Number(event.target.value) })}>{[400, 500, 600, 700, 800].map(weight => <option key={weight}>{weight}</option>)}</select></label></div><label>字体<select value={selected.fontFamily} onChange={event => changeLayer({ ...selected, fontFamily: event.target.value })}><option value="sans-serif">无衬线</option><option value="serif">衬线</option><option value="monospace">等宽</option></select></label><label>文字对齐<select value={selected.textAlign} onChange={event => changeLayer({ ...selected, textAlign: event.target.value })}><option value="left">居左</option><option value="center">居中</option><option value="right">居右</option></select></label></>}
               <label>颜色<input type="color" aria-label="图层颜色" value={selected.fill} onChange={event => changeLayer({ ...selected, fill: event.target.value })} /></label>
               <div className="me-field-grid">{motionProperties.map(key => <Numeric key={key} label={propertyLabels[key]} value={values[key]} step={key === 'scale' || key === 'opacity' ? 0.05 : 1} onChange={value => updateProperty(key, value)} />)}<Numeric label="宽度" value={selected.width} min={1} max={16000} onChange={value => changeLayer({ ...selected, width: value })} /><Numeric label="高度" value={selected.height} min={1} max={16000} onChange={value => changeLayer({ ...selected, height: value })} /><Numeric label="圆角" value={selected.rounding} min={0} max={800} onChange={value => changeLayer({ ...selected, rounding: value })} /><Numeric label="起点（秒）" value={selected.start} min={0} max={composition.duration - selected.duration} step={1 / composition.fps} onChange={value => timing('start', value)} /><Numeric label="时长（秒）" value={selected.duration} min={1 / composition.fps} max={composition.duration - selected.start} step={1 / composition.fps} onChange={value => timing('duration', value)} /></div>
@@ -398,11 +437,21 @@ export default function MotionEditor({ project, artifactId, onSelectArtifact, on
             <Button onClick={() => setSelectedId('')}>合成设置</Button>
           </> : <fieldset disabled={!editable}>
             <label>画幅<select aria-label="画幅预设" value="" onChange={event => { const [width, height] = event.target.value.split('x').map(Number); apply({ ...composition, width, height }); }}><option value="" disabled>选择画幅</option><option value="1280x720">横屏 16:9</option><option value="720x1280">竖屏 9:16</option><option value="1080x1080">方形 1:1</option></select></label>
+            {artifact && <>
+              <h3>创建独立画幅版本</h3>
+              <div className="me-presets" role="group" aria-label="创建画幅版本">
+                {Object.entries(aspects).map(([aspect, label]) => <Button key={aspect} disabled={!savedCurrent} onClick={() => save({ aspect })}>{label}</Button>)}
+              </div>
+              <p className="me-hint muted">{dirty ? '请先保存当前草稿。' : revision !== artifact.revision ? '文件已更新，请重新打开。' : `从 v${revision} 创建新文件，保留原画幅。`}</p>
+            </>}
             <div className="me-field-grid"><Numeric label="画布宽度" value={composition.width} min={160} max={3840} onChange={value => apply({ ...composition, width: value })} /><Numeric label="画布高度" value={composition.height} min={160} max={3840} onChange={value => apply({ ...composition, height: value })} /><Numeric label="合成时长" value={composition.duration} min={1 / composition.fps} max={120} step={1 / composition.fps} onChange={value => { apply({ ...composition, duration: value }); setSeconds(time => Math.min(time, value)); }} /><Numeric label="帧率" value={composition.fps} min={1} max={60} onChange={value => apply({ ...composition, fps: value })} /></div>
             <label>画布背景<input type="color" aria-label="画布背景" value={composition.background} onChange={event => apply({ ...composition, background: event.target.value })} /></label>
             <p className="me-hint muted">画布坐标使用像素，旋转使用角度。保存保留旧版本，导出使用选定的已保存版本。</p>
           </fieldset>}
-          {artifact && <label className="me-history">版本历史<select aria-label="恢复动效版本" value="" disabled={!editable || dirty} onChange={event => restore(Number(event.target.value))}><option value="" disabled>载入历史版本为草稿</option>{artifact.revisions?.slice().reverse().map(item => <option key={item.revision} value={item.revision}>v{item.revision}</option>)}</select></label>}
+          {artifact && <label className="me-history">版本历史<select aria-label="恢复动效版本" value="" disabled={!savedCurrent || revision < 2} onChange={event => restore(Number(event.target.value))}>
+            <option value="" disabled>{dirty ? '请先保存草稿' : '恢复为新版本'}</option>
+            {artifact.revisions?.filter(item => item.revision < revision).reverse().map(item => <option key={item.revision} value={item.revision}>v{item.revision}</option>)}
+          </select></label>}
         </aside>
       </div>
       <div className="me-transport">

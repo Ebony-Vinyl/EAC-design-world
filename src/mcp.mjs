@@ -5,6 +5,8 @@ import { realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toolDefinitions, productionInstructions } from './tools.mjs';
+import { normalizeJobLookup } from './generation-request.mjs';
+import { toolErrorDetails } from './tool-error.mjs';
 import { VERSION } from './version.mjs';
 
 export const workspaceTools = [...toolDefinitions, {
@@ -18,9 +20,11 @@ export const workspaceTools = [...toolDefinitions, {
 // turn into explicit nulls; building the body conditionally keeps "path" and "templateId"
 // mutually exclusive at the HTTP boundary.
 export function mcpRoute(name, args = {}) {
+  if (name === 'job_status') args = normalizeJobLookup(args);
   const project = `/api/projects/${encodeURIComponent(args.projectId)}`;
   const routes = {
     status: () => ['GET', '/api/state'],
+    creation_workflow: () => ['POST', '/api/creation-workflow', args],
     project_create: () => ['POST', '/api/projects', args],
     project_get: () => ['GET', project],
     production_workflow: () => args.action === 'get'
@@ -32,11 +36,13 @@ export function mcpRoute(name, args = {}) {
     }],
     timeline_plan: () => ['POST', `${project}/plan`, args],
     timeline_update: () => ['PUT', `${project}/timeline`, args],
+    timeline_restore: () => ['POST', `${project}/timeline/restore`, args],
     timeline_review: () => args.action === 'get' ? ['GET', `${project}/review/agent`] : ['POST', `${project}/review/agent`, args],
     color_workflow: () => ['POST', `${project}/color`, args],
     stock_search: () => ['POST', '/api/stock/search', args],
     job_submit: () => ['POST', '/api/jobs', args],
-    job_status: () => ['GET', `/api/jobs/${encodeURIComponent(args.jobId)}`],
+    job_recover: () => ['POST', '/api/jobs/' + encodeURIComponent(args.jobId) + '/recover', { action: args.action }],
+    job_status: () => ['GET', args.clientRequestId !== undefined ? `/api/jobs?clientRequestId=${encodeURIComponent(args.clientRequestId)}` : `/api/jobs/${encodeURIComponent(args.jobId)}`],
     job_cancel: () => ['POST', `/api/jobs/${encodeURIComponent(args.jobId)}/cancel`, {}],
     template_read: () => ['POST', '/api/tools/template_read', args],
     template_detail: () => ['POST', '/api/tools/template_detail', args],
@@ -46,11 +52,12 @@ export function mcpRoute(name, args = {}) {
     library_list: () => ['POST', '/api/tools/library_list', args],
     design_project_create: () => ['POST', '/api/design/projects', args],
     design_artifact_save: () => ['POST', '/api/design/artifacts', args],
+    design_artifact_restore: () => ['POST', '/api/design/artifacts/restore', args],
     motion_composition: () => {
       const motion = `/api/design/projects/${encodeURIComponent(args.projectId)}/motion`;
-      if (args.action === 'save') return ['POST', motion, args];
+      if (args.action === 'save' || args.action === 'aspect_variant') return ['POST', motion, args];
       if (args.action === 'read') return ['GET', `${motion}/${encodeURIComponent(args.artifactId)}${args.revision === undefined ? '' : `?revision=${encodeURIComponent(args.revision)}`}`];
-      throw new Error('action 必须为 read 或 save');
+      throw new Error('action 必须为 read、save 或 aspect_variant');
     },
     design_state: () => ['GET', `/api/design/state${args.sessionId ? `?sessionId=${encodeURIComponent(args.sessionId)}` : ''}`],
     motion_images: () => {
@@ -68,6 +75,11 @@ export function mcpRoute(name, args = {}) {
       if (args.action === 'list') return ['GET', `${project}/voices`];
       if (args.action === 'adopt') return ['POST', `${project}/voices`, args];
       throw new Error('action 必须为 list 或 adopt');
+    },
+    audio_generations: () => {
+      if (args.action === 'list') return ['GET', `${project}/audio-generations`];
+      if (['import', 'set-music'].includes(args.action)) return ['POST', `${project}/audio-generations`, args];
+      throw new Error('action 必须为 list、import 或 set-music');
     },
     video_generations: () => {
       const generations = `${project}/generations`;
@@ -96,10 +108,10 @@ export function createMcpServer({ endpoint = process.env.EAC_URL || 'http://127.
       const response = await request(`${endpoint}${path}`, { method, headers: { 'content-type': 'application/json' },
         ...(data ? { body: JSON.stringify(data) } : {}), signal: AbortSignal.timeout(30000) });
       const value = await response.json();
-      if (!response.ok) throw new Error(value.error || `HTTP ${response.status}`);
+      if (!response.ok) throw Object.assign(new Error(value.error || `HTTP ${response.status}`), toolErrorDetails(value));
       return { content: [{ type: 'text', text: JSON.stringify(value) }] };
     } catch (error) {
-      return { isError: true, content: [{ type: 'text', text: error.message }] };
+      return { isError: true, content: [{ type: 'text', text: error.code ? JSON.stringify({ error: error.message, ...toolErrorDetails(error) }) : error.message }] };
     }
   });
   return server;

@@ -7,7 +7,7 @@ import { ROOT } from '../src/paths.mjs';
 
 const moduleExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const portable = path => path.replaceAll('\\', '/');
-const browserShared = new Set(['src/preview-policy.mjs', 'src/template-preview-bridge.mjs', 'src/motion-composition.mjs']);
+const browserShared = new Set(['src/preview-policy.mjs', 'src/template-preview-bridge.mjs', 'src/motion-composition.mjs', 'src/clip-pip.mjs']);
 const catalogConsumers = new Set(['src/engine.mjs', 'src/server.mjs', 'src/render-template.mjs']);
 const browserModule = file => (file.startsWith('ui/') && file !== 'ui/verify.mjs')
   || file === 'plugin/client.js' || browserShared.has(file);

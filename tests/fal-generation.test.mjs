@@ -21,6 +21,11 @@ const EDIT_MODEL = 'openai/gpt-image-2/edit', FRAME_MODEL = 'fal-ai/wan-25-previ
 const imageParams = { prompt: 'Local fal fixture', count: 1, size: '1024x1024', model: IMAGE_MODEL, base: FAL_BASE };
 const videoParams = { prompt: 'Local fal fixture', seconds: 5, size: '720p-16:9', model: VIDEO_MODEL, base: FAL_BASE };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+function videoDirectory(f, job) {
+  assert.equal(job.videoOutputDir, undefined, 'private staging directories are excluded from job views');
+  return f.engine.store.state.jobs.find(item => item.id === job.id).videoOutputDir;
+}
+
 async function fixture(t, options = {}) {
   const parent = process.env.EAC_REFERENCE_TMP || process.env.EAC_TEMPLATE_TMP || tmpdir();
   await mkdir(parent, { recursive: true });
@@ -63,6 +68,7 @@ async function fixture(t, options = {}) {
     if (failure === 'result') return json({ detail: 'fixture-secret-body' }, 422);
     if (failure === 'result-error') return json({ error_type: 'runner_failed', video: { url: 'https://v3.fal.media/files/ignored.mp4' } });
     const media = `https://v3.fal.media/files/fixture/candidate.${isImage ? 'png' : 'mp4'}`;
+    if (!isImage && failure === 'batch') return json({ videos: [{ url: media }, { url: media.replace('candidate', 'alternate') }] });
     return json(isImage ? { images: Array.from({ length: url.pathname.includes('/gpt-image-2/') ? 1 : requests.find(r => r.method === 'POST' && r.url.includes('/flux/')).body.num_images }, () => ({ url: media })) }
       : { video: { url: failure === 'foreign-media' ? 'https://other.example/stolen' : media } });
   };
@@ -89,6 +95,24 @@ async function finished(engine, id) {
   assert.fail('fal fixture did not settle');
 }
 const submit = (f, kind, params = {}) => f.engine.handle('job_submit', { projectId: kind === 'image' ? f.design.id : f.project.id, type: `${kind}-generate`, params: { prompt: 'Local fal fixture only', ...(kind === 'image' ? { count: 1 } : {}), ...params } });
+
+test('video batch preserves both decoded candidates and imports only the selected output through HTTP', async t => {
+  const f = await fixture(t);
+  f.setFailure('batch');
+  const job = await finished(f.engine, (await submit(f, 'video')).id);
+  assert.equal(job.status, 'completed', job.error);
+  const [first, second] = job.result.outputs;
+  assert.equal(first.path, job.result.path);
+  assert.notEqual(first.path, second.path);
+  assert.equal(await f.engine.canServeFile(second.path), true);
+  const proxy = createRemoteEngine((await f.app()).url);
+  const args = { action: 'import', jobId: job.id, projectId: f.project.id, revision: f.project.revision };
+  await assert.rejects(proxy.handle('video_generations', { ...args, outputIndex: -1 }), /候选序号/);
+  const project = await proxy.handle('video_generations', { ...args, outputIndex: 1 });
+  assert.deepEqual(project.assets.map(asset => asset.path), [second.path]);
+  assert.equal(f.requests.filter(row => row.method === 'POST').length, 1);
+  f.done();
+});
 
 test('fal public catalog uses categories and cursor pagination without credentials and marks actual adapter support', async t => {
   const f = await fixture(t);
@@ -167,7 +191,7 @@ test('fal failures and hostile task/media URLs never publish or forward credenti
     f.setFailure(failure);
     const job = await finished(f.engine, (await submit(f, 'video')).id);
     assert.equal(job.status, 'failed', failure); assert.ok(job.error); assert.ok(!job.error.includes('fixture-secret-body'));
-    assert.deepEqual(await readdir(job.videoOutputDir), []);
+    assert.deepEqual(await readdir(videoDirectory(f, job)), []);
     assert.deepEqual(await f.engine.handle('project_get', { projectId: f.project.id }), f.project);
   }
   assert.ok(!f.requests.some(r => new URL(r.url).hostname === 'other.example'));
@@ -186,7 +210,7 @@ test('fal local cancel retains task IDs, stops downloads/polls and shutdown drai
   const queued = await submit(f, 'image');
   await f.engine.handle('job_cancel', { jobId: queued.id }); await f.engine.handle('job_cancel', { jobId: job.id });
   const cancelled = await finished(f.engine, job.id); assert.equal(cancelled.status, 'cancelled'); assert.equal(cancelled.remote.id, 'video_fixture');
-  assert.deepEqual(await readdir(cancelled.videoOutputDir), []);
+  assert.deepEqual(await readdir(videoDirectory(f, cancelled)), []);
   assert.equal(f.requests.filter(r => r.method === 'POST').length, 1);
   f.setFailure(''); const started = Promise.withResolvers(), closed = Promise.withResolvers();
   f.setDownload(({ signal }) => { signal.addEventListener('abort', () => closed.resolve(), { once: true }); return new Response(new ReadableStream({ start(controller) { controller.enqueue(f.video.subarray(0, 64)); started.resolve(); signal.addEventListener('abort', () => controller.error(signal.reason), { once: true }); } })); });
@@ -308,7 +332,7 @@ test('fal validates requested aspect, duration and square-pixel geometry from de
   for (const params of [{ size: '720p-9:16' }, { seconds: 10 }]) {
     const job = await finished(f.engine, (await submit(f, 'video', params)).id);
     assert.equal(job.status, 'failed'); assert.match(job.error, /比例与时长/);
-    assert.deepEqual(await readdir(job.videoOutputDir), []);
+    assert.deepEqual(await readdir(videoDirectory(f, job)), []);
   }
   const alteredPath = join(f.directory, 'non-square.mp4');
   const encoded = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', join(f.directory, 'video.mp4'), '-vf', 'setsar=2/1', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', alteredPath], { windowsHide: true });
@@ -316,7 +340,7 @@ test('fal validates requested aspect, duration and square-pixel geometry from de
   const bytes = await readFile(alteredPath); f.setDownload(() => new Response(bytes));
   const job = await finished(f.engine, (await submit(f, 'video')).id);
   assert.equal(job.status, 'failed'); assert.match(job.error, /比例与时长/);
-  assert.deepEqual(await readdir(job.videoOutputDir), []);
+  assert.deepEqual(await readdir(videoDirectory(f, job)), []);
   assert.deepEqual(await f.engine.handle('project_get', { projectId: f.project.id }), f.project);
   f.done();
 });

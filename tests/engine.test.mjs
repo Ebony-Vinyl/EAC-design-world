@@ -13,8 +13,13 @@ import { startServer } from '../src/server.mjs';
 async function setup(fn, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'eac-engine-'));
   const engine = await createEngine({ dataDir: directory, ...options });
-  try { return await fn(engine, directory); }
-  finally { await engine.close(); await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+  let passed = false;
+  try { const result = await fn(engine, directory); passed = true; return result; }
+  finally {
+    await engine.close();
+    if (passed) await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    else console.error(`Retained engine failure: ${directory}`);
+  }
 }
 async function fixture(path) {
   const child = spawn('ffmpeg', ['-hide_banner', '-y', '-loglevel', 'error', '-f', 'lavfi',
@@ -76,7 +81,10 @@ test('real queued production imports, composes, renders and validates a playable
   assert.ok((await readFile(job.result.review.path)).length > 1000);
   const project = await engine.handle('project_get', { projectId: p.id });
   assert.ok(project.lastOutput.revision);
-  assert.equal(project.assets.length, 1);
+  assert.equal(project.assets.length, 2);
+  assert.equal(project.assets.filter(asset => asset.kind === 'video' && asset.path === path).length, 1);
+  assert.equal(project.assets.filter(asset => asset.kind === 'audio' && asset.path === project.musicPath).length, 1);
+  assert.ok((await readFile(project.musicPath)).length > 1000, 'composed audio remains an actual reusable asset');
 }));
 
 test('closing with a second queued task waits for the active worker to cancel', () => setup(async (engine) => {
@@ -150,7 +158,7 @@ test('storage persists projects and only accepts production settings', () => set
   await engine.settingsUpdate({ quality: 'draft', ttsVoice: '' });
   const state = await engine.state();
   assert.equal(state.templates.filter(item => !['motion-web', 'onetake', 'video-shotcraft'].includes(item.source)).length, 17);
-  assert.deepEqual(Object.keys(state.settings).sort(), ['imageApiBase', 'imageApiKeyConfigured', 'imageModel', 'jamendoClientIdConfigured', 'jianyingDraftRoot', 'outputRoot', 'pexelsApiKeyConfigured', 'pixabayApiKeyConfigured', 'quality', 'ttsApiKeyConfigured', 'ttsVoice', 'videoApiBase', 'videoApiKeyConfigured', 'videoModel']);
+  assert.deepEqual(Object.keys(state.settings).sort(), ['audioApiKeyConfigured', 'generationConnections', 'imageApiBase', 'imageApiKeyConfigured', 'imageModel', 'jamendoClientIdConfigured', 'jianyingDraftRoot', 'outputRoot', 'pexelsApiKeyConfigured', 'pixabayApiKeyConfigured', 'quality', 'ttsApiKeyConfigured', 'ttsVoice', 'videoApiBase', 'videoApiKeyConfigured', 'videoModel']);
   const disk = JSON.parse(await readFile(engine.store.file, 'utf8'));
   assert.equal(disk.projects[0].title, 'Persistent');
   assert.equal(disk.settings.quality, 'draft');

@@ -111,7 +111,7 @@ test('template detail shows a failed fetch and permits retry without an unhandle
   const detailRoute = '**/api/tools/template_detail';
   await page.route(detailRoute, route => route.abort('failed'));
   await page.locator('.dw-template-card').first().getByRole('button', { name: /查看.*详情/ }).click();
-  await dialog(page).getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor();
+  await dialog(page).getByRole('alert').filter({ hasText: '连接中断或请求超时' }).waitFor();
   await page.unroute(detailRoute);
   await page.route(detailRoute, route => route.fulfill({ json: {
     template: { id: 'missing-ui-catalog-fixture', name: 'Searchable fixture' },

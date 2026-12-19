@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, fileUrl, statusNames } from './api';
+import { GenerationRequestNotice, generationJobs, useGenerationRequest } from './generation-request.js';
+import GenerationRecovery, { useGenerationRecoveryJobs } from './GenerationRecovery.jsx';
+import { GenerationPanel, ModelParameterFields } from './GenerationPanel.jsx';
 
 const referenceLimit = 3 * 1024 * 1024;
 const defaultCounts = [1, 2, 3, 4];
@@ -12,7 +15,11 @@ const referenceBytes = src => {
   return bytes;
 };
 
-export default function MotionImages({ projectId, selected, editable, onUse, notify }) {
+export default function MotionImages(props) {
+  return <MotionImagesPanel key={props.projectId} {...props} />;
+}
+
+function MotionImagesPanel({ projectId, selected, editable, dirty = false, onUse, notify }) {
   const [data, setData] = useState(null), [error, setError] = useState('');
   const [prompt, setPrompt] = useState(''), [count, setCount] = useState(2), [size, setSize] = useState('1024x1024');
   const [mode, setMode] = useState('generate');
@@ -29,6 +36,9 @@ export default function MotionImages({ projectId, selected, editable, onUse, not
     return () => { mounted.current = false; ++reading.current; reader.current?.abort(); };
   }, []);
   const refresh = () => setRequest(value => value + 1);
+  const generation = useGenerationRequest({ projectDomain: 'design', projectId, type: 'image-generate', onJob: refresh });
+  const recovery = useGenerationRecoveryJobs(generationJobs(data?.jobs, generation.job), { projectId, type: 'image-generate', refresh });
+  const jobs = recovery.jobs;
   useEffect(() => {
     const controller = new AbortController();
     let timer;
@@ -47,7 +57,7 @@ export default function MotionImages({ projectId, selected, editable, onUse, not
   const sizeOptions = provider?.sizes ?? (requiresReference ? [] : defaultSizes);
   const chosenCount = countOptions.includes(count) ? count : countOptions[0];
   const chosenSize = sizeOptions.includes(size) ? size : sizeOptions[0];
-  const locked = busy || fileLoading;
+  const locked = busy || fileLoading || generation.busy;
   const referenceReady = requiresReference ? references.length >= 1 && references.length <= maxReferences && !referenceError
     : chosenMode !== 'edit' || editable && selected?.type === 'image' && provider?.edits !== false;
   const canGenerate = provider?.available && prompt.trim() && countOptions.includes(chosenCount)
@@ -105,19 +115,18 @@ export default function MotionImages({ projectId, selected, editable, onUse, not
   };
   const generate = async event => {
     event.preventDefault();
-    if (operation.current || loadingFile.current || !canGenerate) return;
+    if (operation.current || loadingFile.current || generation.busy || generation.blocked || !canGenerate) return;
     operation.current = true; setBusy(true); setError('');
     try {
       if (chosenMode === 'edit' && !requiresReference) referenceBytes(selected.src);
-      await api('/jobs', { method: 'POST', body: { projectId, type: 'image-generate', params: { prompt, count: chosenCount,
+      await generation.submit({ params: { prompt, count: chosenCount,
         ...(sizeOptions.length ? { size: chosenSize } : {}),
-        ...(requiresReference ? { referenceImages: references.map(item => item.src) } : chosenMode === 'edit' ? { referenceImage: selected.src } : {}) } } });
-      if (mounted.current) refresh();
+        ...(requiresReference ? { referenceImages: references.map(item => item.src) } : chosenMode === 'edit' ? { referenceImage: selected.src } : {}) } });
     } catch (failure) { if (mounted.current) setError(failure.message); }
     finally { operation.current = false; if (mounted.current) setBusy(false); }
   };
   const useCandidate = async (candidate, mode) => {
-    if (operation.current || loadingFile.current || !editable || mode === 'replace' && (selected?.type !== 'image' || selected.locked)) return;
+    if (operation.current || generation.busy || loadingFile.current || !editable || mode === 'replace' && (selected?.type !== 'image' || selected.locked)) return;
     const layerId = mode === 'replace' ? selected?.id : null;
     operation.current = true; setBusy(true); setError('');
     try {
@@ -132,7 +141,7 @@ export default function MotionImages({ projectId, selected, editable, onUse, not
   };
   const unavailable = candidate => broken.has(candidate.id);
   const imageFailed = candidate => setBroken(previous => new Set(previous).add(candidate.id));
-  return <section className="me-images" aria-label="图像候选" aria-busy={locked}>
+  return <GenerationPanel id="motion-images" model={provider?.model} className="me-images" label="图像候选" busy={locked}>
     <form onSubmit={generate}>
       <h3>生成候选图片</h3>
       <label>生成方式<select aria-label="图像生成方式" value={chosenMode} disabled={locked || !provider} onChange={event => { setMode(event.target.value); setError(''); }}><option value="generate" disabled={requiresReference}>文字生成</option><option value="edit" disabled={provider?.edits === false}>{requiresReference ? '参考图片编辑' : '参考所选图片编辑'}</option></select></label>
@@ -154,9 +163,15 @@ export default function MotionImages({ projectId, selected, editable, onUse, not
       </div>}
       {chosenMode === 'edit' && !requiresReference && (selected?.type === 'image' ? <figure className="me-image-reference" aria-label="参考图"><img src={selected.src} alt={`参考图：${selected.name}`} /><figcaption>{selected.name}</figcaption></figure> : <p role="status">请选择一个图片图层作为参考图</p>)}
       <label>{chosenMode === 'edit' ? '编辑要求' : '画面描述'}<textarea aria-label="图像生成描述" rows={3} maxLength={4000} required disabled={locked} value={prompt} onChange={event => { setPrompt(event.target.value); setError(''); }} placeholder={chosenMode === 'edit' ? '描述要保留的内容，以及要修改的部分' : '描述主体、构图、色彩和风格'} /></label>
-      <div className="me-field-grid"><label>候选数量<select aria-label="图像候选数量" value={chosenCount ?? ''} disabled={locked} onChange={event => { setCount(Number(event.target.value)); setError(''); }}>{countOptions.map(n => <option key={n} value={n}>{n} 张</option>)}</select></label>
-        {sizeOptions.length > 0 && <label>生成尺寸<select aria-label="图像生成尺寸" value={chosenSize} disabled={locked} onChange={event => { setSize(event.target.value); setError(''); }}>{sizeOptions.map(value => <option key={value} value={value}>{value === '1024x1024' ? '方形 ' : value === '1536x1024' ? '横向 ' : value === '1024x1536' ? '竖向 ' : ''}{value.replace('x', ' × ')}</option>)}</select></label>}</div>
-      <button className="button primary" type="submit" disabled={locked || !canGenerate}>{chosenMode === 'edit' ? '生成编辑候选' : '生成图像候选'}</button>
+      <ModelParameterFields className="me-field-grid" disabled={locked || !provider} controls={[
+        { key: 'count', label: '候选数量', ariaLabel: '图像候选数量', value: chosenCount, options: countOptions,
+          format: n => `${n} 张`, onChange: value => { setCount(value); setError(''); } },
+        sizeOptions.length > 0 && { key: 'size', label: '生成尺寸', ariaLabel: '图像生成尺寸', value: chosenSize, options: sizeOptions,
+          format: value => ({ '1024x1024': '方形 ', '1536x1024': '横向 ', '1024x1536': '竖向 ' }[value] || '') + value.replace('x', ' × '),
+          onChange: value => { setSize(value); setError(''); } },
+      ]} />
+      <button className="button primary" type="submit" disabled={locked || generation.blocked || !canGenerate}>{chosenMode === 'edit' ? '生成编辑候选' : '生成图像候选'}</button>
+      <GenerationRequestNotice request={generation} disabled={busy || fileLoading} />
       <p className="muted me-hint">{data?.provider.available ? `模型：${data.provider.model}。请求发送到已配置服务，费用由该服务计收。` : data?.provider.detail || '正在读取图像服务配置…'}</p>
       {!data?.provider.available && <a href="/?view=settings" target="_blank" rel="noreferrer">打开图像服务设置</a>}
       {data?.provider.edits === false && <p role="status">当前 fal 模型仅支持文字生成，不支持参考图编辑。</p>}
@@ -168,11 +183,12 @@ export default function MotionImages({ projectId, selected, editable, onUse, not
     </form>
     <div className="me-image-results">
       {error && <p role="alert">{error}</p>}
-      {data && !data.jobs.length && <p className="muted">还没有候选。填写画面描述并生成，完成后在这里预览和选择。</p>}
-      {data?.jobs.map(job => <article className="me-image-batch" key={job.id} data-image-job={job.id}>
-        <div className="me-image-status"><strong>{job.params.prompt}</strong><span>{job.params.references?.length ? `参考图编辑 · ${job.params.references.length} 张参考图` : job.params.reference ? '参考图编辑' : '文字生成'}</span><span role="status">{statusNames[job.status]}</span>{['queued', 'running'].includes(job.status) && <button type="button" className="button secondary" onClick={() => cancel(job)}>取消生成</button>}</div>
+      {data && !jobs.length && <p className="muted">还没有候选。填写画面描述并生成，完成后在这里预览和选择。</p>}
+      {jobs.map(job => <article className="me-image-batch" key={job.id} data-image-job={job.id}>
+        <div className="me-image-status"><strong>{job.params?.prompt}</strong><span>{job.params?.references?.length ? `参考图编辑 · ${job.params.references.length} 张参考图` : job.params?.reference ? '参考图编辑' : '文字生成'}</span><span role="status">{statusNames[job.status]}</span>{['queued', 'running'].includes(job.status) && <button type="button" className="button secondary" onClick={() => cancel(job)}>取消生成</button>}</div>
         {job.error && <p role="alert">{job.error}</p>}
-        <div className="me-image-grid">{job.result?.candidates.map((candidate, index) => <figure key={candidate.id} data-image-candidate={candidate.id}>
+        <GenerationRecovery job={job} projectId={projectId} type="image-generate" busy={locked || !editable} dirty={dirty} onJob={recovery.onJob} />
+        <div className="me-image-grid">{job.status === 'completed' && job.result?.candidates.map((candidate, index) => <figure key={candidate.id} data-image-candidate={candidate.id}>
           <button type="button" className="me-image-preview" aria-label={`预览候选 ${index + 1}`} onClick={() => setPreview(candidate)} disabled={unavailable(candidate)}><img src={fileUrl(candidate.path)} alt={`候选 ${index + 1}`} onError={() => imageFailed(candidate)} /></button>
           <figcaption>{candidate.width} × {candidate.height}{unavailable(candidate) && <span role="alert"> · 图片不可读，请重新生成</span>}</figcaption>
           <div className="me-image-actions"><button type="button" className="button secondary" disabled={!editable || locked || unavailable(candidate)} onClick={() => useCandidate(candidate, 'add')}>加入图层</button>
@@ -181,5 +197,5 @@ export default function MotionImages({ projectId, selected, editable, onUse, not
       </article>)}
     </div>
     {preview && <figure className="me-image-large" aria-label="候选预览"><img src={fileUrl(preview.path)} alt="候选大图" /><figcaption>{preview.width} × {preview.height}<button type="button" className="button secondary" onClick={() => setPreview(null)}>关闭候选预览</button></figcaption></figure>}
-  </section>;
+  </GenerationPanel>;
 }

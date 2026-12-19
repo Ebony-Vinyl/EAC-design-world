@@ -262,12 +262,14 @@ test('timeline dragging changes layers and leaves adjustable gaps without changi
     const duration = page.getByRole('spinbutton', { name: '片段 2 保留时长 / 秒', exact: true });
     const block = () => page.locator('.timeline-block').filter({ has: page.getByRole('separator', { name: '裁剪片段 2 开头', exact: true }) });
     await block().waitFor();
+    const upperRow = page.locator('.timeline-track').filter({ hasText: '＋ 图层 2' });
+    await page.locator('.timeline-surface').scrollIntoViewIfNeeded();
     let box = await block().boundingBox();
-    const surface = await page.locator('.timeline-surface').boundingBox();
+    const dropRow = await upperRow.boundingBox();
     // The empty upper row must be a real drop target, even when both clips start on one track.
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, surface.y + 64, { steps: 8 });
+    await page.mouse.move(box.x + box.width / 2, dropRow.y + dropRow.height / 2, { steps: 8 });
     await page.mouse.up();
     assert.equal(Number(await track.inputValue()), 1, 'dragging up creates a separate upper video layer');
     assert.equal(Number(await start.inputValue()), 1.5, 'a vertical move preserves the timeline position');
@@ -293,7 +295,7 @@ test('timeline dragging changes layers and leaves adjustable gaps without changi
     assert.equal(Number(await track.inputValue()), 1);
     await page.getByRole('button', { name: '重做剪辑', exact: true }).click();
     assert.equal(Number(await track.inputValue()), 0);
-    await page.locator('.timeline-ruler').scrollIntoViewIfNeeded();
+    await page.locator('.timeline-surface').scrollIntoViewIfNeeded();
     box = await block().boundingBox();
     const ruler = await page.locator('.timeline-ruler').boundingBox();
     const before = Number(await start.inputValue());

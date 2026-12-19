@@ -517,3 +517,62 @@ recorded in progress.md; full success does not reclassify historical A28.
 - Existing UI keeps drafts and requires explicit image replacement or video import.
   Capability-driven forms omit unsupported controls; generation uses the same
   engine HTTP/native/MCP transport. [Reference contract](reference-generation.md).
+
+## ADR-032 — Cloud audio candidates preserve explicit adoption and later music choices
+
+- Existing video projects, Store and queue own prompt-driven music/SFX jobs. A
+  narrow audio adapter consumes the shared native fal queue for reviewed Eleven
+  Music v2.5 and Sound Effects v3 profiles. Keep a separate write-only audio key,
+  exact per-kind controls and an MP3-only subset; a model directory does not
+  establish account permission or support for another schema.
+- Preflight local media tools, stream bounded credential-free downloads without
+  redirects and force MP3 demuxing for probe and complete decode. Actual decoded
+  duration, sample rate, channels and hash describe the candidate; requested
+  duration and a provider MIME header cannot replace those checks.
+- Running and terminal audio job candidates use the existing Store write tail and
+  publish only after manifest replacement. Keep a failed terminal update outside
+  live Store state, fence the task and expose pending persistence honestly. Do
+  not use another scheduled attempt to repair a failed write through a paid POST.
+  This scope does not resolve all legacy Store B14/B15 paths.
+- Generation/preview changes no business project. Explicit import or music
+  adoption requires the same project, a complete candidate, its verified bytes
+  and the current revision. Preserve narration, clips and old assets; the UI
+  retains drafts and blocks adoption of a candidate while the timeline is dirty.
+- A monotonic manual music selection version distinguishes A→B→A and explicit
+  clearing. Compose, produce and stock-download compare the version captured at
+  admission inside their project update. A later manual choice wins while the
+  newly produced audio remains an asset. Reject whole-project revision blocking
+  and path-only comparisons: unrelated edits and A→B→A have different meanings.
+- Stable request identity and original-task recovery have separate acceptance
+  gates. Actual permission, credits, musical quality, loop seams and licensing
+  require a live account. [Contract](audio-generation.md).
+
+## ADR-033 — Stable generation identity binds retries to the original request
+
+- Normalize an optional `clientRequestId` at the shared generation boundary and
+  persist a versioned binding for the original project, normalized intent,
+  provider/model/credential scope and output destination with the job before it is
+  published to the queue. A matching ID reuses its original job; a conflicting
+  intent is rejected. Keep credentials and raw reference bytes out of public job
+  state; UI request records preserve the ID before submission, and HTTP/native/MCP
+  delegate to the same engine operation.
+- Keep the existing no-ID path for legacy callers. The current integration covers
+  image, video and explicit fal speech requests; F20 audio jobs do not claim this
+  identity contract. EAC can prevent its own duplicate paid submission for an
+  accepted ID, but cannot promise provider-side exactly-once execution.
+- Integrated acceptance remains open; see the F24 gate in [progress](progress.md).
+
+## ADR-034 — Recovery acts on the original generation job
+
+- Expose `job_recover` actions `resume` and `retry_save` against the original job.
+  Validate private, expiring recovery receipts before provider or filesystem work;
+  retain the original binding and use execution epochs to fence stale attempts.
+- `resume` queries the saved provider task instead of submitting a new generation.
+  `retry_save` retries local publication from a sealed result without polling or
+  generating again. Jobs without sufficient original evidence remain unavailable
+  for recovery rather than receiving a fabricated binding.
+- Keep recovery within the existing engine, Store, provider adapters and UI
+  capability projection. The integration covers image/video/speech paths; F20
+  audio jobs do not claim recovery. Provider retention, billing and remote
+  exactly-once behavior remain outside EAC's guarantee. Integrated acceptance is
+  open; see the F25 gate in [progress](progress.md).

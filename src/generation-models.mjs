@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { generationUrl, limitedBytes, loopbackUrl } from './generation-http.mjs';
 import { FAL_BASE, isFalBase, falProfile, falProfiles } from './fal-generation.mjs';
+import { cloudMediaProvider, cloudMediaProviders } from './cloud-media.mjs';
 
 // Presets select an explicit protocol. Directory membership is not generation
 // capability: compatible services accept manual IDs; fal uses reviewed profiles.
@@ -10,35 +11,51 @@ const providers = [
   { id: 'compatible', name: '自定义兼容服务', base: '' },
   { id: 'local', name: '本机兼容服务', base: 'http://127.0.0.1:8000/v1' },
   { id: 'fal', name: 'fal.ai', base: FAL_BASE },
+  ...cloudMediaProviders.map(({ id, name, base }) => ({ id, name, base })),
 ];
+export function generationProviders() {
+  return structuredClone(providers);
+}
+export function generationPresets(base, kind) {
+  if (!['image', 'video'].includes(kind)) return [];
+  if (isFalBase(base)) return Object.keys(falProfiles).filter(id => falProfile(id, kind));
+  if (base === providers[0].base) return [kind === 'image' ? 'gpt-image-1' : 'sora-2'];
+  const provider = cloudMediaProvider(base);
+  return provider ? [provider[kind]] : [];
+}
 export function modelCatalogConfig(settings, kind) {
   if (!['image', 'video'].includes(kind)) throw new CatalogError('模型目录 kind 必须为 image 或 video');
   const base = String(settings[`${kind}ApiBase`] || '').trim().replace(/\/+$/, '');
   const key = String(settings[`${kind}ApiKey`] || '').trim();
   if (base) generationUrl(base, { base: true });
-  return { kind, base, key, identity: createHash('sha256').update(JSON.stringify([kind, base, key])).digest('hex') };
+  const identity = [kind, base, key];
+  if (settings.generationConnectionIds?.[kind]) identity.push(settings.generationConnectionIds[kind]);
+  return { kind, base, key, identity: createHash('sha256').update(JSON.stringify(identity)).digest('hex') };
 }
 export function modelCatalogView(settings, kind, cached) {
   const config = modelCatalogConfig(settings, kind);
-  const matches = cached?.identity === config.identity;
   const selectedModel = settings[`${kind}Model`] || '';
-  const presets = isFalBase(config.base) ? Object.keys(falProfiles).filter(id => falProfile(id, kind)) : config.base === providers[0].base ? [kind === 'image' ? 'gpt-image-1' : 'sora-2'] : [];
+  const cloud = cloudMediaProvider(config.base);
+  const matches = !cloud && cached?.identity === config.identity;
+  const presets = generationPresets(config.base, kind);
   const models = [], seen = new Set();
   const add = (id, source) => {
     if (!id || seen.has(id)) return;
     seen.add(id);
-    models.push({ id, source, ...(isFalBase(config.base) ? { supported: Boolean(falProfile(id, kind)) } : {}) });
+    models.push({ id, source, ...(isFalBase(config.base) || cloud ? { supported: presets.includes(id) } : {}) });
   };
   for (const model of matches ? cached.models : []) add(model.id, 'catalog');
   for (const id of presets) add(id, 'preset');
   add(selectedModel, 'selected');
-  return { kind, base: config.base, selectedModel, providers: structuredClone(providers), models,
+  return { kind, base: config.base, selectedModel, providers: generationProviders(), models,
+    ...(cloud ? { presetOnly: true } : {}),
     refreshedAt: matches ? cached.refreshedAt : null,
-    detail: isFalBase(config.base) ? 'fal 公开目录不证明模型权限或额度；仅已适配模型可生成，选择后需要保存设置。' : '目录不声明模型的生成能力；图像须支持 Images，视频须支持 Videos，具体可用性以服务实际响应为准。' };
+    detail: cloud ? `${cloud.name} 仅列出已适配预设，未查询账户权限或额度。` : isFalBase(config.base) ? 'fal 公开目录不证明模型权限或额度；仅已适配模型可生成，选择后需要保存设置。' : '目录不声明模型的生成能力；图像须支持 Images，视频须支持 Videos，具体可用性以服务实际响应为准。' };
 }
 
 export async function refreshModelCatalog(config, { signal, request = fetch, timeoutMs = 20000 } = {}) {
   if (!config.base) throw new CatalogError('请先保存生成服务 API 地址');
+  if (cloudMediaProvider(config.base)) throw new CatalogError('此服务使用已适配的本地模型预设，尚不支持在线刷新目录');
   const nativeFal = isFalBase(config.base);
   if (!config.key && !nativeFal && !loopbackUrl(new URL(config.base))) throw new CatalogError('请先保存生成服务 API Key');
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)].filter(Boolean));

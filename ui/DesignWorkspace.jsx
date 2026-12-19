@@ -5,7 +5,7 @@ import {
   LayoutGrid, ListVideo, LoaderCircle, Monitor, Palette, Plus, RefreshCw, Save,
   Search, Smartphone, Sparkles, Tablet, Type, WandSparkles, X,
 } from 'lucide-react';
-import { api, downloadUrl, fileUrl, outputPaths, statusNames } from './api';
+import { api, downloadUrl, fileUrl, outputPaths, restoreDesignArtifact, statusNames } from './api';
 import { kindLabel, resolveDesignSystems, resolveLibraryTemplates, sourceLabel } from './templates';
 import { matchesTemplate } from './library-selection.mjs';
 import './design-workspace.css';
@@ -337,7 +337,7 @@ function SourceMotionExport({ projectId, artifact, revision }) {
   </section>;
 }
 
-function EditorPanel({ project, artifacts, artifactId, onSelectArtifact, onSave, onCreated, onOpenCopy, sessionId, busy, notify }) {
+function EditorPanel({ project, artifacts, artifactId, onSelectArtifact, onSave, onSaved, onBusy, onCreated, onOpenCopy, sessionId, busy, notify }) {
   const artifact = artifacts.find(item => item.id === artifactId) || null;
   const [name, setName] = useState('');
   const [content, setContent] = useState('');
@@ -353,6 +353,7 @@ function EditorPanel({ project, artifacts, artifactId, onSelectArtifact, onSave,
   const [savedTemplate, setSavedTemplate] = useState(null);
   const requestVersion = useRef(0);
   const latestDraft = useRef(null);
+  const restoring = useRef(false);
   const draftKey = `eac:draft:${project.id}:${artifact?.id || 'new'}`;
   const editable = loadedKey === draftKey && !loading && busy !== 'save';
   const dirty = loadedKey === draftKey && (artifact
@@ -443,6 +444,22 @@ function EditorPanel({ project, artifacts, artifactId, onSelectArtifact, onSave,
       setRevision(saved.revision); setLoadedRevision({ content, revision: saved.revision, name: saved.name, kind: saved.kind, assetBase: saved.assetBase }); setName(saved.name);
     }
   };
+  const historical = artifact && loadedKey === draftKey && revision > 0 && revision < artifact.revision;
+  const restore = async () => {
+    if (!historical || !editable || dirty || restoring.current) return;
+    const version = requestVersion.current;
+    restoring.current = true; onBusy(true);
+    try {
+      const saved = await restoreDesignArtifact({ projectId: project.id, artifactId, revision: artifact.revision, historyRevision: revision });
+      if (version !== requestVersion.current) return;
+      latestDraft.current = null; storeEditorDraft(draftKey, null);
+      setLoadedKey(''); onSaved(saved);
+      notify(`已将 v${revision} 恢复为新版本 v${saved.revision}`);
+      await load(saved, saved.revision);
+    } catch (error) {
+      if (version === requestVersion.current) notify(error.message, 'error');
+    } finally { restoring.current = false; onBusy(false); }
+  };
   return <div className="dw-editor">
     <aside className="dw-file-list">
       <div className="dw-file-list-head"><span className="section-title"><FileText size={14} /><h2>作品文件</h2></span>
@@ -485,7 +502,11 @@ function EditorPanel({ project, artifacts, artifactId, onSelectArtifact, onSave,
       {artifact && <div className="dw-history">
         <div className="dw-saved-template-action"><Button icon={Layers3} disabled={!editable || !Number.isInteger(revision) || revision < 1} onClick={() => setSavedTemplate({ artifactId: artifact.id, revision, name: loadedRevision?.name || artifact.name })}>复用 / 分享已保存版本</Button><p>成品 ID：{artifact.id} · 修订 v{revision}；不包含未保存改动。</p></div>
         <span className="section-title"><Layers3 size={14} /><h2>版本历史</h2><span className="count">{artifact.revisions?.length || 0}</span></span>
-        <div className="dw-history-row">{artifact.revisions?.slice().reverse().map(item => <button key={item.revision} disabled={dirty || !editable} className={item.revision === revision ? 'selected' : ''} onClick={() => load(artifact, item.revision)}>v{item.revision}<small>{(item.bytes / 1024).toFixed(1)}KB</small></button>)}</div>
+          <div className="dw-history-row">{artifact.revisions?.slice().reverse().map(item => <button key={item.revision} disabled={dirty || !editable} className={item.revision === revision ? 'selected' : ''} onClick={() => load(artifact, item.revision)}>v{item.revision}<small>{(item.bytes / 1024).toFixed(1)}KB</small></button>)}</div>
+          {historical && <div className="dw-saved-template-action">
+            <Button disabled={dirty || !editable} onClick={restore}>恢复 v{revision} 为新版本</Button>
+            <p>{dirty ? '请先保存草稿，再恢复历史版本。' : `当前版本为 v${artifact.revision}，恢复会保留已有版本。`}</p>
+          </div>}
       </div>}
       {savedTemplate && <TemplateDetail template={{ id: savedTemplate.artifactId, name: savedTemplate.name }} artifactId={savedTemplate.artifactId} revision={savedTemplate.revision} sessionId={sessionId} onCreated={onCreated} onOpen={onOpenCopy} onClose={() => setSavedTemplate(null)} />}
     </div>
@@ -601,6 +622,13 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
     } catch (error) { notify(error.message, 'error'); }
     finally { setBusy(''); }
   };
+  const editorBusy = value => setBusy(value ? 'save' : '');
+  const acceptArtifact = (saved, { select = true } = {}) => {
+    setDesign(current => ({ ...current, projects: current.projects.map(item => item.id !== saved.projectId ? item : {
+      ...item, updatedAt: saved.updatedAt, artifacts: [saved, ...item.artifacts.filter(artifact => artifact.id !== saved.id)],
+    }) }));
+    if (select) setArtifactId(saved.id);
+  };
   const saveArtifact = async input => {
     setBusy('save');
     try {
@@ -663,7 +691,7 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
         <Button icon={Plus} variant="primary" disabled={busy === 'save'} onClick={newProject}>新建作品</Button>
         <span className={`availability ${connectionError ? '' : 'available'}`} />
         <span className="muted">{connectionError ? '设计服务未连接' : `${systems.length} 设计体系 · ${templates.length} 模板`}</span>
-        <button className="icon-button" title="刷新设计作品" aria-label="刷新设计作品" onClick={loadDesign}><RefreshCw size={16} /></button>
+        <button className="icon-button" title="刷新设计作品" aria-label="刷新设计作品" disabled={busy === 'save'} onClick={loadDesign}><RefreshCw size={16} /></button>
       </div>
     </div>
     {selection && <div className="dw-selection-bar"><span className="tiny-dot" /><strong>{selection.type === 'system' ? '设计体系' : '创作模板'}</strong><span>{selection.name}</span><span className="muted">· {kindLabel(selection.kind)}</span><Button icon={Plus} variant="primary" onClick={newProject}>用它新建作品</Button><button className="icon-button" title="清除选择" aria-label="清除选择" onClick={() => setSelection(null)}><X size={15} /></button></div>}
@@ -673,12 +701,7 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
       {view === 'motion' && <>
         <div className="me-project-picker"><label>动效项目<select aria-label="选择动效项目" value={usesNativeEditor(selectedProject) ? projectId : ''} disabled={busy === 'save'} onChange={event => { setProjectId(event.target.value); setArtifactId(''); }}><option value="">选择一个动效项目</option>{projects.filter(usesNativeEditor).map(item => <option value={item.id} key={item.id}>{item.title}</option>)}</select></label></div>
         {usesNativeEditor(selectedProject) ? <MotionEditor key={`${selectedProject.id}:${artifactId || 'new'}`} project={selectedProject} artifactId={artifactId} onSelectArtifact={setArtifactId}
-          onSaved={saved => {
-            setDesign(current => ({ ...current, projects: current.projects.map(item => item.id !== saved.projectId ? item : {
-              ...item, updatedAt: saved.updatedAt, artifacts: [saved, ...item.artifacts.filter(artifact => artifact.id !== saved.id)],
-            }) }));
-            setArtifactId(saved.id);
-          }} onBusy={value => setBusy(value ? 'save' : '')} onSource={() => setView('editor')} onEditVideo={path => { setVideoSource(path); setView('video'); }} notify={notify} />
+          onSaved={acceptArtifact} onBusy={editorBusy} onSource={() => setView('editor')} onEditVideo={path => { setVideoSource(path); setView('video'); }} notify={notify} />
           : <Empty icon={Film} title="新建或选择动效项目" description="在画布上编辑文字、图形和图片，用图层时间线与关键帧制作动效。" action={<Button icon={Plus} variant="primary" onClick={newProject}>新建动效项目</Button>} />}
       </>}
       {view === 'library' && <LibraryPanel templates={templates} systems={systems} loading={libraryState.loading} error={libraryState.error}
@@ -687,7 +710,7 @@ export default function DesignWorkspace({ sessionId = '', initialView = 'library
         onUse={template => setTemplateDetail({ template, startCopy: true })} />}
       {view === 'projects' && <ProjectsPanel projects={projects} selectedProject={selectedProject} onSelect={project => setProjectId(project.id)} onOpenEditor={openEditor} onOpenSource={openSource} onNew={newProject} sessionId={sessionId} />}
       {view === 'editor' && (selectedProject
-        ? <EditorPanel key={selectedProject.id} project={selectedProject} artifacts={selectedProject.artifacts || []} artifactId={artifactId} onSelectArtifact={setArtifactId} onSave={saveArtifact} onCreated={acceptCopy} onOpenCopy={openCopy} sessionId={sessionId} busy={busy} notify={notify} />
+        ? <EditorPanel key={selectedProject.id} project={selectedProject} artifacts={selectedProject.artifacts || []} artifactId={artifactId} onSelectArtifact={setArtifactId} onSave={saveArtifact} onSaved={acceptArtifact} onBusy={editorBusy} onCreated={acceptCopy} onOpenCopy={openCopy} sessionId={sessionId} busy={busy} notify={notify} />
         : <Empty icon={Code2} title="先选择一个作品" description="在「我的作品」中选择或新建一个作品，然后在这里编写与预览文件。" action={<Button icon={FolderOpen} variant="primary" onClick={() => setView('projects')}>前往我的作品</Button>} />)}
     </div>
     {projectDialog && <ProjectDialog selection={view === 'motion' && selection?.kind !== 'motion' ? null : selection} defaultKind={view === 'motion' ? 'motion' : 'website'} sessionId={sessionId} onCreate={createProject} onClose={() => setProjectDialog(false)} busy={busy === 'project'} />}

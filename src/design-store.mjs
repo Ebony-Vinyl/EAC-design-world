@@ -2,7 +2,8 @@ import { mkdir, readFile, rename, lstat, realpath, unlink, rmdir, open } from 'n
 import { constants } from 'node:fs';
 import { resolve, join, relative, isAbsolute, extname, basename, dirname, posix } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
-import { validatePackagePath, packageLimits } from './template-package.mjs';
+import { validatePackagePath, validateSourceClosure, packageLimits } from './template-package.mjs';
+import { assertHistoryRevision, missingHistoryMedia } from './history.mjs';
 
 // Design projects/artifacts are separate from video projects: immutable HTML/SVG/Markdown
 // revisions are written under a local store directory and never overwritten.
@@ -119,6 +120,18 @@ function revisionResources(artifact, revision) {
   };
 }
 
+function checkHistoryReferences(entry, content, resources) {
+  const path = entry.resourceContext?.entry ?? basename(entry.path);
+  try {
+    validateSourceClosure({ entry: path, files: [{ path, content, encoding: 'utf8' }, ...resources] });
+  } catch (error) {
+    // The package scanner also rejects dynamic scripts, including the native
+    // runtime. Only a known missing dependency is a media failure on restore.
+    const missing = /^Template package: missing static dependency in [^:]+: (.+)$/.exec(error.message);
+    if (missing) throw missingHistoryMedia([missing[1]]);
+  }
+}
+
 function projectView(project) {
   return { ...structuredClone(project), artifacts: project.artifacts.map(artifact => artifactView(project, artifact)) };
 }
@@ -172,7 +185,7 @@ export class DesignStore {
     // Capture in the mutation slot, after earlier candidates have committed.
     return this.enqueue(() => this.commit(this.snapshot()));
   }
-  async commit(candidate) {
+  async commit(candidate, beforeRename) {
     await this.checkedDirectory(this.root);
     const temporary = `${this.file}.${randomUUID()}.tmp`;
     let handle;
@@ -181,6 +194,7 @@ export class DesignStore {
       await handle.writeFile(JSON.stringify(candidate, null, 2), 'utf8');
       await handle.close();
       await this.checkedDirectory(this.root);
+      if (beforeRename) await beforeRename();
       await rename(temporary, this.file);
     } catch (error) {
       if (handle) {
@@ -290,23 +304,42 @@ export class DesignStore {
   saveArtifact(args = {}) {
     return this.enqueue(() => this.writeArtifact(args));
   }
-  async writeArtifact(args) {
+  restoreHistory({ projectId, artifactId, revision, historyRevision }, { check = () => {} } = {}) {
+    return this.enqueue(async () => {
+      check();
+      const { project, artifact } = this.artifact(artifactId);
+      if (project.id !== projectId) throw notFound('设计成品不属于此项目');
+      assertHistoryRevision(artifact.revision, revision, historyRevision);
+      const entry = this.revisionOf(artifact, historyRevision);
+      const content = await this.readHistoryContent(artifact, entry);
+      // Already in the mutation queue. Save the selected bytes as a new revision,
+      // keeping the historical type and resource scope even across type changes.
+      return this.writeArtifact({ projectId, name: artifact.name, content, revision }, {
+        historyEntry: entry,
+        beforeRename: async () => {
+          if (await this.readHistoryContent(artifact, entry) !== content) throw missingHistoryMedia([artifact.name]);
+          check();
+        },
+      });
+    });
+  }
+  async writeArtifact(args, { historyEntry, beforeRename } = {}) {
     const candidate = this.snapshot();
     const project = candidate.projects.find(entry => entry.id === args.projectId);
     if (!project) throw notFound('设计项目不存在');
     const prepared = { files: [], directories: [] };
     try {
-      const artifact = await this.prepareArtifact(project, args, prepared);
-      await this.commit(candidate);
+      const artifact = await this.prepareArtifact(project, args, prepared, historyEntry);
+      await this.commit(candidate, beforeRename);
       return artifactView(project, artifact);
     } catch (error) { await this.discardPrepared(prepared); throw error; }
   }
-  async prepareArtifact(project, { name, content, revision }, prepared) {
+  async prepareArtifact(project, { name, content, revision }, prepared, historyEntry) {
     const fileName = safeName(name);
     if (typeof content !== 'string') throw new Error('成品内容必须是文本');
     const bytes = Buffer.byteLength(content, 'utf8');
     if (bytes > maxContentBytes) throw new Error(`成品内容不能超过 ${maxContentBytes / (1024 * 1024)} MB`);
-    const kind = kindFromName(fileName, content);
+    const kind = historyEntry ? kindFromName(historyEntry.path) : kindFromName(fileName, content);
     if (!designArtifactKinds.includes(kind)) throw new Error('成品类型必须是 HTML、SVG 或 Markdown');
     if (revision !== undefined && revision !== null && !Number.isInteger(revision)) throw new Error('revision 必须是整数');
     const now = new Date().toISOString();
@@ -331,7 +364,7 @@ export class DesignStore {
     if (!project.artifacts.includes(artifact)) project.artifacts.push(artifact);
     artifact.kind = kind;
     artifact.revision = nextRevision;
-    const context = artifact.revisions.at(-1)?.resourceContext;
+    const context = (historyEntry ?? artifact.revisions.at(-1))?.resourceContext;
     artifact.revisions.push({ revision: nextRevision, path, bytes, createdAt: now,
       ...(context ? { resourceContext: structuredClone(context) } : {}) });
     artifact.updatedAt = now;
@@ -363,10 +396,33 @@ export class DesignStore {
     if (!entry) throw new Error('成品修订号不存在');
     return entry;
   }
+  async readHistoryContent(artifact, entry) {
+    const directory = join(this.files, artifact.id);
+    let content;
+    try {
+      const path = join(directory, `r${entry.revision}${extensions[kindFromName(entry.path)]}`);
+      if (relative(path, entry.path) !== '') throw new Error('历史成品路径不匹配');
+      const { bytes } = await this.#readCheckedFile(directory, path, entry.bytes, maxContentBytes);
+      content = bytes.toString('utf8');
+      if (!Buffer.from(content).equals(bytes)) throw new Error('历史成品内容已改变');
+    } catch { throw missingHistoryMedia([artifact.name]); }
+    const missing = [];
+    const resources = [];
+    for (const resource of entry.resourceContext?.files ?? []) {
+      try {
+        const { bytes } = await this.#readResource(artifact, resource);
+        resources.push({ path: resource.path, encoding: 'base64', content: bytes.toString('base64') });
+      } catch { missing.push(resource.path); }
+    }
+    if (missing.length) throw missingHistoryMedia(missing);
+    checkHistoryReferences(entry, content, resources);
+    return content;
+  }
   async readContent(id, revision) {
     const { project, artifact } = this.artifact(id);
     const entry = this.revisionOf(artifact, revision);
-    const content = await readFile(entry.path, 'utf8');
+    const content = entry.revision === artifact.revision ? await readFile(entry.path, 'utf8')
+      : await this.readHistoryContent(artifact, entry);
     return { id: artifact.id, projectId: project.id, name: artifact.name, kind: kindFromName(entry.path), revision: entry.revision, content,
       ...revisionResources(artifact, entry) };
   }
@@ -382,27 +438,37 @@ export class DesignStore {
     const entry = this.revisionOf(artifact, revision);
     const resource = entry.resourceContext?.files.find(file => file.path === path);
     if (!resource) throw notFound('设计资源不存在');
+    const { path: actual } = await this.#readResource(artifact, resource);
+    const extension = extname(path).toLowerCase();
+    return { path: actual, kind: extension.slice(1) || 'binary',
+      mime: resource.mime ?? resourceMimes[extension] ?? 'application/octet-stream', bytes: resource.bytes };
+  }
+  async #readResource(artifact, resource) {
     const bundle = join(this.files, artifact.id, 'r1.resources');
-    const file = resolve(bundle, path);
-    if (!inside(bundle, file)) throw new Error('资源路径越界');
+    const file = resolve(bundle, resourcePath(resource.path));
+    const result = await this.#readCheckedFile(bundle, file, resource.bytes, maxResourceBytes);
+    if (digest(result.bytes) !== resource.sha256) throw new Error('资源 SHA-256 不匹配');
+    return result;
+  }
+  async #readCheckedFile(directory, file, expectedBytes, limit) {
+    if (!inside(directory, file)) throw new Error('资源路径越界');
     await this.checkedDirectory(dirname(file));
     const info = await lstat(file);
     if (info.isSymbolicLink() || !info.isFile()) throw new Error('资源不能是 symlink 或非文件');
     const actual = await realpath(file);
-    const actualBundle = await realpath(bundle);
+    const actualBundle = await realpath(directory);
     if (!inside(actualBundle, actual) || !inside(this.realRoot, actual)) throw new Error('资源实际路径越界');
     const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    let bytes;
     try {
       const stat = await handle.stat();
       if (!stat.isFile() || stat.dev !== info.dev || stat.ino !== info.ino) throw new Error('资源实际文件已改变');
-      if (stat.size !== resource.bytes || stat.size > maxResourceBytes) throw new Error('资源大小不匹配');
-      const bytes = await handle.readFile();
-      if (digest(bytes) !== resource.sha256) throw new Error('资源 SHA-256 不匹配');
+      if (stat.size !== expectedBytes || stat.size > limit) throw new Error('资源大小不匹配');
+      bytes = await handle.readFile();
+      if (bytes.length !== expectedBytes) throw new Error('资源大小不匹配');
     } finally { await handle.close(); }
     await this.checkedDirectory(dirname(file));
     if (relative(actual, await realpath(file)) !== '' || (await lstat(file)).isSymbolicLink()) throw new Error('资源实际路径已改变');
-    const extension = extname(path).toLowerCase();
-    return { path: actual, kind: extension.slice(1) || 'binary',
-      mime: resource.mime ?? resourceMimes[extension] ?? 'application/octet-stream', bytes: resource.bytes };
+    return { path: actual, bytes };
   }
 }

@@ -217,7 +217,7 @@ test('Motion guide controls protect drafts, fixed versions, request ownership an
     assert.equal(writes[0].revision, 7);
     assert.equal(await field(page, 'Brand Kit').inputValue(), 'retained after page reload');
     unavailable = true; await button(panel(page), '刷新指南').click();
-    await panel(page).getByRole('alert').filter({ hasText: /Failed to fetch|fetch|网络|读取/ }).first().waitFor(); await ready(page);
+    await panel(page).getByRole('alert').filter({ hasText: /连接中断或请求超时/ }).filter({ hasText: /可点击“刷新指南”重试；未保存内容仍保留/ }).waitFor(); await ready(page);
     assert.equal(await field(page, 'Brand Kit').inputValue(), 'retained after page reload');
     assert.equal(await button(panel(page), '保存 Motion.md 指南').isDisabled(), true);
     assert.deepEqual(await page.evaluate(() => window.projectUpdates), []);

@@ -1520,6 +1520,104 @@ Both owned temporary directories were then removed; F20/F24 active worktrees wer
 preserved. Receipts are `reference-fixture-archive.json`, `reference-cleanup.json`,
 `reference-live-restart.json` and `reference-live-after-headless/receipt.json`.
 
+The reference batch CI run[48989430920](https://github.com/Ebony-Vinyl/EAC-design-world/actions/runs/48989430920)
+completed successfully on both Windows and macOS for commit`6f941a5`. This remote
+result covers that committed batch only; current music/SFX, identity and recovery
+work have separate acceptance gates. The prior failed CI evidence remains retained.
+
+## 2026-12-12 — Cloud music and sound effects integration in progress
+
+Reviewed native fal profiles for Eleven Music v2.5 and Sound Effects v3 now use
+the existing queue, independent write-only audio credentials, real MP3 staging and
+explicit same-project/hash/revision adoption. The UI includes preview, import and
+music selection with dirty-draft guards. Compose/produce/stock-download preserve
+later manual music choices through a monotonic selection version while retaining
+the newly created audio as an asset. [Contract](audio-generation.md), ADR-032.
+
+Initial main integration build passed; architecture reported114 modules/587
+imports/0 cycles/0 violations. The adapter portion passed52/52. The first combined
+focused run reported80 total/66 pass/14 fail because EAC_BROWSER was omitted and
+the installed Edge executable was not at the default locations. Its failure log
+was retained. After setting the actual installed Edge151 path, all28 browser/fal/
+settings checks passed with unchanged assertions. Existing caller regressions
+initially passed31/33: two engine expectations omitted the newly retained compose
+asset and new audioApiKeyConfigured flag. Exact expected kind/path/asset checks
+and the settings flag were migrated; engine9/9 then passed. The old engine helper
+removed its two failed fixtures, so their original bytes are unavailable; TAP
+failures are retained and future engine failures now preserve their directories.
+The existing music-credit and explicit replacement regressions passed7/7.
+
+Queue/adoption/real-filesystem fault and built workbench acceptance remain active.
+No current full regression, live cloud account request, local-service update or
+commit was claimed for the 2026-12-12 audio integration report; its focused checks
+did not close the remaining workbench/fault acceptance.
+
+## 2026-12-13 — F20/F24/F25 integration status; final acceptance deferred
+
+The latest focused F20 local suites recorded
+85/85 across audio generation, audio UI and cloud-audio fixture integration; the
+race-specific cases recorded 4/4 and the UNC UI case 1/1. These results do not
+establish a real cloud request or close the remaining workbench/fault acceptance.
+
+F24 identity and F25 recovery are now wired into the current tree across the
+engine/Store, provider adapters, UI and shared operation routes. Earlier isolated
+component evidence is request normalization 30/30, recovery receipt storage
+46 passed/0 failed/1 skipped, and recovery adapters 52/52. Those component results
+predate integration and do not establish the end-to-end acceptance gates.
+F24 still needs integrated matching/conflicting concurrent-ID, changed-settings,
+response-loss, persistence-failure/restart, UI-refresh and legacy no-ID evidence.
+F25 still needs integrated original-task query and local retry-save evidence across
+supported providers, including unchanged paid-POST counts, receipt lifecycle and
+real output validation. Current F20 audio jobs do not claim F24 identity or F25
+recovery support.
+
+The read-only integration review also left these risks unresolved:
+
+- Recovery must reconcile an unknown write outcome without losing the original
+  receipt or issuing another paid generation request.
+- Admission cancellation can race reservation, persistence and queue publication;
+  the final outcome and cleanup need integrated evidence.
+- Restart cleanup of partially written recovery/output state is not yet accepted.
+- The `resume` capability after an explicit remote provider failure needs a
+  defined, verified projection and lifecycle outcome.
+- A deterministic request rejection must clear the UI's durable pending marker;
+  ambiguous transport failure must still retain the original request ID for replay.
+
+These are read-only review findings, not passing test results. Static inspection
+of queue, receipt or transport wiring is not counted as test evidence. F25 full
+acceptance remains pending until these risks and the frozen end-to-end gate are
+resolved.
+
+A timed-out integrated test run remains unresolved and is not counted as passed;
+there is no complete result for it to support final acceptance. At the user's
+request, no test, build or architecture check was run during this documentation
+update. The complete F20/F24/F25 integration remains pending final acceptance.
+No real cloud account request or provider permission/quota/quality/rights behavior
+is claimed. Evidence remains outside the repository under the original
+template-workflow directory, in f20-integration, f20-audio-adapter and f20-audio-ui.
+
+### F24/F25 local integration follow-up
+
+An ambiguous admission now reconciles the local manifest before same-ID lookup
+or replay. A committed identity is retained without another generation POST;
+an uncommitted ID becomes available only after reconciliation. Recovery adapters
+now write into the files allocated by the receipt store, preserving candidate
+identity and the store's seal checks.
+
+On Windows, npm ci, build, architecture (118 modules, 615 imports, no cycles or
+violations), and diff checks passed. Focused admission, recovery store/adapters,
+HTTP and MCP: 112 passed, 1 skipped, 0 failures. Full npm test stopped at the
+600-second limit without final totals. Chromium is now available locally. After
+fixing missing recovery input, stale action expectations and a render race in
+the test fixtures, all 61 browser and integration cases passed. Live cloud
+and native DSH/Qt remain unverified.
+
+## 2026-12-13 — F13 aspect variants local implementation
+
+Restored the accidentally removed design project/artifact/state and motion-image engine routes from HEAD while retaining the ongoing F20/F24/F25 integration. Implemented `motion_composition.action=aspect_variant`, using the explicitly selected source revision, with landscape (1280×720), portrait (720×1280), and square (1080×1080) outputs. The variant is a new immutable artifact; proportional geometry, text size, scale and x/y/scale keyframes are adjusted, while source content and image paths are retained. Duplicate names and unsupported aspect values are rejected.
+
+A focused regression covers each canvas, scaled geometry/keyframes, preserved image source, historical revision selection, source immutability, and name collision. `node --check src/engine.mjs` passed; `node --test tests/motion-variants.test.mjs tests/motion-composition.test.mjs tests/motion-integration.test.mjs` passed 28/28; `git diff --check` passed. The tool/HTTP/MCP and editor UI path still needs end-to-end verification. The broader OpenMotion work remains active; this is not a full feature-coverage claim.
+
 ## Retained failures and diagnostic limits
 
 - **A28, unresolved:** first closing Node 22 failed two-slide captureScreenshot without a format label;
@@ -1547,3 +1645,50 @@ preserved. Receipts are `reference-fixture-archive.json`, `reference-cleanup.jso
 Consult AGENTS.md before changes; keep caller migration, deletion and focused checks together.
 Raw failed/invalid results stay retained. Local tests do not establish real DSH, macOS/Retina,
 optional bundles, ASR, npm/GitHub release or universal device/FS acceptance.
+
+## 2026-12-13 — cloud media adapter regression follow-up
+
+The Atlas/OpenDesign adapter integration case now covers authenticated task
+submission and polling, an unauthenticated public image download, authenticated
+OpenDesign video-content retrieval, the video idempotency header, and local
+candidate publication. Its first run exposed a test-double assertion that assumed
+every fetch call contained a `headers` property; the public download correctly
+omits that property, so the assertion now handles its absence. No production
+credential behavior was weakened.
+
+The focused cloud-media, provider connection, request-identity, recovery, and fal
+reference suites passed 130 tests with 0 failures and 1 skip. Dependency installation,
+production build, and architecture validation passed (137 modules, 696 imports,
+no cycles or violations). Real cloud credentials/quotas and native DSH/Qt behavior
+remain unverified.
+
+## 2026-12-19 — failed checks re-verification
+
+The full Node 26.7.0 regression was re-run with the local Playwright Chromium
+(`EAC_BROWSER`), two test workers, a 120-second per-test timeout and forced exit:
+**1,225 tests, 1,209 passed, 0 failed, 0 cancelled, 16 skipped**. The 16 skips are
+existing platform, optional-dependency and file-symlink cases. Production build and
+architecture validation passed again (137 modules, 696 imports, no cycles or
+violations).
+
+The remaining failures were diagnosed as stale test assumptions or fixture timing,
+not product regressions; no production source was changed in this pass:
+
+- Atlas public image download now omits the `headers` object; the assertion checks
+  the normalized headers instead of assuming a property exists. OpenDesign video
+  content download retains its Authorization header and submit idempotency key.
+- Saved generation jobs expose `generation.binding.credentialIdentity` only in
+  private state; public jobs omit credentials and pins. The admission-write fault
+  test now asserts the public persistence error code/message.
+- The Unicode path test copies the new `src/history.mjs` dependency of `store.mjs`.
+- UI reference submissions include the generated `clientRequestId`, and the I2V
+  preview test seeks the `preload="metadata"` video to a real frame before sampling
+  its pixel.
+- Queued video work is pinned to its original model; changing the current model
+  does not invalidate it. The changed-destination case updates `videoApiBase`, and
+  the history fixture closes app/engine before removing its directory.
+- Timeline drag tests scroll the taller timeline surface into the viewport and drop
+  on the actual empty-layer row. Network-error UI tests expect the unified
+  `连接中断或请求超时` message. The workspace preview test ignores only the known
+  `Failed to fetch` raised by a sandboxed vendor demo whose fetch is blocked by
+  `connect-src 'none'`; host-page errors still must be empty.

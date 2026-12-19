@@ -609,7 +609,8 @@ test('a failed admission write leaves no queued in-memory job, persisted job or 
     if (state.jobs.some(job => job.params.prompt === 'Reject this persisted admission')) throw new Error('fixture admission write rejected');
     return original(state);
   });
-  await assert.rejects(submit(f, { prompt: 'Reject this persisted admission', referenceImage: f.composition.layers[0].src }), /fixture admission write rejected/);
+  await assert.rejects(submit(f, { prompt: 'Reject this persisted admission', referenceImage: f.composition.layers[0].src }), error =>
+    error.code === 'GENERATION_PERSISTENCE_UNAVAILABLE' && !error.message.includes('fixture admission write rejected'));
   assert.equal(f.engine.store.state.jobs.length, 0);
   assert.deepEqual(await readdir(join(f.engine.store.root, 'image-inputs')), []);
   fault.mock.restore();
@@ -628,8 +629,11 @@ test('queued image work pins credentials and cannot submit under a replacement k
   });
   const running = await submit(f); await started.promise;
   const queued = await submit(f, { referenceImage: f.composition.layers[0].src });
-  const identity = queued.params.credentialId;
+  const privateJob = f.engine.store.state.jobs.find(job => job.id === queued.id);
+  const identity = privateJob?.generation?.binding?.credentialIdentity;
   assert.match(identity, /^[a-f0-9]{64}$/);
+  assert.equal(queued.params.credentialId, undefined);
+  assert.equal(queued.generation, undefined);
   assert.ok(!JSON.stringify(queued).includes('fixture-image-secret'));
   await f.engine.settingsUpdate({ imageApiKey: 'replacement-fixture-secret' });
   await f.engine.handle('job_cancel', { jobId: running.id });

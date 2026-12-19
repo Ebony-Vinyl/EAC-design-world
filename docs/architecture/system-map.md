@@ -31,6 +31,16 @@ flowchart TD
   Engine --> Speech[Cloud narration candidates and adoption]
   Speech --> Media
   Speech --> Fal
+  Engine --> Audio[Cloud music and sound-effect candidates]
+  Audio --> Media
+  Audio --> Fal
+  Engine --> Identity[Stable paid-generation request identity]
+  Identity --> Store
+  Engine --> Recovery[Original-job recovery and private receipts]
+  Recovery --> Store
+  Recovery --> Images
+  Recovery --> Videos
+  Recovery --> Speech
   Images --> GenerationHTTP[Generation URL and bounded response rules]
   Videos --> GenerationHTTP
   Engine --> Models[Provider presets and model directories]
@@ -127,6 +137,12 @@ flowchart TD
   reviewed profiles for generation; compatible services retain existing protocols.
   Native fal is below the image/video/speech adapters, never a second queue or persistence
   authority. Catalog membership is not proof of model permission or quota.
+- F24 request identity is owned by `src/generation-request.mjs` plus engine/Store
+  admission; F25 recovery is owned by `src/generation-recovery.mjs` and the existing
+  provider adapters. The shared UI and HTTP/native/MCP routes use the same engine
+  operations. Current coverage is image/video/speech; F20 audio is not covered by
+  these identity or recovery claims. The code is integrated, with final acceptance
+  still pending in [progress](progress.md).
 - Maintenance: HTTP/host adapters delegate to maintenance, feed, updater and reload
   lifecycles. Signed remote updates, trusted local packages and host cache reload
   remain different contracts; no generic transaction facade was added.

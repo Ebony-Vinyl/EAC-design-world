@@ -24,6 +24,11 @@ async function until(engine, id, predicate = terminal) {
   }
   assert.fail('Kokoro fixture did not reach the required state');
 }
+function voiceDirectory(f, job) {
+  assert.equal(job.voiceOutputDir, undefined, 'private staging directories are excluded from job views');
+  return f.engine.store.state.jobs.find(item => item.id === job.id).voiceOutputDir;
+}
+
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'eac-kokoro-'));
   const encoded = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=523:sample_rate=24000:duration=2', '-c:a', 'pcm_s16le', join(directory, 'fixture.wav')], { windowsHide: true });
@@ -58,6 +63,12 @@ async function fixture(t) {
       return json({ status: fault === 'poll' ? 'IN_PROGRESS' : 'COMPLETED' }, 202);
     }
     if (fault === 'result-error') return json({ error_type: 'failed', error: 'tts-fixture-secret' });
+    if (fault === 'batch') return json({ audios: [
+      { url: 'https://v3.fal.media/files/fixture/a.wav', timestamps: [{ text: 'provider-only', start: 0, end: 1 }] },
+      { url: 'https://v3.fal.media/files/fixture/b.wav', words: [
+        { word: 'Local audio', start: 0, end: 0.8 }, { word: 'fixture only', start: 1.1, end: 2 },
+      ] },
+    ] });
     return json({ audio: { url: fault === 'foreign-media' ? 'https://foreign.example/stolen.wav' : 'https://v3.fal.media/files/fixture/kokoro.wav' } });
   };
   const options = { dataDir: join(directory, 'data'), falGenerationOptions: { request, pollIntervalMs: 1 } };
@@ -77,6 +88,35 @@ async function fixture(t) {
     async reopen() { await app?.close(); app = null; await engine.close(); engine = await createEngine(options); },
     done() { passed = true; } };
 }
+
+test('speech batch restores a failed second download and keeps the selected transcript after restart', async t => {
+  const f = await fixture(t);
+  f.setFault('batch');
+  let downloads = 0;
+  f.setDownload(() => ++downloads === 2 ? new Response(null, { status: 503 }) : new Response(f.audio));
+  const failed = await until(f.engine, (await f.submit()).id);
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.recovery.canRetrySave, true, failed.error);
+  assert.equal(failed.result, undefined);
+  await f.reopen();
+  const saved = await f.engine.handle('job_recover', { jobId: failed.id, action: 'retry_save' });
+  const job = await until(f.engine, saved.id);
+  assert.equal(job.status, 'completed', job.error);
+  assert.equal(downloads, 3);
+  assert.equal(f.requests.filter(row => row.method === 'POST').length, 1);
+  const [first, second] = job.result.outputs;
+  assert.equal(first.path, job.result.path);
+  assert.equal(first.segments, undefined);
+  assert.equal(await f.engine.canServeFile(second.path), true);
+  assert.deepEqual(second.segments, [{ text: 'Local audio', start: 0, end: 0.8 }, { text: 'fixture only', start: 1.1, end: 2 }]);
+  assert.doesNotMatch(JSON.stringify(job), /provider-only|fal\.media/);
+  const args = { action: 'adopt', projectId: f.project.id, revision: f.project.revision, jobId: job.id };
+  await assert.rejects(f.engine.handle('voice_generations', { ...args, outputIndex: 2 }), /候选序号/);
+  const adopted = await f.engine.handle('voice_generations', { ...args, outputIndex: 1 });
+  assert.equal(adopted.voicePath, second.path);
+  assert.deepEqual(adopted.assets[0].transcript.segments, second.segments);
+  f.done();
+});
 
 test('Kokoro validates language-specific official voices and native speed before any paid submission', async t => {
   const f = await fixture(t);
@@ -156,8 +196,11 @@ test('Kokoro failures preserve project state, sanitize provider errors and never
     const job = await until(f.engine, (await f.submit()).id);
     assert.equal(job.status, 'failed', `${fault}: ${job.error}`);
     assert.ok(!job.error.includes('tts-fixture-secret'), `${fault}: ${job.error}`);
-    assert.ok(job.remote.id);
-    if (job.voiceOutputDir) assert.deepEqual(await readdir(job.voiceOutputDir), []);
+    if (fault === 'foreign-status') {
+      assert.equal(job.remote, undefined);
+      assert.equal(job.recovery?.canResume, false);
+    } else assert.ok(job.remote.id);
+    assert.deepEqual(await readdir(voiceDirectory(f, job)), []);
     assert.deepEqual(await f.engine.handle('project_get', { projectId: f.project.id }), f.project);
   }
   assert.equal(f.requests.filter(row => row.method === 'POST').length, 9);
@@ -174,7 +217,7 @@ test('Kokoro cancellation and close remove private staged downloads and cannot s
     } })));
     const queued = await f.submit(); await reached.promise;
     const running = await f.engine.handle('job_status', { jobId: queued.id });
-    const privateFile = join(running.voiceOutputDir, 'private.txt'); await writeFile(privateFile, 'private');
+    const privateFile = join(voiceDirectory(f, running), 'private.txt'); await writeFile(privateFile, 'private');
     assert.equal(await f.engine.canServeFile(privateFile), false);
     await f.engine.settingsUpdate({ outputRoot: f.engine.store.root });
     assert.equal(await f.engine.canServeFile(privateFile), false, 'broad output root does not expose the voice publication directory');
@@ -183,7 +226,7 @@ test('Kokoro cancellation and close remove private staged downloads and cannot s
     const job = close ? f.engine.store.state.jobs.find(j => j.id === queued.id) : await until(f.engine, queued.id);
     assert.equal(job.status, 'cancelled', job.error);
     assert.equal(job.remote.id, running.remote.id);
-    assert.deepEqual((await readdir(running.voiceOutputDir)).sort(), ['private.txt']);
+    assert.deepEqual((await readdir(voiceDirectory(f, running))).sort(), ['private.txt']);
     assert.equal(await f.engine.canServeFile(privateFile), false);
     assert.deepEqual(f.engine.store.project(f.project.id), f.project);
   }
@@ -210,7 +253,7 @@ test('Kokoro restart marks interrupted jobs failed, preserves provider ID and re
   const f = await fixture(t);
   const queued = await f.submit(); const job = await until(f.engine, queued.id);
   assert.equal(job.status, 'completed', job.error);
-  const ownDir = job.voiceOutputDir;
+  const ownDir = voiceDirectory(f, job);
   const privateFile = join(ownDir, 'keep-me.txt'); await writeFile(privateFile, 'retained');
   const liveJob = f.engine.store.state.jobs.find(j => j.id === job.id);
   liveJob.status = 'running'; delete liveJob.result; await f.engine.store.save();
@@ -284,14 +327,14 @@ test('Kokoro enforces streamed byte bounds and rejects actual video, stereo over
     f.setDownload(async () => new Response(invalid));
     const job = await until(f.engine, (await f.submit()).id);
     assert.equal(job.status, 'failed', file); assert.match(job.error, /可解码的 PCM WAV/);
-    assert.deepEqual(await readdir(job.voiceOutputDir), []);
+    assert.deepEqual(await readdir(voiceDirectory(f, job)), []);
   }
   f.setDownload(async () => new Response(new ReadableStream({ start(controller) {
     for (let i = 0; i < 65; i++) controller.enqueue(new Uint8Array(1024 * 1024));
     controller.close();
   } })));
   const oversized = await until(f.engine, (await f.submit()).id);
-  assert.equal(oversized.status, 'failed'); assert.match(oversized.error, /64 MB/); assert.deepEqual(await readdir(oversized.voiceOutputDir), []);
+  assert.equal(oversized.status, 'failed'); assert.match(oversized.error, /64 MB/); assert.deepEqual(await readdir(voiceDirectory(f, oversized)), []);
   assert.deepEqual(await f.engine.handle('project_get', { projectId: f.project.id }), f.project);
   f.done();
 });
@@ -374,7 +417,7 @@ test('Kokoro forced WAV demux rejects disguised playlists without reading nested
       f.setDownload(async () => new Response(disguised));
       const job = await until(f.engine, (await f.submit()).id);
       assert.equal(job.status, 'failed'); assert.match(job.error, /可解码的 PCM WAV/);
-      assert.deepEqual(await readdir(job.voiceOutputDir), []);
+      assert.deepEqual(await readdir(voiceDirectory(f, job)), []);
     }
     assert.equal(nestedReads, 0);
   } finally { await new Promise(resolve => server.close(resolve)); }

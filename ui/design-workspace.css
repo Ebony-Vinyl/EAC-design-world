@@ -1,6 +1,8 @@
 /* Design workspace + canvas. Ink / white / light-blue glass language.
    Sizes are tuned so the workspace reads naturally inside the 500-700px host pane. */
 
+.audio-generation audio{display:block;width:min(100%,640px);margin:8px 0}.audio-generation .form-row>label{flex:1 1 140px}.audio-generation .audio-choice{display:flex;flex-direction:row;align-items:center;align-self:center;gap:8px}.audio-generation .audio-choice input{width:16px;min-width:16px}
+
 .dw-surface-tabs{margin:8px 0 12px}.dw-editor-split.dw-surface-preview,.dw-editor-split.dw-surface-source{grid-template-columns:minmax(0,1fr)}.dw-surface-preview>.dw-code,.dw-surface-source>.dw-editor-preview{display:none}
 .dw-export-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 0}
 .dw-saved-template-action{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}.dw-saved-template-action p{font-size:10px;color:var(--muted);overflow-wrap:anywhere}.dw-project-card>footer{flex-wrap:wrap}.dw-template-card>.button{align-self:flex-start}
