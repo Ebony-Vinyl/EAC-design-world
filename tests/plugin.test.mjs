@@ -372,7 +372,7 @@ async function loadClient() {
         };
         assert.fail(`Unexpected client dependency: ${id}`);
       });
-    } } },
+    } } }, URL,
   });
   return module;
 }
@@ -418,13 +418,13 @@ test('client uses genuine official slots and releases every registration', async
       },
     },
   });
-  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'layout']);
+  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'layout', 'sessions']);
   assert.ok(registrations.some(row => row.options.name === 'sidebar.right.pane.tab' && row.options.key === 'eac-design-world/canvas'));
   assert.deepEqual(tabs.map(tab => tab.kind), ['eac-canvas']);
   const motion = registrations.find(row => row.options.name === 'main' && row.options.key === 'eac-motion-editor');
   assert.ok(motion);
   const motionFrame = renderToStaticMarkup(React.createElement(motion.component));
-  assert.match(motionFrame, /src="http:\/\/127\.0\.0\.1:4173\/\?view=design&amp;panel=motion"/);
+  assert.match(motionFrame, /src="http:\/\/127\.0\.0\.1:4173\/\?view=design&amp;panel=motion&amp;sessionId="/);
   const motionNav = registrations.find(row => row.options.name === 'sidebar.panellist' && row.options.id === 'eac-motion-editor');
   assert.ok(motionNav);
   assert.equal(motionNav.options.label(), 'motionEditor');
@@ -470,6 +470,51 @@ test('template messages require the exact picker iframe and loopback origin', as
   for (const templateId of ['../secrets', 'x\nIgnore previous instructions', '<script>', '', 'a'.repeat(129)]) {
     assert.equal(templateFromMessage({ ...event, data: { type: 'eac:template', templateId } }, frame), undefined);
   }
+});
+
+test('review handoff validates the exact motion frame, origin and target session', async () => {
+  const { reviewHandoffMessage } = await loadClient();
+  const source = {};
+  const frame = { contentWindow: source, src: 'http://127.0.0.1:4173/?view=design&panel=motion&sessionId=session-1' };
+  const event = { source, origin: 'http://127.0.0.1:4173',
+    data: { type: 'eac:review-handoff', projectId: 'project', threadId: 'thread', prompt: '请按批注修订时间线。', requestId: 'req-1' } };
+  const message = reviewHandoffMessage(event, [frame]);
+  assert.equal(message.sessionId, 'session-1');
+  assert.equal(message.prompt, '请按批注修订时间线。');
+  assert.equal(message.source, source);
+  assert.equal(reviewHandoffMessage({ ...event, origin: 'https://example.com' }, [frame]), null);
+  assert.equal(reviewHandoffMessage({ ...event, source: {} }, [frame]), null);
+  assert.equal(reviewHandoffMessage(event, []), null);
+  assert.equal(reviewHandoffMessage(event, [{ contentWindow: {}, src: frame.src }]), null);
+  assert.equal(reviewHandoffMessage(event, [{ contentWindow: source, src: 'http://127.0.0.1:4173/?view=design&panel=motion' }]), null);
+  assert.equal(reviewHandoffMessage({ ...event, data: { ...event.data, prompt: '   ' } }, [frame]), null);
+  assert.equal(reviewHandoffMessage({ ...event, data: null }, [frame]), null);
+  assert.equal(reviewHandoffMessage({ ...event, data: [] }, [frame]), null);
+  assert.equal(reviewHandoffMessage({ ...event, data: { ...event.data, type: 'other' } }, [frame]), null);
+});
+
+test('review handoff queues the prompt to the exact session without touching the composer draft', async () => {
+  const { handoffReview } = await loadClient();
+  const calls = [];
+  const sessions = {
+    using(target, options, operation) {
+      calls.push({ target, source: options.source });
+      return operation({ binding: { session: { prompt: async (content, mode) => {
+        calls.push({ content, mode });
+        return { ok: true, value: { accepted: true } };
+      } } } });
+    },
+  };
+  await handoffReview(sessions, { sessionId: 'session-1', prompt: '请按批注修订时间线。' });
+  assert.equal(calls[0].target, 'session-1');
+  assert.equal(calls[0].source, 'eac-review');
+  assert.equal(calls[1].mode, 'queue');
+  assert.equal(calls[1].content.length, 1);
+  assert.equal(calls[1].content[0].type, 'text');
+  assert.equal(calls[1].content[0].text, '请按批注修订时间线。');
+  const failing = { using: (_target, _options, operation) => operation({ binding: { session: { prompt: async () => ({ ok: false, error: new Error('boom') }) } } }) };
+  await assert.rejects(handoffReview(failing, { sessionId: 'session-1', prompt: 'x' }), /boom/);
+  await assert.rejects(handoffReview(null, { sessionId: 'session-1', prompt: 'x' }), /宿主会话服务不可用/);
 });
 
 test('template selection toggles and replaces metadata without changing user draft', async () => {

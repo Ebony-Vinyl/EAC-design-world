@@ -40,7 +40,7 @@ export function changeTimelineReview(record, project, args, actor) {
   if (args.action === 'request') {
     if (thread.status !== 'open') throw new Error('请先重新打开批注');
     thread.request = { revision: project.revision, signature: timelineSignature(project), at: new Date().toISOString() };
-    thread.messages.push(message('system', '已准备 Agent 请求；请将提示词交给已连接 EAC 工具的 Agent。'));
+    thread.messages.push(message('system', '已生成批注处理请求，等待交给 Agent。'));
   }
   if (args.action === 'propose') {
     if (thread.status !== 'open') throw new Error('批注已处理，请先重新打开');

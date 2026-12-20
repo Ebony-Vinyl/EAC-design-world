@@ -13,8 +13,8 @@ assets or dependencies were imported. The pinned documentation was checked on
 The pinned README explicitly labels the pictured collaboration as a planned
 concept. Its existing workflow delegates generation and iteration to an external MCP-connected
 agent. EAC follows that interaction using its own operations; the Review panel
-does not pretend to run an internal model or send messages to an unrelated chat.
-This delivery covers the pictured timeline collaboration loop. It does not promise
+does not run an internal model or send messages to an unrelated chat. This
+delivery covers the pictured timeline collaboration loop. It does not promise
 compatibility with every OpenMotion project format, provider, import bundle or
 studio scene.
 
@@ -23,7 +23,7 @@ studio scene.
 | Preview, change layers, cut/trim/split/speed and leave gaps | Existing shared TimelineEditor and TimelinePreview; native saved video projects |
 | Select a time interval and leave a comment | Shift-drag the ruler, enter exact bounds, or use the selected clip/playhead in Review; numbered timeline pins |
 | Review replies and processing state | Persisted user/agent conversation, open/resolved filters and reopen; fixed original time anchors with stale warnings |
-| Ask an agent to revise the interval | Copy request with project/thread/revision context into an EAC-connected agent; native `eac_timeline_review` / MCP `timeline_review` |
+| Ask an agent to revise the interval | One-click handoff of the project/thread/revision request to the original host session; native `eac_timeline_review` / MCP `timeline_review`; clipboard remains a fallback outside the host |
 | Review an agent's edit | Agent reply/proposal appears through polling; per-clip before/after details and playable cut preview; pending proposal leaves saved timeline/draft untouched |
 | Accept, reject or undo an edit | User-only Review actions; acceptance writes a new normal project revision and clip history, resolves the thread; undo reopens it; unrelated later edits block undo |
 | Video/image thumbnails | Decoded source frames; selection respects source in-point and playback speed |
@@ -60,7 +60,7 @@ not claim cross-process collaborative editing or universal fault recovery.
 
 | Route | Behavior |
 | --- | --- |
-| `GET /api/projects/:id/review` | Read review revision, threads, stale flags and copyable agent context |
+| `GET /api/projects/:id/review` | Read review revision, threads, stale flags and agent handoff context |
 | `POST /api/projects/:id/review` | User `comment`, `reply`, `status`, `request`, `reject`, `accept`, `revert` |
 | `GET /api/projects/:id/review/agent` | Same read model for native/remote/MCP |
 | `POST /api/projects/:id/review/agent` | Agent `reply` or `propose`; cannot forge user acceptance, resolution or undo |
@@ -94,6 +94,26 @@ invalid cuts and stale proposals fail without applying a timeline edit. The UI
 blocks applying a proposal over a local draft; replies can continue while that
 draft remains intact. Preview uses separate temporary props, not the draft state.
 
+## One-click agent handoff
+
+The Review dialog keeps its existing polling and persistence. “一键交给 Agent”
+first performs the normal user `request` action, then sends the returned
+`thread.prompt` through the host bridge instead of replacing it with manual
+clipboard work. The browser iframe posts `eac:review-handoff` with the project,
+thread, prompt and a request id. `plugin/client.js` accepts it only from the
+loopback EAC origin and only when `event.source` is the exact registered motion
+or canvas iframe. The target session is the session associated with that frame;
+it is never supplied by the iframe payload.
+
+The host calls the official
+`ctx.sessions.using(sessionId, { source: 'eac-review' }, …)` API and queues
+`binding.session.prompt([{ type: 'text', text: prompt }], 'queue')`. This keeps the
+user's composer draft untouched and lets an already-running turn finish before
+the request is processed. A host acknowledgement is correlated by request id.
+When the UI is standalone, the session is unavailable, or the host does not
+confirm the handoff, the request remains visible and the existing clipboard
+fallback is offered.
+
 ## Media generation and limits
 
 `src/media/timeline-media.mjs` uses the shared cancellable process runner and
@@ -115,7 +135,9 @@ captions and mix require the existing export/QA workflow.
 `tests/timeline-review.test.mjs` exercises independent review revisions, persistence
 across restart, actor restrictions, stale/colliding/out-of-source proposals, source
 preservation, actual image/waveform decoding, silent/image/audio media, mouse range
-selection, clipboard fallback context, draft isolation, preview, acceptance/undo,
-responsive layout and loaded source previews. Existing engine, timeline, transport,
-production and architecture tests remain in the regression run. Exact commands,
-results, retained failures and real DSH receipts are recorded in progress.md.
+selection, one-click handoff message/origin/source/session validation, queue-mode
+prompt delivery without composer-draft mutation, clipboard fallback context,
+draft isolation, preview, acceptance/undo, responsive layout and loaded source
+previews. Existing engine, timeline, transport, production and architecture tests
+remain in the regression run. Exact commands, results, retained failures and real
+DSH receipts are recorded in progress.md.

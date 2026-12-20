@@ -524,7 +524,7 @@ for (const outcome of ['success', 'failure', 'conflict']) {
       const snapshot = await draft();
       await page.keyboard.press('Enter');
       await received.promise;
-      const controls = await page.locator('.timeline-editing-area input, .timeline-editing-area select, .timeline-clip-editor button, .timeline-layer-controls button, .timeline-block')
+      const controls = await page.locator('.timeline-editing-area input, .timeline-editing-area select, .timeline-clip-editor button, .timeline-block')
         .evaluateAll(nodes => nodes.map(node => ({ label: node.getAttribute('aria-label') || node.className, disabled: node.matches(':disabled') })));
       assert.deepEqual(controls.filter(node => !node.disabled), [], 'all draft mutations must be disabled until the save settles');
       assert.equal(await save.isDisabled(), true);
@@ -569,10 +569,14 @@ for (const speed of [0.5, 1, 2]) {
       const values = async () => ({ start: Number(await start.inputValue()), duration: Number(await duration.inputValue()), sourceIn: Number(await sourceIn.inputValue()) });
       const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 0.025, `${label}: ${actual} vs ${expected}`);
       const drag = async (edge, delta) => {
+        const toastClose = page.getByRole('button', { name: '关闭提示', exact: true });
+        if (await toastClose.count()) await toastClose.first().click();
         await page.locator('.timeline-surface').scrollIntoViewIfNeeded();
+        const handleLocator = page.locator(`.timeline-handle-${edge}`).first();
+        await handleLocator.scrollIntoViewIfNeeded();
         const scale = Number(await page.locator('.timeline-ruler').getAttribute('data-duration'));
         const track = await page.locator('.timeline-track > div').first().boundingBox();
-        const handle = await page.locator(`.timeline-handle-${edge}`).first().boundingBox();
+        const handle = await handleLocator.boundingBox();
         const x = handle.x + handle.width / 2;
         const y = handle.y + handle.height / 2;
         await page.mouse.move(x, y);

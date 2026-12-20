@@ -305,7 +305,7 @@ test('plugin opens its motion editor from left navigation in the main workspace'
     assert.equal(direct.origin, app.url);
     assert.equal(direct.searchParams.get('view'), 'design');
     assert.equal(direct.searchParams.get('panel'), 'motion');
-    assert.equal(direct.searchParams.has('sessionId'), false, 'global workbench is not tied to a conversation');
+    assert.equal(direct.searchParams.get('sessionId'), 'qa-composer-session', 'the global workbench follows the current conversation for handoff');
     assert.equal(await page.locator('.qa-sidebar').count(), 0, 'motion navigation never opens the right pane');
     await page.frameLocator('.qa-main iframe').getByRole('button', { name: '新建动效项目', exact: true }).waitFor();
     await page.getByRole('button', { name: '返回对话', exact: true }).click();
@@ -321,7 +321,7 @@ test('plugin opens its motion editor from left navigation in the main workspace'
     assert.equal(url.origin, app.url);
     assert.equal(url.searchParams.get('view'), 'design');
     assert.equal(url.searchParams.get('panel'), 'motion');
-    assert.equal(url.searchParams.has('sessionId'), false);
+    assert.equal(url.searchParams.get('sessionId'), 'qa-composer-session');
     await page.frameLocator('.qa-main iframe').getByRole('button', { name: '新建动效项目', exact: true }).waitFor();
     assert.equal((await engine.handle('design_state')).projects.length, 0);
   } finally { await browser?.close(); await fixture.close(); await app.close(); await engine.close(); await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

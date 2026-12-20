@@ -1692,3 +1692,29 @@ not product regressions; no production source was changed in this pass:
   `连接中断或请求超时` message. The workspace preview test ignores only the known
   `Failed to fetch` raised by a sandboxed vendor demo whose fetch is blocked by
   `connect-src 'none'`; host-page errors still must be empty.
+
+## 2026-12-20 — Review one-click agent handoff
+
+The timeline Review “一键交给 Agent” action now continues the original host agent
+session. The UI still records the user `request`, then posts the generated scoped
+prompt to `plugin/client.js` over the loopback iframe bridge. The host accepts only
+the exact loopback origin and registered motion/canvas frame, derives the target
+session from that frame, and calls the official
+`ctx.sessions.using(...).binding.session.prompt(..., 'queue')`.
+`inputActions.setDraft()/submit()` were rejected because they would replace the
+user's composer draft; the queue path preserves it. A request-id acknowledgement
+returns to the dialog; standalone use, a missing session, or an unconfirmed host
+falls back to the existing visible clipboard copy.
+
+Tests for the Review UI, client handoff validation and prompt delivery, plus the
+timeline-review contract, ADR-022 and backlog A46 were updated. Focused runs passed:
+`node --test --test-name-pattern="timeline head trims" tests/export-ui.test.mjs`
+(3/3), `node --test --test-name-pattern="review handoff" tests/plugin.test.mjs`
+(2/2), `node --test --test-name-pattern="plugin opens its motion editor"
+tests/motion-editor-ui.test.mjs` (1/1), plus `npm run build` and
+`npm run check:architecture` (0 violations). The head-trim UI test now closes the
+success toast before measuring so it cannot intercept the handle; the handoff
+prompt assertion compares fields because the client module loads in a VM realm.
+The global motion workbench now carries the current conversation's sessionId so a
+one-click handoff can queue into it; a still-open panel reloads on session switch.
+Unsaved timeline drafts remain in `sessionStorage`.

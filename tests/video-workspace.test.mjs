@@ -262,7 +262,7 @@ test('timeline dragging changes layers and leaves adjustable gaps without changi
     const duration = page.getByRole('spinbutton', { name: '片段 2 保留时长 / 秒', exact: true });
     const block = () => page.locator('.timeline-block').filter({ has: page.getByRole('separator', { name: '裁剪片段 2 开头', exact: true }) });
     await block().waitFor();
-    const upperRow = page.locator('.timeline-track').filter({ hasText: '＋ 图层 2' });
+    const upperRow = page.locator('.timeline-track').filter({ hasText: '图层 2' });
     await page.locator('.timeline-surface').scrollIntoViewIfNeeded();
     let box = await block().boundingBox();
     const dropRow = await upperRow.boundingBox();
@@ -288,7 +288,7 @@ test('timeline dragging changes layers and leaves adjustable gaps without changi
     const upper = await block().boundingBox();
     const lower = await page.locator('.timeline-block').filter({ has: page.getByRole('separator', { name: '裁剪片段 1 开头', exact: true }) }).boundingBox();
     assert.ok(upper.y < lower.y, 'the visually higher row is the composited upper layer');
-    await page.getByRole('button', { name: '下移一轨', exact: true }).click();
+    await track.fill('0');
     assert.equal(Number(await track.inputValue()), 0);
     assert.equal(Number(await start.inputValue()), 1.5, 'moving to an occupied track respects its neighbour');
     await page.getByRole('button', { name: '撤销剪辑', exact: true }).click();

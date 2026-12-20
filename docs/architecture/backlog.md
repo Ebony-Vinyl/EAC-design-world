@@ -62,6 +62,8 @@ the old implementation has gone, checks pass, and the result is independently re
 
 | A45 | P1 / implemented; verification in progress.md | Ordered reference edits and first-frame video in the existing workbench | Shared private snapshot/decode/cleanup module; reviewed GPT edit and Wan I2V profiles, credential-bound admission/execution, capability-driven forms and explicit adoption. Whole-group budgets, canonical data aliases, all-job capacity and close drain remain one engine/Store queue; no live account/data-URI quality or stable retry/resume claim; ADR-031 |
 
+| A46 | P1 / implemented; verification in progress.md | Review handoff required copying a prompt instead of continuing the original agent session | Existing host session API queues the request to the exact motion/canvas frame session; origin/source/session validation, request-id acknowledgement and clipboard fallback; composer draft and review revisions stay intact; ADR-022 |
+
 ## Requires confirmation
 
 The proposed A22 human-selection-wins behavior needs a product decision because it

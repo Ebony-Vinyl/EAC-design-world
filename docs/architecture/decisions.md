@@ -239,8 +239,10 @@ transcripts remain in Git at `830003b`; this file keeps decisions and their limi
 ## ADR-022 — Timeline Review uses separate comment revisions and explicit user acceptance
 
 - Independently implement the pictured people/agent review loop from public product
-  behavior. Keep the connected agent external; copying scoped context is explicit,
-  with visible text when the browser refuses clipboard access.
+  behavior. Keep the connected agent external; the host's official session prompt
+  queue performs one-click handoff with scoped context and leaves the composer
+  draft untouched. Clipboard remains an explicit fallback when no host session
+  is available or the browser refuses clipboard access.
 - Store review records under the existing video Store with an independent review
   revision. Comments/replies cannot invalidate a local clip draft; anchor changes
   are flagged rather than silently rebased.
