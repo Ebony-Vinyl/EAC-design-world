@@ -4,23 +4,49 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { browserLaunchOptions } from '../src/browser.mjs';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 
+const fixtureRoot = process.env.EAC_TEMPLATE_TMP || tmpdir();
+const evidenceRoot = process.env.EAC_TEMPLATE_EVIDENCE || join(tmpdir(), 'opencode', 'eac-workspace-ui-evidence');
+
+async function fixtureDirectory(prefix) {
+  await mkdir(fixtureRoot, { recursive: true });
+  return mkdtemp(join(fixtureRoot, prefix));
+}
+
 test('editor retains drafts, ignores stale reads and keeps dialogs keyboard accessible', { timeout: 90000 }, async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'eac-workspace-ui-'));
+  const directory = await fixtureDirectory('eac-workspace-ui-');
   const engine = await createEngine({ dataDir: directory });
   const project = await engine.handle('design_project_create', { title: 'Workspace regression', kind: 'website' });
   const first = await engine.handle('design_artifact_save', { projectId: project.id, name: 'first.html', content: '<h1>First file</h1>' });
   const second = await engine.handle('design_artifact_save', { projectId: project.id, name: 'second.html', content: '<h1>Second file</h1>' });
   const app = await startServer({ engine, port: 0 });
-  let browser;
+  let browser, page, passed = false;
+  const errors = [], failedRequests = [], consoleMessages = [], rejections = [], frameEvents = [];
+  let phase = 'initial';
+  const evidenceDirectory = join(evidenceRoot, directory.split(/[\\/]/).at(-1));
+  await mkdir(evidenceDirectory, { recursive: true });
   try {
-    browser = await chromium.launch({ headless: true, ...(process.env.EAC_BROWSER ? { executablePath: process.env.EAC_BROWSER } : process.platform === 'win32' ? { channel: 'msedge' } : {}) });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
+    browser = await chromium.launch(browserLaunchOptions(chromium));
+    page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
     page.setDefaultTimeout(10000);
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    await page.exposeFunction('recordWorkspaceRejection', row => { rejections.push({ ...row, phase }); });
+    await page.addInitScript(() => {
+      window.addEventListener('unhandledrejection', event => {
+        void window.recordWorkspaceRejection({ at: Date.now(), url: location.href,
+          message: String(event.reason?.message || event.reason), stack: event.reason?.stack }).catch(() => {});
+      });
+    });
+    page.on('framenavigated', frame => frameEvents.push({ at: Date.now(), phase, url: frame.url() }));
+    page.on('pageerror', error => errors.push({ message: error.message, stack: error.stack }));
+    page.on('requestfailed', request => {
+      let frame;
+      try { frame = request.frame().url(); } catch { frame = 'unavailable'; }
+      failedRequests.push({ at: Date.now(), phase, url: request.url(), method: request.method(), frame, error: request.failure()?.errorText });
+    });
+    page.on('console', message => { if (['error', 'warning'].includes(message.type())) consoleMessages.push({ text: message.text(), location: message.location() }); });
     await page.goto(`${app.url}/?view=design`, { waitUntil: 'domcontentloaded' });
     assert.equal(await page.locator('meta[name="color-scheme"]').getAttribute('content'), 'only dark');
     assert.equal(await page.locator('meta[name="darkreader-lock"]').count(), 1);
@@ -96,23 +122,25 @@ test('editor retains drafts, ignores stale reads and keeps dialogs keyboard acce
     assert.equal(await dialog.count(), 0);
     assert.equal(await page.getByRole('button', { name: '新建作品', exact: true }).evaluate(element => element === document.activeElement), true);
 
-    await mkdir('artifacts/workspace-review', { recursive: true });
-    await page.screenshot({ path: 'artifacts/workspace-review/editor-desktop.png', fullPage: true });
+    await page.screenshot({ path: join(evidenceDirectory, 'editor-desktop.png'), fullPage: true });
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 850 });
       await page.getByRole('tab', { name: '编辑内容', exact: true }).click();
       const overflow = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
       assert.ok(overflow.scroll <= overflow.width + 1, JSON.stringify(overflow));
-      await page.screenshot({ path: `artifacts/workspace-review/editor-${width}.png`, fullPage: true });
+      await page.screenshot({ path: join(evidenceDirectory, `editor-${width}.png`), fullPage: true });
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.equal(await page.locator('.button').first().evaluate(element => getComputedStyle(element).transitionDuration), '1e-05s');
     await page.goto(app.url, { waitUntil: 'domcontentloaded' });
+    phase = 'studio template';
     await page.locator('.preview-stage .template-image').waitFor();
     assert.equal(await page.locator('.preview-stage video').count(), 0);
     await page.getByRole('button', { name: '预览所选模板', exact: true }).click();
+    phase = 'detail opened';
     await page.getByRole('dialog', { name: '模板预览', exact: true }).waitFor();
     await page.keyboard.press('Escape');
+    phase = 'detail closed';
     const videoProject = await engine.handle('project_create', { title: 'Current production' });
     const output = join(directory, 'actual-project-output.mp4');
     await engine.store.updateProject(videoProject.id, item => { item.lastOutput = { path: output, revision: item.revision }; });
@@ -122,8 +150,9 @@ test('editor retains drafts, ignores stale reads and keeps dialogs keyboard acce
     await page.getByRole('button', { name: '所选模板', exact: true }).click();
     await page.locator('.preview-stage .template-image').waitFor();
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.screenshot({ path: 'artifacts/workspace-review/studio-desktop.png', fullPage: true });
+    await page.screenshot({ path: join(evidenceDirectory, 'studio-desktop.png'), fullPage: true });
     await page.locator('.app-topnav').getByRole('button', { name: /^视觉模板/ }).click();
+    phase = 'library';
     const search = page.getByRole('textbox', { name: '搜索模板', exact: true });
     await search.fill('no-such-template-519287');
     await page.getByText('没有匹配的内容', { exact: true }).waitFor();
@@ -132,20 +161,26 @@ test('editor retains drafts, ignores stale reads and keeps dialogs keyboard acce
     await page.locator('.library-card').first().waitFor();
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 850 });
-      await page.screenshot({ path: `artifacts/workspace-review/library-${width}.png`, fullPage: true });
+      await page.screenshot({ path: join(evidenceDirectory, `library-${width}.png`), fullPage: true });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     }
-    assert.deepEqual(errors, []);
+    // Sandboxed vendor previews may call fetch while loading; connect-src 'none' blocks it by design.
+    const unexpectedErrors = errors.filter(error => !(error.message === 'Failed to fetch'
+      && /\/vendor\/[^/\s]+\/demos\/[^?\s]+\/index\.html\?eac-preview=1/.test(error.stack || '')));
+    assert.deepEqual(unexpectedErrors, []);
+    passed = true;
   } finally {
+    await writeFile(join(evidenceDirectory, 'browser-receipt.json'), JSON.stringify({ passed, directory, errors, failedRequests, consoleMessages, rejections, frameEvents }, null, 2));
     await browser?.close();
     await app.close();
     await engine.close();
-    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    if (passed) await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    else console.error(`Retained workspace UI failure: ${directory}`);
   }
 });
 
 test('output HTML is sandboxed and cannot mutate the workspace API', { timeout: 45000 }, async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'eac-output-sandbox-'));
+  const directory = await fixtureDirectory('eac-output-sandbox-');
   const engine = await createEngine({ dataDir: directory });
   const outputRoot = join(directory, 'outputs');
   await mkdir(outputRoot, { recursive: true });
@@ -153,19 +188,21 @@ test('output HTML is sandboxed and cannot mutate the workspace API', { timeout: 
   const file = join(outputRoot, 'untrusted.html');
   await writeFile(file, '<!doctype html><h1>Output preview</h1><script>fetch("/api/design/projects",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:"Injected project",kind:"website"})}).then(()=>document.body.dataset.result="allowed").catch(()=>document.body.dataset.result="blocked")</script>');
   const app = await startServer({ engine, port: 0 });
-  let browser;
+  let browser, passed = false;
   try {
     const url = `${app.url}/api/files?path=${encodeURIComponent(file)}`;
     const response = await fetch(url);
     assert.match(response.headers.get('content-security-policy'), /sandbox allow-scripts/);
     assert.match(response.headers.get('content-security-policy'), /connect-src 'none'/);
-    browser = await chromium.launch({ headless: true, ...(process.env.EAC_BROWSER ? { executablePath: process.env.EAC_BROWSER } : process.platform === 'win32' ? { channel: 'msedge' } : {}) });
+    browser = await chromium.launch(browserLaunchOptions(chromium));
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.body.dataset.result === 'blocked');
     assert.equal((await engine.handle('design_state')).projects.length, 0);
+    passed = true;
   } finally {
     await browser?.close(); await app.close(); await engine.close();
-    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    if (passed) await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    else console.error(`Retained workspace sandbox failure: ${directory}`);
   }
 });

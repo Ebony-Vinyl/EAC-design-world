@@ -40,6 +40,8 @@ test('search matches multiple words across actual shot metadata', () => {
   assert.equal(matchesTemplate(shot, ' LAUNCH  3d '), true);
   assert.equal(matchesTemplate(shot, '字卡 assembly'), true);
   assert.equal(matchesTemplate(shot, 'launch nonexistent'), false);
+  const branded = { ...shot, brand: 'Acme', format: 'vertical', aspect: '9:16', width: 1080, height: 1920, recommendedUse: '新品发布' };
+  assert.equal(matchesTemplate(branded, 'acme vertical 9:16 1080x1920 新品发布'), true);
 });
 
 test('shotlists reject malformed storage, deduplicate ids and export readable ids and timings', () => {

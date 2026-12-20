@@ -7,7 +7,21 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const ORIGIN = 'http://127.0.0.1:4173';
     const NS = 'eacDesignWorld';
+    const MOTION_PANEL = 'eac-motion-editor';
     const COMPOSER_ORIGIN = ORIGIN;
+    const motionSession = {
+      current: '',
+      listeners: new Set(),
+      set(value) {
+        if (this.current === value) return;
+        this.current = value;
+        for (const listener of this.listeners) listener();
+      },
+      subscribe(listener) {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+      },
+    };
     const syncComposerMode = async (sessionId, selection) => {
       if (!sessionId || !selection?.mode) return;
       const response = await fetch(`${COMPOSER_ORIGIN}/api/composer`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId, mode: selection.mode, kind: selection.kind || 'website', templateId: selection.templateId || '', designSystemId: selection.designSystemId || '' }) });
@@ -16,7 +30,7 @@ window.__ModuleLoader__.load({
     const templatePattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
     const en = {
       title: 'EAC design world', templates: 'Choose template', library: 'Video templates',
-      maintenance: 'Plugin maintenance', workspace: 'Creative workspace',
+      maintenance: 'Plugin maintenance', workspace: 'Creative workspace', motionEditor: 'Motion editor',
       selected: 'Selected template', selectionFailed: 'Could not sync the selection. Please reload the plugin.',
       addSelection: 'Try again', normal: 'Normal mode', edit: 'Editing mode', design: 'Design mode',
       soon: 'Coming soon', mode: 'Creation mode', close: 'Close template library',
@@ -31,7 +45,7 @@ window.__ModuleLoader__.load({
     };
     const zh = {
       title: 'EAC design world', templates: '选择模板', library: '视频模板',
-      maintenance: '插件维护', workspace: '创作工作台',
+      maintenance: '插件维护', workspace: '创作工作台', motionEditor: '动效编辑器',
       selected: '已选模板', selectionFailed: '选择未能同步，请重试或重新加载插件。',
       addSelection: '重新加入', normal: '正常模式', edit: '剪辑模式', design: 'Design 模式',
       soon: '即将推出', mode: '创作模式', close: '关闭模板库',
@@ -157,6 +171,28 @@ window.__ModuleLoader__.load({
         designSystemId: systemNote?.[1] || (typeof saved?.designSystemId === 'string' && templatePattern.test(saved.designSystemId) ? saved.designSystemId : ''),
         templateName: saved?.templateId === (designNote?.[1] || templateId) && typeof saved.templateName === 'string' ? saved.templateName.slice(0, 80) : '' };
     }
+    function reviewHandoffMessage(event, frames) {
+      if (!event || event.origin !== ORIGIN || !event.source || !event.data || typeof event.data !== 'object' || Array.isArray(event.data)) return null;
+      if (event.data.type !== 'eac:review-handoff') return null;
+      const frame = frames.find(item => item?.contentWindow && item.contentWindow === event.source);
+      if (!frame) return null;
+      const projectId = typeof event.data.projectId === 'string' ? event.data.projectId : '';
+      const threadId = typeof event.data.threadId === 'string' ? event.data.threadId : '';
+      const prompt = typeof event.data.prompt === 'string' ? event.data.prompt : '';
+      const requestId = typeof event.data.requestId === 'string' ? event.data.requestId : '';
+      let sessionId = '';
+      try { sessionId = new URL(frame.src).searchParams.get('sessionId') || ''; } catch {}
+      if (!sessionId || sessionId.length > 200 || !projectId || projectId.length > 200 || !threadId || threadId.length > 200
+        || !prompt.trim() || prompt.length > 16000 || !requestId || requestId.length > 128) return null;
+      return { projectId, threadId, prompt, requestId, sessionId, source: event.source };
+    }
+    async function handoffReview(sessions, message) {
+      if (!sessions || typeof sessions.using !== 'function') throw new Error('宿主会话服务不可用，请复制提示词后重试。');
+      await sessions.using(message.sessionId, { source: 'eac-review' }, async reference => {
+        const result = await reference.binding.session.prompt([{ type: 'text', text: message.prompt }], 'queue');
+        if (!result?.ok) throw result?.error || new Error('Agent 会话未接受请求，请稍后重试。');
+      });
+    }
     function PickerFrame({ frameRef, selected, designSystemId = '', mode = 'edit', kind = 'website', inline = false, height = 256, t }) {
       const [ready, setReady] = React.useState(false);
       const [timedOut, setTimedOut] = React.useState(false);
@@ -243,6 +279,19 @@ window.__ModuleLoader__.load({
           window.removeEventListener('message', receive);
         };
       });
+      ctx.effect(() => {
+        if (typeof document === 'undefined' || typeof window === 'undefined') return () => {};
+        const receive = async event => {
+          const frames = [...document.querySelectorAll('iframe[data-eac-frame="motion"], iframe[data-eac-frame="canvas"]')];
+          const message = reviewHandoffMessage(event, frames);
+          if (!message) return;
+          const reply = data => { try { message.source.postMessage({ type: 'eac:review-handoff-result', requestId: message.requestId, ...data }, ORIGIN); } catch {} };
+          try { await handoffReview(ctx.sessions, message); reply({ ok: true }); }
+          catch (error) { reply({ ok: false, message: error?.message || '未能交给 Agent，请稍后重试。' }); }
+        };
+        window.addEventListener('message', receive);
+        return () => window.removeEventListener('message', receive);
+      });
       function Settings() {
         return h('div', null,
           h('iframe', { title: t('title'), src: `${ORIGIN}/?view=maintenance`, 'data-eac-frame': 'settings',
@@ -272,7 +321,7 @@ window.__ModuleLoader__.load({
             onPointerDown: resize, onKeyDown: resize, onPointerMove: event => {
               if (event.currentTarget.hasPointerCapture(event.pointerId)) setWidth(Math.max(340, Math.min(window.innerWidth - 24, window.innerWidth - event.clientX)));
             }, onPointerUp: event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } }),
-          h('iframe', { title: t('canvas'), 'data-eac-frame': 'canvas', src: `${ORIGIN}/?view=canvas&sessionId=${encodeURIComponent(sessionId || '')}&mode=${mode}` })), document.body);
+          h('iframe', { title: mode === 'motion' ? t('motionEditor') : t('canvas'), 'data-eac-frame': 'canvas', src: `${ORIGIN}/?view=${mode === 'motion' ? 'design&panel=motion' : 'canvas'}&sessionId=${encodeURIComponent(sessionId || '')}&mode=${mode}` })), document.body);
       }
       function NativeCanvas({ useTabInfo, sessionId }) {
         const { tab } = useTabInfo();
@@ -292,6 +341,23 @@ window.__ModuleLoader__.load({
       ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
         name: 'sidebar.right.pane.tab', key: 'eac-design-world/canvas', inject: sessionId => ({ sessionId }),
       }, NativeCanvas)));
+      ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+        name: 'main', key: MOTION_PANEL,
+      }, MotionPanel)));
+      ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+        name: 'sidebar.panellist', id: MOTION_PANEL, order: 20, label: () => t('motionEditor'),
+      }, ({ size }) => React.cloneElement(icon('design'), { width: size, height: size }))));
+      function MotionPanel() {
+        const [sessionId, setSessionId] = React.useState(motionSession.current);
+        React.useEffect(() => {
+          const update = () => setSessionId(motionSession.current);
+          update();
+          return motionSession.subscribe(update);
+        }, []);
+        return h('iframe', { title: t('motionEditor'), 'data-eac-frame': 'motion',
+          src: `${ORIGIN}/?view=design&panel=motion&sessionId=${encodeURIComponent(sessionId)}`,
+          style: { display: 'block', width: '100%', height: '100%', border: 0, minHeight: 0 } });
+      }
       function ComposerControls({ useInput, inputActions, sessionId }) {
         const draft = useInput(value => value?.draft || '');
         const [selection, setSelection] = React.useState(() => readSelection(sessionId, draft));
@@ -308,6 +374,7 @@ window.__ModuleLoader__.load({
         const controls = React.useRef(null);
         const input = React.useRef({ draft, inputActions });
         input.current = { draft, inputActions };
+        React.useEffect(() => { motionSession.set(sessionId || ''); }, [sessionId]);
         const [selectionSeat, setSelectionSeat] = React.useState(null);
         const [syncing, setSyncing] = React.useState(false);
         const syncQueue = React.useRef(Promise.resolve());
@@ -347,6 +414,12 @@ window.__ModuleLoader__.load({
             catch { /* A hero session can exist before the host mounts its sidebar store. */ }
           }
           setCanvasOpen(value => !value);
+        };
+        const openMotion = () => {
+          motionSession.set(sessionId || '');
+          try { ctx.layout.selectPanel(MOTION_PANEL); return; }
+          catch { /* Keep an owned frame when the host main panel is not mounted. */ }
+          setCanvasOpen('motion');
         };
         const actions = React.useRef(null);
         actions.current = { stage, openPicker };
@@ -466,7 +539,8 @@ window.__ModuleLoader__.load({
                 title: selection.templateId ? `${t('selected')}: ${selection.templateName || selection.templateId}` : t('templates'),
                 onClick: openPicker }, icon('templates'), h('span', null, selection.templateName || t('templates'))),
               h('button', { type: 'button', className: 'eac-composer-button', title: t('canvas'), 'aria-label': t('canvas'),
-                onClick: openCanvas }, icon('canvas'))) : null,
+                onClick: openCanvas }, icon('canvas')),
+              selection.mode === 'design' && selection.kind === 'motion' ? h('button', { type: 'button', className: 'eac-composer-button', title: t('motionEditor'), 'aria-label': t('motionEditor'), onClick: openMotion }, icon('edit'), h('span', null, t('motionEditor'))) : null) : null,
             !pickerOpen ? error : null),
           selectionSeat ? createPortal(h('div', { className: 'eac-selection-rail' },
             selection.mode !== 'normal' && selection.templateId ? h(SelectionChip, { id: selection.templateId, name: selection.templateName, label: t('selected'),
@@ -482,7 +556,7 @@ window.__ModuleLoader__.load({
             pickerOpen ? h(PickerFrame, { key: selection.mode, frameRef: frame, selected: selection.templateId, designSystemId: selection.designSystemId, mode: selection.mode, kind: selection.kind, t }) : null,
             h('footer', { className: 'eac-modal-footer' }, error || h('span', null, t('draftOnly')),
               selection.templateId ? h('span', { role: 'status' }, `${t('selected')}: ${selection.templateName || selection.templateId}`) : null)),
-          canvasOpen ? h(CanvasPanel, { sessionId, mode: selection.mode, onClose: () => setCanvasOpen(false) }) : null,
+          canvasOpen ? h(CanvasPanel, { sessionId, mode: canvasOpen === 'motion' ? 'motion' : selection.mode, onClose: () => setCanvasOpen(false) }) : null,
           introSeat ? createPortal(h('section', { className: 'eac-intro', 'aria-label': libraryTitle },
             h('button', { type: 'button', className: 'eac-composer-button eac-intro-dismiss', 'aria-label': t('dismiss'),
               onClick: () => setDismissed(true) }, icon('close')),
@@ -497,6 +571,6 @@ window.__ModuleLoader__.load({
       }, ComposerControls)));
     }
     return { name: 'eac-design-world', templateFromMessage, removeLegacySelection, toggledSelection, recommendationVisible, readSelection,
-      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'], apply };
+      reviewHandoffMessage, handoffReview, inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'layout', 'sessions'], apply };
   },
 });

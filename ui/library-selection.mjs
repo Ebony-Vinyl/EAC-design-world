@@ -38,7 +38,9 @@ export function previewImage(item) {
 
 export function matchesTemplate(item, query) {
   const text = [item.name, item.id, item.source, item.description, item.category, item.recipe,
-    item.summary, item.use, item.energy, ...(Array.isArray(item.tags) ? item.tags : [])].join(' ').toLocaleLowerCase();
+    item.summary, item.use, item.recommendedUse, item.brand, item.format, item.aspect,
+    item.width && item.height ? `${item.width}x${item.height}` : '', item.energy,
+    ...(Array.isArray(item.tags) ? item.tags : [])].join(' ').toLocaleLowerCase();
   return String(query || '').trim().toLocaleLowerCase().split(/\s+/).every(word => text.includes(word));
 }
 

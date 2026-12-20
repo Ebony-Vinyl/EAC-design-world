@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 
-const SECRETS = { pexelsApiKey: 'pexels-secret-value', pixabayApiKey: 'pixabay-secret-value', jamendoClientId: 'jamendo-secret-value' };
+const SECRETS = { pexelsApiKey: 'pexels-secret-value', pixabayApiKey: 'pixabay-secret-value', jamendoClientId: 'jamendo-secret-value', imageApiKey: 'image-secret-value', videoApiKey: 'video-secret-value' };
 const RAW = Object.keys(SECRETS);
-const FLAGS = ['pexelsApiKeyConfigured', 'pixabayApiKeyConfigured', 'jamendoClientIdConfigured'];
+const FLAGS = ['pexelsApiKeyConfigured', 'pixabayApiKeyConfigured', 'jamendoClientIdConfigured', 'imageApiKeyConfigured', 'videoApiKeyConfigured'];
 
 async function setup(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'eac-review-'));

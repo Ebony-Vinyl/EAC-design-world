@@ -1,0 +1,36 @@
+.video-workspace .video-creation-dialog { width: 680px; }
+.video-creation-flow { padding: 18px; }
+.video-creation-flow, .video-creation-flow fieldset, .video-composition-timeline fieldset {
+  display: grid; gap: 12px; min-width: 0;
+}
+.video-creation-flow fieldset, .video-composition-timeline fieldset { border: 0; margin: 0; padding: 0; }
+.video-creation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 10px; align-items: end; }
+.video-creation-flow label, .video-composition-timeline label { display: grid; gap: 6px; min-width: 0; }
+.video-creation-flow :is(input, select, textarea), .video-composition-timeline :is(input, select) { min-width: 0; width: 100%; }
+.video-creation-flow textarea { resize: vertical; }
+.video-creation-flow video { width: 100%; max-height: 260px; background: black; }
+.video-creation-actions { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+.video-creation-actions > label { flex: 1 1 150px; }
+.video-creation-actions a { text-decoration: none; }
+.video-reference-fallback, .video-composition-timeline { padding: 12px; border: 1px solid var(--line-2); border-radius: var(--r-md); }
+.video-reference-fallback { overflow-wrap: anywhere; background: var(--blue-soft); }
+.video-composition-timeline { margin: 12px 0; }
+.video-composition-timeline summary, .video-project-brief summary { cursor: pointer; font-weight: 600; }
+.video-composition-timeline fieldset { margin-top: 12px; }
+.video-clip-inset { display: grid; gap: 10px; border: 1px solid var(--line-2); border-radius: var(--r-md); min-width: 0; }
+.video-clip-inset label { display: grid; min-width: 0; }
+.video-clip-inset input, .video-clip-inset select { min-width: 0; width: 100%; }
+.video-composition-timeline .video-include-sound { display: flex; align-items: center; }
+.video-composition-timeline .video-include-sound input { width: auto; }
+.video-composition-timeline p, .video-creation-flow .muted { margin: 0; line-height: 1.5; }
+.video-project-brief { min-width: 0; }
+.video-project-brief p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.timeline-compare-selector { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.timeline-compare-selector select { min-width: 0; max-width: min(60%, 320px); }
+.timeline-compare-frames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.timeline-history { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.timeline-history-body { display: grid; gap: 12px; padding: 16px 20px; overflow-wrap: anywhere; }
+.timeline-history-body p { margin: 0; line-height: 1.6; }
+.timeline-history-body label { display: grid; gap: 6px; min-width: 0; }
+.timeline-history-body select { min-width: 0; width: 100%; }
+.timeline-history-body ol { margin: 0; max-height: 180px; overflow: auto; padding-left: 20px; font-size: 12px; line-height: 1.7; }

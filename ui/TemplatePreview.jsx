@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, CircleAlert, ExternalLink, Image, LoaderCircle, Pause, Play, RotateCcw } from 'lucide-react';
 import Dialog from './Dialog';
-import { fileUrl } from './api';
-import { sourceLabel } from './templates';
+import { api, fileUrl } from './api';
+import { resolveTemplates, sourceLabel } from './templates';
+import { TemplateCopyForm, TemplateInformation, TemplatePackageExport } from './TemplatePackage';
 import { previewUrl } from '../src/template-preview-bridge.mjs';
 import './template-preview.css';
 
@@ -181,32 +182,65 @@ const externalUrl = value => {
   try { const url = new URL(value); return /^https?:$/.test(url.protocol) ? url.href : ''; } catch { return ''; }
 };
 
-export function TemplateDetail({ template, onClose, onSelect, selectedId }) {
+export function TemplateDetail({ template, artifactId, revision, onClose, onSelect, selectedId, sessionId = '', onCreated, onOpen, startCopy = false }) {
+  const [detail, setDetail] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [copyOpen, setCopyOpen] = useState(startCopy);
+  const [actionBusy, setActionBusy] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setLoading(true); setError(''); setDetail(null);
+    const read = async () => {
+      try {
+        if (artifactId && (!Number.isInteger(revision) || revision < 1)) throw new Error('请选择有效的已保存修订版本。');
+        const result = await api('/tools/template_detail', { method: 'POST', body: artifactId ? { artifactId, revision } : { templateId: template.id }, signal: controller.signal });
+        if (active) setDetail(result);
+      } catch (failure) { if (active) setError(failure.message); }
+      finally { if (active) setLoading(false); }
+    };
+    read();
+    return () => { active = false; controller.abort(); };
+  }, [template.id, artifactId, revision, attempt]);
+  const normalized = detail?.template ? resolveTemplates([detail.template])[0] : null;
+  const item = normalized ? { ...template, ...normalized, entry: normalized.entry || template.entry, preview: normalized.preview || template.preview, thumbnail: normalized.thumbnail || template.thumbnail } : template;
   const selected = selectedId === template.id;
-  const recommended = template.recommended || {};
+  const recommended = item.recommended || {};
   const metadata = [
-    ['分类', template.category],
-    ['时长', positive(template.duration, 0) ? `${positive(template.duration, 0)} 秒` : ''],
-    ['推荐用途', template.recommendedUse || recommended.use || template.use],
-    ['节奏', template.energy || recommended.energy],
-    ['推荐配方', template.recommendedRecipe || recommended.recipe || template.recipe],
+    ['分类', item.category],
+    ['时长', positive(item.duration, 0) ? `${positive(item.duration, 0)} 秒` : ''],
+    ['推荐用途', item.recommendedUse || recommended.use || item.use],
+    ['节奏', item.energy || recommended.energy],
+    ['推荐配方', item.recommendedRecipe || recommended.recipe || item.recipe],
   ].map(([label, value]) => [label, textValue(value)]).filter(([, value]) => value);
-  const original = externalUrl(template.sourceUrl) || externalUrl(template.homepage);
-  return <Dialog title="模板预览" className="template-dialog tp-detail" onClose={onClose}>
+  const original = externalUrl(item.sourceUrl) || externalUrl(item.homepage);
+  return <Dialog title={artifactId ? '复用 / 分享已保存版本' : '模板预览'} className="template-dialog tp-detail" onClose={() => { if (!actionBusy) onClose(); }}>
     <div className="tp-detail-content">
-      <TemplatePreview template={template} />
+      {!artifactId && <TemplatePreview template={item} />}
       <div className="tp-detail-body">
-        <span className="eyebrow">{sourceLabel(template.source)}</span>
-        <h2>{template.name}</h2>
-        {template.description && <p>{template.description}</p>}
+        <span className="eyebrow">{artifactId ? '已保存的固定版本' : sourceLabel(item.source)}</span>
+        <h2>{item.name}</h2>
+        {artifactId && <p className="tp-fixed-revision">成品 ID：{artifactId} · 修订 v{revision}。复用与下载仅使用此版本，未保存草稿保留在编辑器。</p>}
+        {item.description && <p>{item.description}</p>}
         {metadata.length > 0 && <dl className="tp-metadata">{metadata.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
-        {(template.license || template.author) && <p className="tp-credit">{[template.license, textValue(template.author)].filter(Boolean).join(' · ')}</p>}
-        {template.renderable === false && <p className="tp-requirements">参考模板 · 可预览和导入素材</p>}
+        {(item.license || item.author) && <p className="tp-credit">{[typeof item.license === 'string' ? item.license : item.license?.name, textValue(item.author)].filter(Boolean).join(' · ')}</p>}
+        {item.renderable === false && <p className="tp-requirements">参考模板 · 可预览和导入素材</p>}
         {original && <a className="tp-original" href={original} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />查看原始来源</a>}
+        {loading && <p className="tp-detail-loading" role="status"><LoaderCircle size={15} className="spin" />正在读取详情…</p>}
+        {error && <div className="tp-action-error" role="alert"><CircleAlert size={15} /><span>{error}</span><button type="button" className="button secondary" onClick={() => setAttempt(value => value + 1)}>重试详情</button></div>}
+        {detail && <>
+          <TemplateInformation detail={detail} />
+          {!copyOpen && <button type="button" className="button primary" onClick={() => setCopyOpen(true)}>创建独立副本</button>}
+          {copyOpen && <TemplateCopyForm key={attempt} detail={detail} sessionId={sessionId || new URLSearchParams(location.search).get('sessionId') || ''} onCreated={onCreated} onOpen={onOpen} onBusy={setActionBusy} disabled={actionBusy} />}
+          <TemplatePackageExport detail={detail} onBusy={setActionBusy} disabled={actionBusy} />
+        </>}
       </div>
     </div>
-    <footer className="dialog-footer tp-detail-footer"><span>{template.subtitle || template.id}</span>
-      <button type="button" className="button primary" aria-pressed={selected} onClick={() => onSelect(template)}><Check size={15} />{selected ? '取消选择' : '使用此模板'}</button>
+    {onSelect && <footer className="dialog-footer tp-detail-footer"><span>{template.subtitle || template.id}</span>
+      <button type="button" className="button primary" disabled={actionBusy} aria-pressed={selected} onClick={() => onSelect(template)}><Check size={15} />{selected ? '取消选择' : '使用此模板'}</button>
     </footer>
+    }
   </Dialog>;
 }

@@ -113,13 +113,14 @@ async function bootstrapRuntime({ root, python, assets, preset, signal, phase })
 }
 
 export function createAudioTemplates({ dataDir = localDataDirectory(), fetchImpl = fetch, preset = MAMBO_PRESET,
-  bootstrap = bootstrapRuntime, resolvePython = python312, configPath = process.env.EAC_GPT_SOVITS_CONFIG || join(dataDir, 'voice/gpt-sovits.json') } = {}) {
+  bootstrap = bootstrapRuntime, resolvePython = python312, readConfiguration = localVoiceConfiguration,
+  configPath = process.env.EAC_GPT_SOVITS_CONFIG || join(dataDir, 'voice/gpt-sovits.json') } = {}) {
   configPath = resolve(configPath);
   const voiceDir = join(dataDir, 'voice'), root = join(voiceDir, 'mambo'), cache = join(voiceDir, 'downloads/mambo-v1');
   let operation = null, controller, task, closed = false;
   const previews = new Map(), previewTasks = new Map();
   const totalBytes = preset.assets.reduce((sum, asset) => sum + asset.bytes, 0);
-  const configured = async () => localVoiceConfiguration({ configPath }).catch(() => null);
+  const configured = async () => readConfiguration({ configPath }).catch(() => null);
   const validId = id => { if (!['default', 'mambo-zh'].includes(id)) throw new Error('音频模板不存在'); };
   async function samplePath(id) {
     validId(id);
@@ -136,6 +137,9 @@ export function createAudioTemplates({ dataDir = localDataDirectory(), fetchImpl
     return null;
   }
   async function catalog(selectedVoice) {
+    // Configuration reads yield to installation. Capture the operation first so an
+    // unavailable pre-publication read cannot be paired with a later completed status.
+    const installation = operation ? { ...operation } : null;
     const config = await configured();
     const templates = [];
     for (const id of ['default', 'mambo-zh']) {
@@ -147,7 +151,7 @@ export function createAudioTemplates({ dataDir = localDataDirectory(), fetchImpl
         sampleUrl: path ? `/api/audio-templates/${id}/sample?v=${(await stat(path)).mtimeMs}` : null,
         preview: previews.get(id) || null });
     }
-    return { templates, installation: operation ? { ...operation } : null };
+    return { templates, installation };
   }
   async function install() {
     if (closed) throw new Error('工作台已关闭');

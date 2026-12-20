@@ -37,11 +37,23 @@ test('canvas, standalone design and workspace own their API requests', { timeout
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.clock.install();
-        await page.addInitScript(() => {
+        await page.addInitScript(gateInitialState => {
           const request = window.fetch.bind(window);
           window.__apiRequests = [];
-          window.fetch = (...args) => { window.__apiRequests.push(String(args[0])); return request(...args); };
-        });
+          let release, gated = false;
+          const gate = new Promise(resolve => { release = resolve; });
+          window.__releaseInitialState = release;
+          window.fetch = async (...args) => {
+            window.__apiRequests.push(String(args[0]));
+            const response = await request(...args);
+            if (gateInitialState && !gated && /\/api\/state(?:\?|$)/.test(String(args[0]))) {
+              gated = true;
+              const text = response.text.bind(response);
+              response.text = async () => { window.__stateConsumerPaused = true; await gate; return text(); };
+            }
+            return response;
+          };
+        }, view === 'studio');
         await page.route('**/api/**', route => {
           const url = new URL(route.request().url());
           const templates = [{ id: 'fixture', name: 'Fixture', kind: 'motion' }];
@@ -52,6 +64,17 @@ test('canvas, standalone design and workspace own their API requests', { timeout
         });
         await page.goto(`${app.url}/?view=${view}`, { waitUntil: 'networkidle' });
         await page.bringToFront();
+        if (view === 'studio') {
+          // Network-idle does not mean response.text()/React state has settled. While
+          // that first read is pending, the real workspace correctly suppresses polls.
+          await page.waitForFunction(() => window.__stateConsumerPaused);
+          await page.clock.fastForward(6000);
+          assert.equal(await page.evaluate(() => window.__apiRequests.filter(path => /\/api\/state(?:\?|$)/.test(path)).length), 1,
+            'workspace does not overlap an unsettled initial state read');
+          await page.evaluate(() => window.__releaseInitialState());
+          await page.locator('.app-topnav .availability.available').waitFor();
+          await page.waitForFunction(() => document.querySelector('.app-topnav .nav-count')?.textContent === '1');
+        }
         await page.clock.fastForward(6000);
         const requests = (await page.evaluate(() => window.__apiRequests)).map(path => new URL(path, app.url));
         const state = requests.filter(url => url.pathname === '/api/state');

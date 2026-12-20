@@ -1,13 +1,17 @@
 import { browserLaunchOptions } from './browser.mjs';
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
-import { mkdir, mkdtemp, stat, writeFile, rm, realpath, rename } from 'node:fs/promises';
+import { mkdir, mkdtemp, stat, readFile, writeFile, rm, realpath, rename } from 'node:fs/promises';
 import { resolve, join, dirname, relative, isAbsolute, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { ROOT } from './paths.mjs';
 import { resolveTemplate } from './catalog.mjs';
-import { qualityCheck, runMediaProcess } from './media/index.mjs';
+import { qualityCheck, runMediaProcess, outputAliasesInput } from './media/index.mjs';
 import { chromium } from 'playwright';
+import { validateMotionComposition, motionFromHtml } from './motion-composition.mjs';
+import { DesignStore } from './design-store.mjs';
+import { validatePackagePath, packageLimits } from './template-package.mjs';
+import { previewCsp } from './preview-policy.mjs';
 
 const within = (root, file) => { const rel = relative(root, file); return !rel.startsWith('..') && !isAbsolute(rel); };
 const motionAssetRoots = ['vendor/onetake/lib', 'vendor/motion-web', 'vendor/eac-motion'];
@@ -33,52 +37,151 @@ async function assetServer(root, entry) {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   return server;
 }
-export async function renderTemplate({ templateId, htmlPath, outputPath, duration, fps, scale = 1, audioPath, signal, onProgress }) {
+
+const urlPath = path => path.split('/').map(encodeURIComponent).join('/');
+
+async function fixedDesignSource({ store, id, revision }, width, height, signal) {
+  if (!(store instanceof DesignStore)) throw new Error('designSource.store 必须是内部 DesignStore 实例');
+  if (typeof id !== 'string' || !id || !Number.isInteger(revision) || revision < 1) throw new Error('源码视频渲染必须指定 artifactId 和固定 revision');
+  if (![width, height].every(value => Number.isInteger(value) && value >= 16 && value <= 4096)) throw new Error('width 和 height 必须明确指定为 16 至 4096 的整数');
+  const saved = await store.readContent(id, revision);
+  if (saved.kind !== 'html') throw new Error('源码视频渲染仅支持 HTML 修订，不支持 Markdown 或 SVG');
+  let native = false;
+  try { motionFromHtml(saved.content, { canonical: true }); native = true; } catch {}
+  if (native) throw new Error('原生动效请使用 render-motion');
+  const source = store.fileFor(id, revision).path;
+  const scope = `/design-preview/${encodeURIComponent(id)}/${revision}/`;
+  const entry = validatePackagePath(saved.resourceContext?.entry || 'index.html');
+  const entryUrl = scope + urlPath(entry);
+  const files = new Map([[entryUrl, { bytes: Buffer.from(saved.content, 'utf8'), mime: 'text/html; charset=utf-8' }]]);
+  const paths = [source];
+  const resources = saved.resourceContext?.files || [];
+  if (!Array.isArray(resources) || resources.length > packageLimits.files) throw new Error('源码资源数量无效');
+  let total = 0;
+  // Snapshot every published resource through the store's path/hash checks before
+  // browser launch. The server serves these exact bytes, never a directory tree.
+  for (const resource of resources) {
+    signal?.throwIfAborted();
+    const path = validatePackagePath(resource.path);
+    const key = scope + urlPath(path);
+    if (files.has(key)) throw new Error('源码资源路径重复');
+    const file = await store.resourceFile(id, revision, path);
+    paths.push(file.path);
+    const bytes = await readFile(file.path);
+    total += bytes.length;
+    if (total > packageLimits.totalBytes || bytes.length !== resource.bytes
+      || createHash('sha256').update(bytes).digest('hex') !== resource.sha256) throw new Error(`源码资源校验失败：${path}`);
+    files.set(key, { bytes, mime: file.mime });
+  }
+  signal?.throwIfAborted();
+  return { id, revision, source, scope, entryUrl, files, paths };
+}
+
+async function designAssetServer(design) {
+  const server = http.createServer((req, res) => {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const url = new URL(req.url, origin);
+    const file = url.origin === origin && design.files.get(url.pathname);
+    if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405); res.end(); return; }
+    if (!file) { res.writeHead(404); res.end(); return; }
+    const headers = { 'content-type': file.mime, 'content-length': file.bytes.length,
+      'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'access-control-allow-origin': '*',
+      // A listed resource can become a document through navigation or a frame.
+      // Every response must retain the scope and sandbox, not only the entry.
+      'content-security-policy': previewCsp(file.mime.startsWith('image/svg+xml') ? 'svg' : 'html', origin, "'none'", { resourceBase: design.scope }) };
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : file.bytes);
+  });
+  await new Promise((done, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', done); });
+  return server;
+}
+
+export async function renderTemplate({ templateId, htmlPath, outputPath, duration, fps, width, height, scale = 1, audioPath, signal, onProgress, nativeComposition, designSource }) {
   signal?.throwIfAborted();
   outputPath = resolve(outputPath);
   if (extname(outputPath).toLowerCase() !== '.mp4') throw new Error('模板输出必须是 MP4 文件');
-  const template = await resolveTemplate(templateId);
+  if (designSource !== undefined && (templateId !== undefined || htmlPath !== undefined || nativeComposition !== undefined)) throw new Error('designSource 不能与 templateId、htmlPath 或 nativeComposition 混用');
+  const design = designSource === undefined ? null : await fixedDesignSource(designSource, width, height, signal);
+  if (design && await outputAliasesInput(outputPath, design.paths)) throw new Error('源码视频输出不能替换源文件或资源');
+  signal?.throwIfAborted();
+  const native = nativeComposition === undefined ? null : validateMotionComposition(nativeComposition);
+  const template = design ? { source: 'design', width, height } : native ? { id: 'eac-motion', source: 'eac', width: native.width, height: native.height, duration: native.duration } : await resolveTemplate(templateId);
+  if (native && !htmlPath) throw new Error('原生动效渲染需要已保存的 HTML');
   if (template.previewMode === 'interactive' && htmlPath && resolve(ROOT, htmlPath) === resolve(ROOT, template.entry)) {
     throw new Error(`模板 ${template.id} 是原始实时交互页面；请用 record-browser 录制，或将定制合成另存为支持 __seek(t) 的 htmlPath`);
   }
-  if (!htmlPath && !template.entry) throw new Error(`模板 ${template.id} 只有提示词或示例，没有可渲染的源文件；请提交 htmlPath 或改用其它模板`);
+  if (!design && !htmlPath && !template.entry) throw new Error(`模板 ${template.id} 只有提示词或示例，没有可渲染的源文件；请提交 htmlPath 或改用其它模板`);
   if (!htmlPath && template.previewMode === 'interactive') throw new Error(`模板 ${template.id} 是实时交互页面；请用 record-browser 录制实际操作，或先定制为支持 __seek(t) 的 htmlPath 再逐帧渲染`);
   if (!htmlPath && template.renderable === false) throw new Error(`模板 ${template.id} 的运行时依赖不可用（${template.status}），不能直接渲染；请补全依赖或提交定制 htmlPath`);
-  const source = resolve(ROOT, htmlPath || template.entry);
+  const source = design ? design.source : resolve(ROOT, htmlPath || template.entry);
   const sourceRoot = htmlPath ? dirname(source) : template.source === 'mg-styles-15' ? join(ROOT, 'vendor/mg-styles-15') : dirname(source);
   if (template.id === '04-3d-render' && !htmlPath) throw new Error('此三维模板依赖预渲染 Blender 资产，请先生成其资产再渲染');
   scale = Number(scale);
   if (!Number.isFinite(scale) || scale < 0.2 || scale > 1) throw new Error('scale 必须为 0.2 至 1');
-  const assetRoot = await realpath(sourceRoot);
+  const assetRoot = design ? null : await realpath(sourceRoot);
   await mkdir(dirname(outputPath), { recursive: true });
   const framesDir = await mkdtemp(join(dirname(outputPath), '.eac-frames-'));
   const stagedOutput = join(framesDir, 'render.mp4');
-  const assets = await assetServer(assetRoot, source);
-  const url = `http://127.0.0.1:${assets.address().port}`;
+  let assets;
   let browser;
   const errors = [];
   const missing = new Set();
+  const blocked = new Set();
+  const ensureDesignResources = () => {
+    if (design && (missing.size || blocked.size)) throw new Error(`源码资源加载或请求边界失败：${[...missing, ...blocked].slice(0, 8).join('; ')}`);
+  };
   try {
+    assets = design ? await designAssetServer(design) : await assetServer(assetRoot, source);
+    const url = `http://127.0.0.1:${assets.address().port}`;
     browser = await chromium.launch(browserLaunchOptions(chromium));
     const abort = () => { void browser.close(); };
     signal?.addEventListener('abort', abort, { once: true });
     try {
-      const context = await browser.newContext({ viewport: { width: template.width, height: template.height }, deviceScaleFactor: scale });
+      signal?.throwIfAborted();
+      const context = await browser.newContext({ viewport: { width: template.width, height: template.height }, deviceScaleFactor: scale,
+        ...(design ? { serviceWorkers: 'block', acceptDownloads: false } : {}) });
+      if (design) await context.routeWebSocket('**/*', async socket => {
+        blocked.add(`WebSocket: ${socket.url()}`);
+        await socket.close({ code: 1008, reason: 'Source network isolation' });
+      });
+      if (design) await context.route('**/*', async route => {
+        const request = route.request();
+        const target = new URL(request.url());
+        const data = target.protocol === 'data:' && ['image', 'font', 'media'].includes(request.resourceType());
+        const allowed = target.origin === url && design.files.has(target.pathname) && ['GET', 'HEAD'].includes(request.method()) && !request.redirectedFrom();
+        if (!allowed && !data) { blocked.add(request.url()); await route.abort('blockedbyclient'); return; }
+        if (data) { await route.continue(); return; }
+        try {
+          // Playwright may follow a continued request's redirect without another
+          // route callback. Fetch only the private URL and refuse every redirect.
+          const response = await route.fetch({ maxRedirects: 0, timeout: 30_000 });
+          if (response.status() >= 300 && response.status() < 400) {
+            blocked.add(`redirect: ${request.url()}`);
+            await route.abort('blockedbyclient');
+          } else await route.fulfill({ response });
+        } catch (error) {
+          missing.add(`${request.url()}: ${error.message}`);
+          await route.abort('failed').catch(() => {});
+        }
+      });
       const page = await context.newPage();
       await page.addInitScript(() => { window.__odMotionRender = true; });
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('response', (response) => { if (response.status() >= 400) missing.add(response.url()); });
-      const entryRelative = htmlPath ? '/__film.html' : `/${relative(sourceRoot, source).replaceAll('\\', '/')}`;
+      if (design) page.on('requestfailed', request => missing.add(`${request.url()}: ${request.failure()?.errorText || 'failed'}`));
+      const entryRelative = design ? design.entryUrl : htmlPath ? '/__film.html' : `/${relative(sourceRoot, source).replaceAll('\\', '/')}`;
       await page.goto(`${url}${entryRelative}`, { waitUntil: 'load', timeout: 45000 });
+      ensureDesignResources();
       try {
-        await page.waitForFunction(allowCss => {
+        await page.waitForFunction(({ allowCss, strict }) => {
           if (window.__ready === true) return true;
+          if (strict) return false;
           if (allowCss && document.getAnimations().length > 0) return true;
           const values = window.__timelines;
           const timelines = Array.isArray(values) ? values : values instanceof Map ? [...values.values()] : values && typeof values === 'object' ? Object.values(values) : [];
           return timelines.some(timeline => typeof timeline?.seek === 'function');
-        }, template.source === 'open-design', { timeout: 15000 });
-        await page.evaluate(allowCss => {
+        }, { allowCss: template.source === 'open-design', strict: Boolean(design) }, { timeout: 15000 });
+        if (!design) await page.evaluate(allowCss => {
           const values = window.__timelines;
           const timelines = Array.isArray(values) ? values : values instanceof Map ? [...values.values()] : values && typeof values === 'object' ? Object.values(values) : [];
           for (const timeline of timelines) {
@@ -95,8 +198,10 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
           }
         }, template.source === 'open-design');
       } catch (error) {
-        throw new Error(`模板未就绪：${errors.join('; ') || error.message}。缺失资源：${[...missing].slice(0, 8).join(', ')}`);
+        signal?.throwIfAborted();
+        throw new Error(`${design ? '源码模板未就绪，必须实现 window.__ready=true 与 __seek(t)' : '模板未就绪'}：${errors.join('; ') || error.message}。缺失资源：${[...missing].slice(0, 8).join(', ')}`);
       }
+      if (design && !await page.evaluate(() => window.__ready === true && typeof window.__seek === 'function')) throw new Error('源码视频渲染需要明确实现 window.__ready 和 __seek(t)，不能将静态预览作为成片');
       await page.evaluate(() => document.fonts.ready);
       // OpenDesign composition contract: pages may declare window.__timelines and/or
       // data-duration attributes instead of window.DEMO. Derive fps/duration from all
@@ -137,6 +242,7 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
       }, t);
       const hash = (data) => createHash('sha256').update(data).digest('hex');
       await seek(Math.min(1, seconds / 2));
+      ensureDesignResources();
       const first = await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' });
       await seek(Math.min(1, seconds / 2));
       const second = await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' });
@@ -174,6 +280,7 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
         signal?.throwIfAborted();
         await seek(frame / rate);
         await page.screenshot({ path: join(framesDir, `${String(frame).padStart(6, '0')}.jpg`), type: 'jpeg', quality: 96 });
+        ensureDesignResources();
         if (frame % 15 === 0) onProgress?.(frame / frameCount);
       }
       if (errors.length) throw new Error(`模板运行错误：${errors.slice(0, 3).join('; ')}`);
@@ -191,18 +298,23 @@ export async function renderTemplate({ templateId, htmlPath, outputPath, duratio
       }
       const qa = await qualityCheck({ path: stagedOutput, expectedDuration: seconds, signal });
       if (!qa.ok) throw new Error(`模板成片技术质检失败：${qa.errors.join('; ')}`);
+      ensureDesignResources();
       signal?.throwIfAborted();
       await rename(stagedOutput, outputPath);
       qa.path = outputPath;
-      const report = { path: outputPath, templateId, source, duration: seconds, fps: rate, deterministic, exactPixels, pixelCheck, missingAssets: [...missing],
-        referencePreview: !htmlPath, qa, productionReady: qa.ok && missing.size === 0,
-        warning: !htmlPath ? '此输出是原模板示例预览；用户成片须定制内容后提交 htmlPath。' : undefined };
+      const report = { path: outputPath, templateId: native ? template.id : templateId, source, duration: seconds, fps: rate, deterministic, exactPixels, pixelCheck, missingAssets: [...missing],
+        referencePreview: !design && !htmlPath, qa, productionReady: qa.ok && missing.size === 0,
+        ...(design ? { artifactId: design.id, sourceRevision: design.revision, resourceScope: design.scope } : {}),
+        warning: !design && !htmlPath ? '此输出是原模板示例预览；用户成片须定制内容后提交 htmlPath。' : undefined };
       await writeFile(join(dirname(outputPath), 'template-report.json'), JSON.stringify(report, null, 2));
       return report;
     } finally { signal?.removeEventListener('abort', abort); }
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error;
   } finally {
     await browser?.close();
-    await new Promise((done) => { assets.close(done); assets.closeAllConnections(); });
+    if (assets) await new Promise((done) => { assets.close(done); assets.closeAllConnections(); });
     if (within(dirname(outputPath), framesDir) && framesDir.includes('.eac-frames-')) await rm(framesDir, { recursive: true, force: true });
   }
 }

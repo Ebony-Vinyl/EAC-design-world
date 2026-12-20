@@ -1,8 +1,9 @@
 import { browserLaunchOptions } from './browser.mjs';
 import { chromium } from 'playwright';
-import { mkdir, rename, rm } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { previewCsp } from './preview-policy.mjs';
 
 export async function exportDesignArtifact({ store, id, format, revision, origin, signal }) {
   if (!['pdf', 'pptx', 'png'].includes(format)) throw new Error('导出格式必须是 pdf、pptx 或 png');
@@ -20,15 +21,45 @@ export async function exportDesignArtifact({ store, id, format, revision, origin
   signal?.addEventListener('abort', abort, { once: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
-    const documentUrl = new URL(`/__eac-export/${randomUUID()}.html`, origin).href;
-    await page.route('**/*', route => {
+    const resourceBase = source.resourceContext ? new URL(`/design-preview/${encodeURIComponent(source.id)}/${source.revision}/`, origin).href : null;
+    const encodedEntry = source.resourceContext?.entry.split('/').map(encodeURIComponent).join('/');
+    const documentUrl = resourceBase ? new URL(encodedEntry, resourceBase).href : new URL(`/__eac-export/${randomUUID()}.html`, origin).href;
+    const failures = [];
+    page.on('requestfailed', request => failures.push(`${request.url()}: ${request.failure()?.errorText || 'request failed'}`));
+    await page.route('**/*', async route => {
       const url = new URL(route.request().url());
-      if (url.href === documentUrl) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: source.content });
-      if (url.origin === origin && url.pathname.startsWith('/vendor/')) return route.continue();
+      // The virtual export document keeps the existing HTML rendering context,
+      // including inline SVG; its selected source kind still determines the CSP.
+      if (url.href === documentUrl) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: source.content,
+        headers: { 'content-security-policy': previewCsp(source.kind, origin, resourceBase || undefined, { resourceBase }) } });
+      if (resourceBase && url.href.startsWith(resourceBase)) {
+        try {
+          const path = decodeURIComponent(url.pathname.slice(new URL(resourceBase).pathname.length));
+          const file = await store.resourceFile(source.id, source.revision, path);
+          // The entry is a virtual sandboxed document. Fulfil its exact verified
+          // assets in-process so it needs no browser permission for loopback access.
+          return await route.fulfill({ body: await readFile(file.path), contentType: file.mime,
+            headers: { 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff',
+              'content-security-policy': previewCsp(file.kind, origin, resourceBase, { resourceBase }) } });
+        } catch (error) { failures.push(error.message); return route.abort(); }
+      }
+      if (!resourceBase && url.origin === origin && url.pathname.startsWith('/vendor/')) {
+        try {
+          const response = await route.fetch({ maxRedirects: 0, timeout: 30000 });
+          if (!response.ok()) throw new Error(`导出资源加载失败：HTTP ${response.status()}`);
+          return await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } });
+        } catch (error) { failures.push(error.message); return route.abort(); }
+      }
+      failures.push(`Blocked export resource: ${url.href}`);
       return route.abort();
     });
-    await page.goto(documentUrl, { waitUntil: 'load', timeout: 30000 });
+    const response = await page.goto(documentUrl, { waitUntil: 'load', timeout: 30000 });
+    if (!response?.ok()) throw new Error(`导出主文档加载失败：HTTP ${response?.status() || 'unknown'}`);
     await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(async () => { await Promise.all([...document.images].map(image => image.decode())); });
+    if (resourceBase) {
+      if (failures.length) throw new Error(`导出资源加载失败：${failures.slice(0, 3).join('; ')}`);
+    }
     const slideCount = project.kind === 'deck' ? await page.evaluate(() => {
       let nodes = [...document.querySelectorAll('[data-slide],.slide,.deck-page')];
       if (!nodes.length) nodes = [...document.querySelectorAll('section')];

@@ -1,0 +1,25 @@
+.motion-tools-dialog{width:min(620px,calc(100vw - 24px));padding-bottom:14px}
+.mt-panel{display:flex;flex-direction:column;gap:12px;padding:0 18px 10px;max-height:min(72vh,760px);overflow:auto}
+.mt-panel>label,.mt-panel form>label,.mt-panel fieldset{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px}
+.mt-panel fieldset{border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+.mt-panel legend{padding:0 5px;color:var(--ink);font-weight:600}
+.mt-panel input:not([type=checkbox]),.mt-panel select,.mt-panel textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:12px}
+.mt-panel input[type=color]{height:38px;padding:3px}
+.mt-panel .mt-layer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.mt-layer-list label{display:flex;align-items:center;gap:6px;min-width:0;padding:5px;border-radius:5px;background:var(--surface-2)}
+.mt-layer-list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.mt-layer-list small{margin-left:auto;color:var(--muted)}
+.mt-panel form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.mt-panel form>label{flex:1 1 220px}
+.mt-chart-rows{display:flex;flex-direction:column;gap:7px}
+.mt-chart-rows>strong{font-size:12px}
+.mt-chart-rows>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,120px) auto;gap:7px;align-items:end}
+.mt-chart-rows label,.mt-color-row label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:11px}
+.mt-color-row{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.mt-color-row label{min-width:95px;flex:0 0 110px}
+.mt-package-import{border-top:1px solid var(--line);padding-top:11px}
+.mt-package-import>label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px}
+.mt-package-card{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px;padding:9px;border:1px solid var(--line);border-radius:7px}
+.mt-package-card span{margin-right:auto;color:var(--muted);font-size:11px}
+.mt-file input{font-size:11px}
+@media(max-width:520px){.mt-panel{padding-inline:12px}.mt-panel .mt-layer-list{grid-template-columns:minmax(0,1fr)}.mt-chart-rows>div{grid-template-columns:minmax(0,1fr) minmax(0,90px) auto}}

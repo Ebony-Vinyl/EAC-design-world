@@ -15,7 +15,7 @@ test('installation paths and infrastructure work with Unicode/spaces and without
   const root = await mkdtemp(join(tmpdir(), 'eac paths 中文 #%-'));
   try {
     await mkdir(join(root, 'src'));
-    for (const file of ['paths.mjs', 'store.mjs', 'local-runtime.mjs', 'version.mjs']) {
+    for (const file of ['paths.mjs', 'history.mjs', 'store.mjs', 'local-runtime.mjs', 'version.mjs']) {
       await copyFile(new URL(`../src/${file}`, import.meta.url), join(root, 'src', file));
     }
     await writeFile(join(root, 'package.json'), JSON.stringify({ type: 'module', version: '0.0.0' }));
