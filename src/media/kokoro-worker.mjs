@@ -3,7 +3,7 @@
 import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { narrationPhrases } from '../local-kokoro.mjs';
+import { renderNarration } from './kokoro-prosody.mjs';
 
 const [input, output, speaker, speed] = process.argv.slice(2);
 const { default: { OfflineTts } } = await import(pathToFileURL(resolve('../sherpa-onnx-node/non-streaming-tts.js')).href);
@@ -21,12 +21,8 @@ if (tts.numSpeakers !== 103 || tts.sampleRate !== 24000) throw new Error('中文
 const fd = openSync(output, 'wx');
 try {
   let spoken = false;
-  for (const text of narrationPhrases(readFileSync(input, 'utf8'))) {
-    if (!/[\p{L}\p{N}]/u.test(text)) continue;
-    const { samples, sampleRate } = tts.generate({ text, sid: Number(speaker), speed: Number(speed) });
-    if (sampleRate !== 24000 || !(samples instanceof Float32Array) || !samples.every(Number.isFinite)
-      || !samples.some(value => Math.abs(value) > 0.001)) throw new Error('本地配音未生成有效声音，请检查文案');
-    // Each phrase already includes the speaker's leading and trailing pauses.
+  const generate = (text, pace) => tts.generate({ text, sid: Number(speaker), speed: pace });
+  for (const samples of renderNarration(readFileSync(input, 'utf8'), Number(speed), generate)) {
     writeFileSync(fd, samples);
     spoken = true;
   }

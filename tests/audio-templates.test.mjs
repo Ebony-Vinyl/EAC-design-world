@@ -8,7 +8,7 @@ import { createAudioTemplates, downloadVoiceAsset } from '../src/audio-templates
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 import { localVoiceConfiguration } from '../src/local-voice.mjs';
-import { KOKORO_ASSETS, kokoroPaths } from '../src/local-kokoro.mjs';
+import { KOKORO_ASSETS, KOKORO_VOICES, kokoroPaths, kokoroPreview } from '../src/local-kokoro.mjs';
 import { installTestPack } from './fixtures/local-kokoro.mjs';
 import { synthesizeVoice } from '../src/media/index.mjs';
 const mambo = catalog => catalog.templates.find(template => template.id === 'mambo-zh');
@@ -230,6 +230,37 @@ test('one local Kokoro pack supplies four voices, preserves the system default a
   const reopened = await createEngine({ dataDir: directory });
   try { assert.equal(reopened.store.state.settings.ttsVoice, 'kokoro-zm-010'); }
   finally { await reopened.close(); }
+}));
+
+test('existing Kokoro installs regenerate stale previews without replacing the model, selection or other samples', () => fixture(async directory => {
+  const engine = await createEngine({ dataDir: directory });
+  const paths = kokoroPaths(directory);
+  let downloads = 0;
+  const app = await startServer({ engine, port: 0, audioTemplateOptions: {
+    dataDir: directory, download: async () => { downloads++; return 'fixture'; }, installKokoro: installTestPack,
+  } });
+  try {
+    const manager = app.audioTemplates;
+    await manager.install('kokoro-zf-001');
+    assert.equal((await done(manager)).installation.status, 'completed');
+    await rm(kokoroPreview(paths, 'kokoro-zf-001'));
+    for (const [i, { id }] of KOKORO_VOICES.entries()) {
+      await writeFile(join(paths.root, i ? `${id}.wav` : 'sample.wav'), 'obsolete');
+      assert.equal((await fetch(`${app.url}/api/audio-templates/${id}/sample`)).status, 404);
+    }
+    const pack = async () => (await manager.catalog('')).templates.filter(t => t.pack === 'kokoro');
+    assert.ok((await pack()).every(t => t.installed && !t.sampleUrl));
+    await manager.preview('kokoro-zf-001');
+    const deadline = Date.now() + 15000;
+    while ((await pack())[0].preview?.status === 'running' && Date.now() < deadline) await new Promise(r => setTimeout(r, 50));
+    const [first, ...rest] = await pack();
+    assert.equal(first.preview.status, 'completed', first.preview.error);
+    const response = await fetch(app.url + first.sampleUrl);
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString('ascii', 0, 4), 'RIFF');
+    assert.ok(rest.every(t => !t.sampleUrl));
+    assert.equal(downloads, KOKORO_ASSETS.length);
+    assert.equal(engine.store.state.settings.ttsVoice, '');
+  } finally { await app.close(); await engine.close(); }
 }));
 
 test('Kokoro cancellation is scoped to its pack and never publishes a partial install', () => fixture(async directory => {

@@ -51,6 +51,10 @@ Exports from `src/media/index.mjs`:
   `kokoro-zm-016` (松言) select the optional local Kokoro v1.1-zh int8 pack.
   The Node worker streams 24 kHz mono PCM to staging, then FFmpeg normalizes
   loudness. The result includes `voice: { id, name, engine: 'kokoro-local', speed }`.
+  `speed` is the base tempo. For Chinese narration the worker varies it slightly
+  by sentence, cues pauses at transitions in unpunctuated text, and shortens
+  excessive silence between clauses. Line breaks and blank lines signal longer
+  pauses. Only the inference input is adjusted; stored scripts are unchanged.
   The engine supplies the installation directory separately from job inputs.
   Missing packs fail explicitly; synthesis never downloads or calls a cloud API.
   `voice: "mambo-zh"` selects a locally configured, pinned GPT-SoVITS v2 voice

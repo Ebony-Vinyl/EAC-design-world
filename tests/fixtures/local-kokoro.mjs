@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { KOKORO_ASSETS } from '../../src/local-kokoro.mjs';
+import { KOKORO_ASSETS, KOKORO_VOICES, kokoroPreview } from '../../src/local-kokoro.mjs';
 
 // Exercise the actual worker, staging and FFmpeg paths without downloading any
 // models during CI. The tone encodes the selected speaker; duration follows rate.
@@ -21,5 +21,5 @@ export async function installTestPack({ paths }) {
       }
     };
   `);
-  await writeFile(join(paths.root, 'sample.wav'), 'new sample');
+  await writeFile(kokoroPreview(paths, KOKORO_VOICES[0].id), 'new sample');
 }

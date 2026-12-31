@@ -9,7 +9,7 @@ import { Transform } from 'node:stream';
 import lockfile from '../vendor/eac-runtime/proper-lockfile.cjs';
 import { localDataDirectory } from './local-runtime.mjs';
 import { isAudioTemplate, localVoiceConfiguration, localVoices, MAMBO_VOICE_ID, MAMBO_VOICE_NAME } from './local-voice.mjs';
-import { KOKORO_ASSETS, KOKORO_VOICES, NARRATION_SAMPLE, kokoroInstalled, kokoroLayout, kokoroPaths } from './local-kokoro.mjs';
+import { KOKORO_ASSETS, KOKORO_VOICES, NARRATION_SAMPLE, kokoroInstalled, kokoroLayout, kokoroPaths, kokoroPreview } from './local-kokoro.mjs';
 import { runMediaProcess, synthesizeKokoro, synthesizeVoice, probeMedia } from './media/index.mjs';
 
 export const MAMBO_PRESET = JSON.parse(readFileSync(new URL('./mambo-preset.json', import.meta.url), 'utf8'));
@@ -91,7 +91,8 @@ async function bootstrapKokoro({ paths, archives, signal, phase }) {
       ...files.map(file => `${prefix}/${file}`)], { signal, timeout: 300000, processTree: true });
   }
   phase('verifying', '用知夏生成第一段试听');
-  const sample = await synthesizeKokoro({ text: NARRATION_SAMPLE, outputPath: join(paths.root, 'sample.wav'), preset: KOKORO_VOICES[0], signal }, paths);
+  const preset = KOKORO_VOICES[0];
+  const sample = await synthesizeKokoro({ text: NARRATION_SAMPLE, outputPath: kokoroPreview(paths, preset.id), preset, signal }, paths);
   if (!sample.hasAudio || sample.duration < 1) throw new Error('本地 Kokoro 试听验证失败');
 }
 
@@ -146,7 +147,7 @@ export function createAudioTemplates({ dataDir = localDataDirectory(), narration
   // Downloading another voice must never replace the user's default preview.
   function previewFile(id) {
     if (id === MAMBO_VOICE_ID) return join(voiceDir, 'previews', `${id}.wav`);
-    if (packFor(id) === 'kokoro') return join(paths.root, id === KOKORO_VOICES[0].id ? 'sample.wav' : `${id}.wav`);
+    if (packFor(id) === 'kokoro') return kokoroPreview(paths, id);
     return join(narrationDir, 'previews', `${id}-v2.wav`);
   }
   async function samplePath(id, installed = undefined) {

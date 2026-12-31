@@ -51,11 +51,19 @@ export const KOKORO_ASSETS = packages[target] ? [
 export const KOKORO_WORKER = fileURLToPath(new URL('./media/kokoro-worker.mjs', import.meta.url));
 export const NARRATION_SAMPLE = '清晨，阳光穿过窗帘，落在桌边。今天，我们一起去看看这座城市慢慢醒来的样子。';
 
+// Render changes invalidate only previews, never the installed model or projects.
+export const kokoroPreview = (paths, id) => join(paths.root, `${id}-v2.wav`);
+
 // Bound inference even for unpunctuated scripts. Prefer clause boundaries and
 // keep Unicode code points intact; never split a decimal at its period.
 export function* narrationPhrases(text) {
-  for (const sentence of text.split(/(?<=[。！？!?；;\r\n])|(?<=\.)(?=\s)/u)) {
-    const chars = Array.from(sentence);
+  // Keep quotes, repeated punctuation and paragraph breaks with the preceding
+  // utterance so the worker can distinguish a question from a paragraph break.
+  let cursor = 0;
+  for (const match of text.matchAll(/(?:[。！？!?；;…\r\n]+|\.+(?=\s|$))[。！？!?；;…"'”’）)」』]*(?:[ \t]*[\r\n]+)*|$/gu)) {
+    const next = match.index + match[0].length;
+    const chars = Array.from(text.slice(cursor, next));
+    cursor = next;
     for (let start = 0; start < chars.length;) {
       let end = Math.min(start + 72, chars.length);
       if (end < chars.length) {
