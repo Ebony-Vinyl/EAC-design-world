@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Film, Plus, RefreshCw, Upload } from 'lucide-react';
+import { AudioLines, Film, Plus, RefreshCw, Upload } from 'lucide-react';
+import AudioTemplates from './AudioTemplates';
 import { api, downloadUrl, fileUrl, statusNames } from './api';
 import Dialog from './Dialog';
 import TimelineEditor from './TimelineEditor';
@@ -183,6 +184,7 @@ export default function VideoWorkspace({ notify, source, onSourceUsed, onBusy })
       <label>剪辑项目<select aria-label="选择剪辑项目" value={project?.id || ''} disabled={Boolean(busy)} onChange={event => { setDirty(false); setProjectId(event.target.value); }}><option value="">选择已有时间线</option>{state.projects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <button className="button secondary" disabled={Boolean(busy)} onClick={() => setDialog(true)}><Plus size={14} />新建剪辑项目</button>
       <button className="button secondary" disabled={Boolean(busy) || dirty} onClick={() => setDialog('brief')}>简报 / 参考片创作</button>
+      <button className="button secondary" onClick={() => setDialog('voices')}><AudioLines size={14} />本地音色</button>
       <button className="icon-button" aria-label="刷新剪辑项目" disabled={Boolean(busy)} onClick={() => refresh().catch(failure => setError(failure.message))}><RefreshCw size={15} /></button>
     </div></div>
     {error && <p className="inline-error" role="alert">{error}</p>}
@@ -213,6 +215,9 @@ export default function VideoWorkspace({ notify, source, onSourceUsed, onBusy })
         {job.status === 'completed' && job.result?.path && <><video aria-label="剪辑成片预览" controls preload="metadata" src={fileUrl(job.result.path)} /><a className="button primary" href={downloadUrl(job.result.path)} download>下载剪辑 MP4</a><span className="muted">技术质检{job.result.qa?.ok ? '通过' : '未确认'} · 请观看成片复核</span></>}
       </div>)}
     </> : <p className="muted">选择一个已有视频项目即可继续剪辑，或新建剪辑项目后导入视频。动效工程与视频时间线分别保留各自修订。</p>}
+    {dialog === 'voices' && <Dialog title="本地音色" className="audio-template-dialog" onClose={() => setDialog(false)}>
+      <AudioTemplates notify={notify} />
+    </Dialog>}
     {dialog === 'brief' && <Dialog title="简报 / 参考片创作" className="video-creation-dialog" onClose={() => { if (!busy) setDialog(false); }}>
       <VideoCreationFlow sources={referenceSources} busy={Boolean(busy)} onCreate={startCreation} />
     </Dialog>}

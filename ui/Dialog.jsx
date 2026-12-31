@@ -15,7 +15,7 @@ export default function Dialog({ title, children, onClose, className = '' }) {
     dialogs.push(element);
     document.body.style.overflow = 'hidden';
     const focusable = () => [...element.querySelectorAll(
-      'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], video[controls], [tabindex="0"]',
+      'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], video[controls], audio[controls], [tabindex="0"]',
     )].filter(node => node.getClientRects().length && !node.closest('[inert]'));
     if (!element.contains(document.activeElement)) (focusable()[0] || element).focus();
     const handler = event => {

@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { setImmediate as yieldTask } from 'node:timers/promises';
 import { createCaptionScript } from './captions.mjs';
-import { localVoiceConfiguration, MAMBO_VOICE_ID } from '../local-voice.mjs';
+import { localVoiceConfiguration, MAMBO_VOICE_ID, SYSTEM_ORIGINAL } from '../local-voice.mjs';
+import { KOKORO_VOICES, KOKORO_WORKER, kokoroInstalled, kokoroPaths } from '../local-kokoro.mjs';
 import { describeGrading, mergeGrading, normalizeGrading, writeCubeLut } from './grading.mjs';
 import { validateClipMotion } from '../clip-motion.mjs';
 import { pictureInPictureRect, validateClipPip } from '../clip-pip.mjs';
@@ -395,12 +396,20 @@ function desktopCaptureFilter() {
   return `scale=w='min(${max},iw)':h=-2,${pad}`;
 }
 
-export async function synthesizeVoice({ text, outputPath, voice, rate = 0, signal } = {}) {
+// The runtime directory is supplied by the engine, never by voice job parameters.
+export async function synthesizeVoice({ text, outputPath, voice, rate = 0, signal } = {}, narrationDataDir) {
   checkAbort(signal);
   if (typeof text !== 'string' || !text.trim() || text.length > 20_000) throw new TypeError('text must contain 1 to 20000 characters');
   if (voice !== undefined && (typeof voice !== 'string' || !voice.trim())) throw new TypeError('voice must be an installed system voice name');
   integer(rate, 'rate', -10, 10);
   if (voice === MAMBO_VOICE_ID) return synthesizeMambo({ text, outputPath, rate, signal });
+  const automatic = voice === undefined;
+  const preset = KOKORO_VOICES.find(item => item.id === voice);
+  if (preset) {
+    if (!await kokoroInstalled(narrationDataDir)) throw new Error(`请先在音频模板下载中文音色包，再使用${preset.name}`);
+    return synthesizeKokoro({ text, outputPath, preset, rate, signal }, kokoroPaths(narrationDataDir));
+  }
+  if (voice === SYSTEM_ORIGINAL) voice = undefined;
   if (!['win32', 'darwin'].includes(process.platform)) throw new Error('Voice synthesis requires Windows SAPI or macOS say');
   const job = await workspace(outputPath);
   try {
@@ -424,8 +433,27 @@ export async function synthesizeVoice({ text, outputPath, voice, rate = 0, signa
       if (voice !== undefined) args.push('-Voice', voice);
       await run(powershell, args, { signal, timeout: 300_000 });
     }
-    await ffmpeg(['-v', 'error', '-i', wavePath, '-vn', job.staged], { signal });
+    // Soften the sharp upper mids of system speech. Explicitly named voices stay untouched.
+    const tone = automatic ? ['-af', [
+      'highpass=f=65', 'equalizer=f=230:t=q:w=0.9:g=1.5', 'equalizer=f=3600:t=q:w=1.1:g=-2',
+      'acompressor=threshold=0.18:ratio=2:attack=15:release=150:makeup=1.15', 'alimiter=limit=0.89:level=false:latency=true',
+    ].join(',')] : [];
+    await ffmpeg(['-v', 'error', '-i', wavePath, '-vn', ...tone, job.staged], { signal });
     return await publish(job, signal);
+  } finally { await rm(job.temporary, { recursive: true, force: true }); }
+}
+
+export async function synthesizeKokoro({ text, outputPath, preset, rate = 0, signal }, paths) {
+  const job = await workspace(outputPath);
+  try {
+    const textPath = join(job.temporary, 'speech.txt'), pcm = join(job.temporary, 'speech.f32le');
+    await writeFile(textPath, text, { encoding: 'utf8', signal });
+    const speed = Math.max(0.55, Math.min(1.8, preset.speed * 2 ** (rate / 10)));
+    await run(process.execPath, [KOKORO_WORKER, textPath, pcm, String(preset.speaker), String(speed)],
+      { cwd: paths.model, signal, timeout: 900_000 });
+    await ffmpeg(['-v', 'error', '-f', 'f32le', '-ar', '24000', '-ac', '1', '-i', pcm,
+      '-af', 'highpass=f=60,loudnorm=I=-18:TP=-2:LRA=9', '-ar', '24000', job.staged], { signal });
+    return { ...await publish(job, signal), voice: { id: preset.id, name: preset.name, engine: 'kokoro-local', speed } };
   } finally { await rm(job.temporary, { recursive: true, force: true }); }
 }
 

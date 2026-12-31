@@ -2,6 +2,18 @@
 
 This project is licensed AGPL-3.0-or-later. Root `LICENSE` contains its full text.
 
+## Optional local Kokoro narration
+
+The voice installer downloads these separately on request. Model weights and
+native libraries are not included in the EAC distribution.
+
+- [Kokoro-82M v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh), Apache-2.0.
+  The [sherpa-onnx int8 conversion](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models)
+  includes the model license, which is retained with the installed model.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), Apache-2.0. The installer
+  uses `sherpa-onnx-node` 2.0.4 and its corresponding platform package, including
+  [ONNX Runtime](https://github.com/microsoft/onnxruntime), MIT.
+
 ## 15 Motion Design Styles
 
 - Source: https://github.com/Vincentwei1021/mg-styles-15

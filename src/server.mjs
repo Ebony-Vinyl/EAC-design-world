@@ -15,6 +15,7 @@ import { RELEASE_PUBLIC_KEY } from './maintenance-key.mjs';
 import { injectPreviewBridge, previewConfig } from './template-preview-bridge.mjs';
 import { previewCsp } from './preview-policy.mjs';
 import { createAudioTemplates } from './audio-templates.mjs';
+import { isAudioTemplate } from './local-voice.mjs';
 
 const mime = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -145,8 +146,8 @@ export async function startServer({ engine: suppliedEngine, port = Number(proces
         }
         if (url.pathname === '/api/health') return json(response, 200, { ok: true, name: 'EAC design world', version: VERSION, pid: process.pid, instanceId: maintenance.status().instanceId });
         if (url.pathname === '/api/audio-templates' && request.method === 'GET') return json(response, 200, await audioTemplates.catalog(engine.store.state.settings.ttsVoice));
-        const audioMatch = /^\/api\/audio-templates\/(default|mambo-zh)\/(install|cancel|select|preview|sample)$/.exec(url.pathname);
-        if (audioMatch) {
+        const audioMatch = /^\/api\/audio-templates\/([a-z0-9-]+)\/(install|cancel|select|preview|sample)$/.exec(url.pathname);
+        if (audioMatch && isAudioTemplate(audioMatch[1])) {
           const [, id, action] = audioMatch;
           if (action === 'sample' && ['GET', 'HEAD'].includes(request.method)) {
             const path = await audioTemplates.samplePath(id);
@@ -158,8 +159,8 @@ export async function startServer({ engine: suppliedEngine, port = Number(proces
           if (action === 'select') {
             await audioTemplates.assertAvailable(id);
             await engine.settingsUpdate({ ttsVoice: id === 'default' ? '' : id });
-          } else if (action === 'install' && id === 'mambo-zh') await audioTemplates.install();
-          else if (action === 'cancel' && id === 'mambo-zh') audioTemplates.cancel();
+          } else if (action === 'install' && audioTemplates.packFor(id)) await audioTemplates.install(id);
+          else if (action === 'cancel' && audioTemplates.packFor(id)) audioTemplates.cancel(id);
           else if (action === 'preview') await audioTemplates.preview(id);
           else return json(response, 404, { error: '音频模板操作不存在' });
           return json(response, action === 'select' ? 200 : 202, await audioTemplates.catalog(engine.store.state.settings.ttsVoice));
@@ -433,7 +434,7 @@ export async function startServer({ engine: suppliedEngine, port = Number(proces
   origin = `http://127.0.0.1:${actualPort}`;
   try {
     engine = suppliedEngine || await createEngine();
-    audioTemplates = createAudioTemplates(audioTemplateOptions);
+    audioTemplates = createAudioTemplates({ narrationDataDir: engine.narrationDataDir, ...audioTemplateOptions });
     maintenance = createMaintenance({ engine, manifestPublicKey: RELEASE_PUBLIC_KEY, ...maintenanceOptions });
     vite = dev ? await (await import('vite')).createServer({ root: ROOT, server: { middlewareMode: true }, appType: 'spa' }) : null;
     resolveReady();

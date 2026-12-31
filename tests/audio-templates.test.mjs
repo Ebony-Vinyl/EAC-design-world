@@ -8,6 +8,10 @@ import { createAudioTemplates, downloadVoiceAsset } from '../src/audio-templates
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 import { localVoiceConfiguration } from '../src/local-voice.mjs';
+import { KOKORO_ASSETS, kokoroPaths } from '../src/local-kokoro.mjs';
+import { installTestPack } from './fixtures/local-kokoro.mjs';
+import { synthesizeVoice } from '../src/media/index.mjs';
+const mambo = catalog => catalog.templates.find(template => template.id === 'mambo-zh');
 const sha = b => createHash('sha256').update(b).digest('hex');
 async function fixture(fn) { const directory = await mkdtemp(join(tmpdir(), 'eac-audio-')); try { return await fn(directory); } finally { await rm(directory,{recursive:true,force:true}); } }
 async function done(manager) {
@@ -85,11 +89,13 @@ test('failed final verification preserves existing configuration and removes its
 test('installation only publishes configuration after verification and does not choose a default',()=>fixture(async directory=>{
   const manager=createAudioTemplates(options(directory));
   try {
-    const before=await manager.catalog('');assert.deepEqual(before.templates.map(t=>t.id),['default','mambo-zh']);assert.equal(before.templates[1].installed,false);
+    const before=await manager.catalog('');
+    assert.deepEqual(before.templates.map(t=>t.id),['default','kokoro-zf-001','kokoro-zf-004','kokoro-zm-010','kokoro-zm-016','system-original','mambo-zh']);
+    assert.equal(mambo(before).installed,false);
     await assert.rejects(manager.assertAvailable('mambo-zh'),/尚未/);
     await manager.install();const after=await done(manager);
-    assert.equal(after.installation.status,'completed');assert.equal(after.templates[1].installed,true);assert.equal(after.templates[1].selected,false);
-    assert.equal((await manager.catalog('mambo-zh')).templates[1].selected,true);
+    assert.equal(after.installation.status,'completed');assert.equal(mambo(after).installed,true);assert.equal(mambo(after).selected,false);
+    assert.equal(mambo(await manager.catalog('mambo-zh')).selected,true);
   } finally { await manager.close(); }
 }));
 
@@ -120,10 +126,10 @@ test('catalog never pairs a pre-publication configuration read with a later comp
     holdNextRead=true;pending=manager.catalog('');await catalogRead.promise;
     finishBootstrap.resolve();
     const completed=await done(manager);
-    assert.equal(completed.installation.status,'completed');assert.equal(completed.templates[1].installed,true);
+    assert.equal(completed.installation.status,'completed');assert.equal(mambo(completed).installed,true);
     finishCatalogRead.resolve();
     const beforePublication=await pending;
-    assert.equal(beforePublication.templates[1].installed,false);
+    assert.equal(mambo(beforePublication).installed,false);
     assert.equal(beforePublication.installation.status,'running');
   } finally {finishBootstrap.resolve();finishCatalogRead.resolve();await pending;await manager.close();}
 }));
@@ -152,7 +158,7 @@ test('HTTP templates reject selecting an unavailable voice and reuse existing se
   const app=await startServer({engine,port:0,audioTemplateOptions:options(directory)});
   try {
     const get=async()=>(await fetch(app.url+'/api/audio-templates')).json();
-    assert.equal((await get()).templates[1].installed,false);
+    assert.equal(mambo(await get()).installed,false);
     const request=async action=>fetch(app.url+'/api/audio-templates/mambo-zh/'+action,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
     assert.equal((await request('select')).status,400);
     assert.equal(engine.store.state.settings.ttsVoice,'');
@@ -160,4 +166,108 @@ test('HTTP templates reject selecting an unavailable voice and reuse existing se
     assert.equal((await request('select')).status,200);assert.equal(engine.store.state.settings.ttsVoice,'mambo-zh');
     assert.equal((await fetch(app.url+'/api/audio-templates/unknown/select',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,404);
   } finally { await app.close();await engine.close(); }
+}));
+
+test('one local Kokoro pack supplies four voices, preserves the system default and persists explicit selection', () => fixture(async directory => {
+  const engine = await createEngine({ dataDir: directory });
+  const paths = kokoroPaths(directory);
+  const downloads = [];
+  const app = await startServer({ engine, port: 0, audioTemplateOptions: {
+    dataDir: directory, resolvePython: () => assert.fail('Kokoro must not require Python'),
+    download: async asset => { downloads.push(asset.filename); return 'fixture'; },
+    installKokoro: installTestPack,
+  } });
+  const post = (id, action) => fetch(`${app.url}/api/audio-templates/${id}/${action}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+  });
+  try {
+    const voice = 'kokoro-zm-010';
+    await mkdir(join(directory, 'voice/previews'), { recursive: true });
+    await writeFile(join(directory, 'voice/previews/default.wav'), 'obsolete system sample');
+    assert.equal(await app.audioTemplates.samplePath('default'), null);
+    assert.equal((await post(voice, 'select')).status, 400);
+    assert.equal((await post(voice, 'preview')).status, 400);
+    assert.equal((await post('system-original', 'install')).status, 404);
+    assert.equal((await post('kokoro-zf-999', 'install')).status, 404);
+    assert.equal(downloads.length, 0);
+    assert.equal((await post(voice, 'install')).status, 202);
+    const result = await done(app.audioTemplates);
+    assert.equal(result.installation.status, 'completed');
+    assert.equal(result.installation.pack, 'kokoro');
+    assert.equal(result.templates.filter(v => v.pack === 'kokoro' && v.available).length, 4);
+    assert.equal(mambo(result).installed, false);
+    assert.equal(engine.store.state.settings.ttsVoice, '');
+    const system = result.templates.find(item => item.id === 'default');
+    assert.equal(system.selected, true);
+    assert.equal(system.available, ['win32', 'darwin'].includes(process.platform));
+    assert.equal(system.sampleUrl, null);
+    assert.equal(await app.audioTemplates.samplePath('default'), null);
+    const { sampleUrl } = result.templates.find(item => item.id === 'kokoro-zf-001');
+    assert.equal(await (await fetch(app.url + sampleUrl)).text(), 'new sample');
+    await post('kokoro-zf-004', 'install');
+    assert.deepEqual(downloads, KOKORO_ASSETS.map(a => a.filename));
+    const selected = await (await post(voice, 'select')).json();
+    assert.deepEqual(selected.templates.filter(v => v.selected).map(v => v.id), [voice]);
+    assert.equal(engine.store.state.settings.ttsVoice, voice);
+    const capability = async () => (await engine.capabilities()).find(v => v.id === 'voice');
+    assert.equal((await capability()).available, true);
+    assert.match((await capability()).detail, /云川/);
+    const outputPath = join(directory, 'output.wav');
+    const resultVoice = await synthesizeVoice({ voice, text: '测试', rate: 5, outputPath }, directory);
+    assert.equal(resultVoice.voice.id, voice);
+    assert.equal(resultVoice.voice.engine, 'kokoro-local');
+    assert.ok(Math.abs(resultVoice.duration - 1 / (0.94 * Math.SQRT2)) < 0.02);
+    assert.equal(resultVoice.streams[0].sample_rate, '24000');
+    await writeFile(outputPath, 'keep');
+    await assert.rejects(synthesizeVoice({ voice, text: 'silent', outputPath }, directory), /未生成有效声音/);
+    assert.equal(await readFile(outputPath, 'utf8'), 'keep');
+    assert.ok(!(await readdir(directory)).some(name => name.startsWith('.eac-media-')));
+    await rm(join(paths.model, 'voices.bin'));
+    assert.equal((await capability()).available, false);
+    await assert.rejects(synthesizeVoice({ voice, text: '测试', outputPath }, directory), /下载中文音色包/);
+    assert.equal(await readFile(outputPath, 'utf8'), 'keep');
+  } finally { await app.close(); await engine.close(); }
+  const reopened = await createEngine({ dataDir: directory });
+  try { assert.equal(reopened.store.state.settings.ttsVoice, 'kokoro-zm-010'); }
+  finally { await reopened.close(); }
+}));
+
+test('Kokoro cancellation is scoped to its pack and never publishes a partial install', () => fixture(async directory => {
+  const started = Promise.withResolvers();
+  const manager = createAudioTemplates({ dataDir: directory, resolvePython: () => process.execPath,
+    download: async () => 'fixture', installKokoro: async ({ signal }) => {
+      started.resolve(signal);
+      await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+    } });
+  try {
+    await manager.install('kokoro-zf-004');
+    const signal = await started.promise;
+    await assert.rejects(manager.install('kokoro-zm-016'), /正在下载/);
+    manager.cancel('mambo-zh');
+    assert.equal(signal.aborted, false);
+    manager.cancel('kokoro-zm-010');
+    assert.equal((await done(manager)).installation.status, 'cancelled');
+    await assert.rejects(stat(kokoroPaths(directory).ready), { code: 'ENOENT' });
+    assert.ok(!(await readdir(join(directory, 'voice'))).some(name => name.startsWith('.kokoro-')));
+  } finally { await manager.close(); }
+}));
+
+test('a Chinese script still uses the tuned OS voice after installation, with the original sound available separately', () => fixture(async directory => {
+  const manager = createAudioTemplates({ dataDir: directory, download: async () => 'fixture', installKokoro: installTestPack });
+  try {
+    await manager.install('kokoro-zf-001');
+    assert.equal((await done(manager)).installation.status, 'completed');
+    assert.equal((await manager.catalog('Custom voice')).customVoice, 'Custom voice');
+    const text = '你好，欢迎收听。Welcome to the studio.';
+    const speak = voice => synthesizeVoice({ text, voice, outputPath: join(directory, `${voice || 'default'}.wav`) }, directory);
+    if (!['win32', 'darwin'].includes(process.platform)) {
+      await assert.rejects(speak(), /Windows SAPI or macOS say/);
+      return;
+    }
+    const tuned = await speak(), original = await speak('system-original');
+    assert.equal(tuned.voice, undefined);
+    assert.equal(original.voice, undefined);
+    assert.ok(tuned.hasAudio && original.hasAudio);
+    assert.notDeepEqual(await readFile(tuned.path), await readFile(original.path));
+  } finally { await manager.close(); }
 }));

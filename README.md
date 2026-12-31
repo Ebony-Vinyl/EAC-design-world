@@ -21,7 +21,7 @@ DeepSeek Harness 的本地视频制作与设计工作室
 
 EAC design world 为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 提供原生创作模式、模板选择和右侧作品画布，同时拥有可独立运行的本地工作台。视频录制、配音、配乐、字幕、编码与检查产生真实文件；网站、幻灯片、SVG 和文档保留源文件及版本历史。
 
-当前版本为 **v0.7.0 开发预览版**。本版加入原生分镜制作流程与深浅主题，并完成一轮架构治理；沿用 0.6.x 的参数化调色、变速运镜、网络素材与人工续剪工程导出，详见 [发布说明](docs/release-v0.7.0.md)。保留 150 个 Shotcraft 镜头、设计库、签名更新与回滚、草稿恢复和隔离预览。独立 MCP 入口支持 macOS 与 Windows，自动发现 Chrome / Edge；旁白支持 macOS say、Windows SAPI 和本地 GPT-SoVITS 曼波中文音色，桌面录制支持 Windows gdigrab 与 macOS avfoundation。模板数量代表可检索内容，不代表每个模板均可离线直接渲染。
+当前版本为 **v0.7.0 开发预览版**。本版加入原生分镜制作流程与深浅主题，并完成一轮架构治理；沿用 0.6.x 的参数化调色、变速运镜、网络素材与人工续剪工程导出，详见 [发布说明](docs/release-v0.7.0.md)。保留 150 个 Shotcraft 镜头、设计库、签名更新与回滚、草稿恢复和隔离预览。独立 MCP 入口支持 macOS 与 Windows，自动发现 Chrome / Edge；旁白支持 macOS say、Windows SAPI、本地 Kokoro 和 GPT-SoVITS 曼波中文音色，桌面录制支持 Windows gdigrab 与 macOS avfoundation。模板数量代表可检索内容，不代表每个模板均可离线直接渲染。
 
 <p align="center"><b>以下两条宣传片均为 deepseek harness + EAC design world + deepseek v4.1 flash（非 1017）一轮出的结果</b></p>
 
@@ -35,7 +35,11 @@ https://github.com/user-attachments/assets/3f6641e0-e803-48cf-b61a-2baa57f2c088
 
 https://github.com/user-attachments/assets/ca081273-1061-4656-a1b7-41d50af0aec7
 
-顶部“音频模板”提供默认音色和曼波中文，可试听、设为默认，并将曼波模型下载到本机。本地曼波中文配音的安装、默认音色和验收方式见 [配音接入说明](docs/local-mambo-voice.md)。
+在顶部 **音频模板** 或视频剪辑的 **本地音色** 中试听，喜欢哪一款就点 **设为默认**。只影响后续本地旁白，已有音轨和云端配音不变。
+
+- **自然旁白**：默认使用系统声音，柔化高音并平衡音量。选 **系统原声** 可对比未经调音的效果。设置中的“旁白声音”仍支持手填系统声线名称，清空即可恢复自然旁白。
+- **Kokoro 中文音色包**：知夏、小满（女声）和云川、松言（男声）共用一次下载，含 CPU 运行环境约 150 MiB。首次从 GitHub 和 npm 下载，需系统 `tar` 支持 bzip2、FFmpeg 和 FFprobe。安装后离线合成，无需 Python 或 API 密钥。下载不会自动切换音色。
+- **曼波中文**：使用独立的 GPT-SoVITS 环境，详见 [配音接入说明](docs/local-mambo-voice.md)。
 
 ## 目录
 
@@ -129,7 +133,7 @@ npm run motion:verify
 - 视频剪辑与导出需要 **FFmpeg / FFprobe 7 或更新版本**，并位于 `PATH`。
 - 浏览器录制、HTML 逐帧渲染和文档导出自动查找已安装的 **Chrome / Edge**；可通过 `EAC_BROWSER` 指定兼容 Chromium 可执行文件。
 - Harness 插件模式要求宿主提供 conversation、settings 和 right-sidebar 槽位；也可独立打开本地工作台。
-- 桌面录制支持 Windows（gdigrab）与 macOS（avfoundation，需屏幕录制权限）；旁白支持 Windows SAPI、macOS 系统 say 与本地 GPT-SoVITS 曼波中文音色；Linux 桌面录制尚未实现。
+- 桌面录制支持 Windows（gdigrab）与 macOS（avfoundation，需屏幕录制权限）；Linux 桌面录制尚未实现。Kokoro 本地配音提供 Windows、macOS、Linux 的 x64 和 arm64 运行包。
 - 可选转录：Python、`faster-whisper` 及已下载到本地的兼容模型目录。默认使用用户数据目录中的 `models/faster-whisper-tiny`，也可通过 `EAC_WHISPER_MODEL_PATH` 指定模型，`EAC_PYTHON` 指定解释器；运行时不会替你下载模型。`PyAV` 19 起移除了 `metadata_errors` 参数，`scripts/transcribe.py` 已同时兼容新旧签名；若自行安装依赖遇到解码报错，可用 `pip install "av<19"`。真实 ASR 集成测试需显式设置 `EAC_WHISPER_MODEL_PATH`，其余输入校验、取消和输出协议测试无需下载模型。
 
 ## 快速开始

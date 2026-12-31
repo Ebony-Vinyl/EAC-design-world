@@ -1779,38 +1779,30 @@ svg { flex-shrink: 0; }
 .narration-output audio { width: 100%; }
 .narration-output .button-row { justify-content: space-between; margin: 0; }
 
-/* Audio templates follow the existing glass cards and pill navigation. */
-.audio-template-workspace { max-width: 1120px; margin: 0 auto; }
-.audio-template-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.audio-template-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
-.audio-template-card { overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: rgba(var(--surface-rgb), .85); box-shadow: var(--shadow-sm); transition: border-color .2s, box-shadow .2s; }
-.audio-template-card.selected { border-color: rgba(77,107,254,.5); box-shadow: var(--shadow-md), 0 0 0 3px var(--blue-soft); }
-.audio-template-art { height: 200px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 25% 30%, #fff 0%, transparent 65%), linear-gradient(130deg,#e8eefb,#dde6fb); color: #7390cf; }
-.audio-template-card.mambo .audio-template-art { color: #6774ee; background: radial-gradient(ellipse at 25% 30%, #fff 0%, transparent 60%), linear-gradient(135deg,#eae7ff,#dae7ff 65%,#e7f5ff); }
-.audio-art-orbit { position: absolute; width: 290px; height: 290px; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; right: -45px; top: -120px; box-shadow: 0 0 0 34px rgba(255,255,255,.12), 0 0 0 68px rgba(255,255,255,.08); }
-.audio-art-icon { position: absolute; left: 28px; top: 24px; width: 48px; height: 48px; display: grid; place-items: center; background: rgba(var(--surface-rgb), .6); border: 1px solid rgba(255,255,255,.85); border-radius: 15px; box-shadow: var(--shadow-xs); }
-.audio-art-wave { height: 78px; position: absolute; left: 24%; right: 10%; top: 55px; display: flex; gap: 7px; align-items: center; justify-content: center; transform: rotate(-5deg); }
-.audio-art-wave i { width: 7px; min-width: 3px; max-width: 8px; border-radius: 20px; background: currentColor; opacity: .65; box-shadow: 0 3px 8px rgba(77,107,254,.12); }
-.audio-art-caption { position: absolute; left: 28px; bottom: 23px; font-size: 10px; letter-spacing: .14em; font-weight: 600; }
-.audio-template-body { padding: 25px 27px 26px; }
-.audio-template-title { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
-.audio-template-title h2 { font-size: 22px; margin: 7px 0 0; }
-.audio-template-body > p { color: var(--muted); line-height: 1.8; min-height: 42px; margin: 16px 0; }
+/* Shared by the standalone library and the video editor dialog. */
+.dialog.audio-template-dialog { width: 960px; }
+.audio-template-dialog .audio-template-workspace { padding: clamp(12px, 3vw, 24px); }
+.audio-template-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 1120px; margin: 0 auto; overflow-wrap: anywhere; }
+.audio-template-toolbar, .audio-download-row, .audio-template-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.audio-template-toolbar > span, .audio-download-row > span { flex: 1 1 190px; line-height: 1.6; }
+.audio-template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 10px; margin-top: 12px; }
+.audio-template-card, .audio-pack { min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: 16px; background: rgba(var(--surface-rgb), .85); }
+.audio-pack { background: var(--blue-soft); }
+.audio-template-card.selected { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); }
+.audio-template-info { flex: 1 1 180px; min-width: 0; }
+.audio-template-title, .audio-template-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.audio-template-title > svg { color: var(--blue); }
+.audio-template-title h3 { font-size: 15px; margin: 0; }
+.audio-template-info p { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 5px 0 0; }
 .audio-selected { display: flex; gap: 5px; align-items: center; padding: 5px 9px; border-radius: 20px; background: var(--blue-soft); color: var(--blue); font-size: 10px; white-space: nowrap; }
-.audio-local-status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; margin: 20px 0; }
-.audio-template-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.audio-template-actions .button { flex: 1 1 auto; justify-content: center; }
-.audio-template-body audio { display: block; width: 100%; height: 40px; margin-top: 18px; }
-.audio-template-body .inline-error { min-height: 0; color: var(--err); overflow-wrap: anywhere; }
+.audio-template-workspace .button { min-height: 32px; padding: 6px 11px; font-size: 12px; }
+.audio-template-card audio { display: block; width: 100%; height: 34px; margin-top: 10px; }
+.audio-download { margin-top: 10px; }
 .audio-install-progress { display: grid; gap: 10px; padding: 14px; margin: 16px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--blue-soft); font-size: 11px; }
 .audio-install-progress > div { display: flex; gap: 7px; align-items: center; }
 .audio-install-progress progress { width: 100%; height: 6px; border: 0; border-radius: 10px; accent-color: var(--blue); }
 .audio-install-progress small { color: var(--muted); }
-.audio-template-note { display: flex; gap: 12px; margin-top: 26px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); background: rgba(var(--surface-rgb), .45); }
-.audio-template-note strong { color: var(--text); font-size: 12px; }
-.audio-template-note p { margin: 6px 0 0; font-size: 11px; line-height: 1.8; }
-.audio-template-loading { display: flex; gap: 10px; justify-content: center; padding: 70px; color: var(--muted); }
-@media (max-width: 720px) { .audio-template-grid { grid-template-columns: 1fr; } .audio-template-body { padding: 22px; } .audio-template-art { height: 175px; } }
+.audio-template-loading { display: flex; gap: 10px; justify-content: center; padding: 45px 0; color: var(--muted); }
 .timeline-preview{display:grid;gap:10px;margin:16px 0}.timeline-preview-stage{position:relative;width:min(100%,720px);max-height:440px;background:#000;overflow:hidden;margin:auto}.timeline-preview-stage video,.timeline-preview-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}.timeline-preview-stage audio{display:none}.timeline-preview-stage>span{position:absolute;inset:0;display:grid;place-items:center;color:#b7c1d6;font-size:13px}.timeline-transport{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}.timeline-transport label{display:flex;align-items:center;gap:8px}.timeline-transport input{width:100px}.video-workspace{max-width:1600px;margin:auto}.video-workspace .section-toolbar{flex-wrap:wrap;gap:12px}.video-workspace .button-row{flex-wrap:wrap}.video-workspace .button-row>label{display:flex;align-items:center;gap:8px}.video-import{padding:16px;border:1px solid var(--border,#80808033);border-radius:10px;display:grid;gap:12px;margin:12px 0}.video-import form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.video-import form label{display:grid;gap:6px;flex:1;min-width:220px}.video-import>label{display:grid;gap:6px}.video-export{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px;margin-top:12px;border:1px solid var(--border,#80808033);border-radius:10px}.video-export video{width:min(100%,480px);display:block;background:#000}.timeline-editor .section-toolbar .button-row{flex-wrap:wrap}.video-workspace .dw-project-form{padding:20px}
 @media(min-width:1100px){.video-workspace{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px}.video-workspace>.section-toolbar,.video-workspace>.inline-error,.video-workspace>.video-export{grid-column:1/-1}.video-workspace>.video-import{align-self:start;margin:0}.video-workspace>.video-import form label{min-width:0;flex-basis:100%}.video-workspace>.timeline-editor{min-width:0}.video-workspace>.video-import>.button{width:100%}.video-workspace .timeline-preview-stage{max-height:320px}}
 

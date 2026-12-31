@@ -49,6 +49,7 @@ const secretSettings = [
   ['audioApiKey', '音乐与音效 API Key（fal）', '填写 fal 音乐与音效服务密钥'],
 ];
 const secretConfigured = (settings, key) => Boolean(settings?.[`${key}Configured`]);
+const localVoiceCapability = capabilities => capabilities?.find(item => item.id === 'voice');
 const pickerIdPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 const pickerQuery = new URLSearchParams(window.location.search);
 const pickerPage = pickerQuery.get('view') === 'templates';
@@ -319,7 +320,8 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
     setDirty(true);
   };
   const resetSecrets = () => { setSecrets(Object.fromEntries(secretSettings.map(([key]) => [key, '']))); setCleared(new Set()); };
-  const mamboVoice = capabilities.find(item => item.id === 'voice')?.voices?.find(item => item.id === 'mambo-zh');
+  const voices = localVoiceCapability(capabilities)?.voices || [];
+  const chosenVoice = voices.find(voice => voice.id === draft.ttsVoice);
   const submit = async event => {
     event.preventDefault();
     const body = { ...draft };
@@ -343,13 +345,14 @@ function SettingsView({ settings, capabilities, onSave, busy, connected }) {
       {section === 'production' && <form className="settings-form" onSubmit={submit}>
         <div className="section-heading"><Folder size={19} /><div><h2>输出与制作</h2><p>项目文件位置与默认制作规格</p></div></div>
         <label>输出目录<input required value={draft.outputRoot || ''} placeholder="D:\EAC design world\output" onChange={event => set('outputRoot', event.target.value)} /></label>
-        <div className="form-row"><label>旁白声音<input list="narration-voices" value={draft.ttsVoice || ''} placeholder="系统默认或已安装声线名称" onChange={event => set('ttsVoice', event.target.value)} /></label><label>默认画质<select aria-label="默认画质" value={draft.quality || 'draft'} onChange={event => set('quality', event.target.value)}><option value="draft">草稿 · Draft</option><option value="production">正式 · Production</option></select></label></div>
-        <datalist id="narration-voices"><option value="mambo-zh">曼波中文 · 本地</option></datalist>
+        <div className="form-row"><label>旁白声音<input list="narration-voices" value={draft.ttsVoice || ''} placeholder="自然旁白" onChange={event => set('ttsVoice', event.target.value)} /></label><label>默认画质<select aria-label="默认画质" value={draft.quality || 'draft'} onChange={event => set('quality', event.target.value)}><option value="draft">草稿 · Draft</option><option value="production">正式 · Production</option></select></label></div>
+        <datalist id="narration-voices">{voices.filter(voice => voice.id && voice.available).map(voice => <option key={voice.id} value={voice.id}>{voice.name}</option>)}</datalist>
+        <div className="button-row"><Button type="button" variant="secondary" disabled={!draft.ttsVoice} onClick={() => set('ttsVoice', '')}>恢复自然旁白</Button>
+          <span className="muted">{chosenVoice?.name || draft.ttsVoice || '自然旁白'} · {chosenVoice?.available === false ? chosenVoice.detail || '当前不可用' : '可手填系统声音名称，或在「音频模板」中试听和下载。'}</span></div>
         <div className="section-heading small"><Radio size={16} /><div><h3>Kokoro 云端配音</h3><p>在动效工作台的「视频剪辑」中选择语言和音色，生成候选后试听并采纳；本地旁白仍使用上方声音。</p></div></div>
         <SecretField settingKey="ttsApiKey" label="云端配音 API Key" hint="填写 fal.ai Key，仅发送至官方配音队列；按服务实际用量计费" configured={secretConfigured(settings, 'ttsApiKey')} value={secrets.ttsApiKey} cleared={cleared.has('ttsApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('ttsApiKey', value)} onClear={() => clearSecret('ttsApiKey')} />
         <SecretField settingKey="audioApiKey" label="音乐与音效 API Key（fal）" hint="填写独立的 fal 音乐与音效密钥" configured={secretConfigured(settings, 'audioApiKey')} value={secrets.audioApiKey} cleared={cleared.has('audioApiKey')} disabled={Boolean(busy)} onChange={value => setSecret('audioApiKey', value)} onClear={() => clearSecret('audioApiKey')} />
         <p className="muted">音乐与音效请求会发送至 fal 服务并按实际用量计费；云端权限和额度以账号为准。</p>
-        <div className="button-row"><Button type="button" variant="secondary" disabled={!mamboVoice?.available || draft.ttsVoice === 'mambo-zh'} onClick={() => set('ttsVoice', 'mambo-zh')}>使用曼波中文</Button><span className="muted">{draft.ttsVoice === 'mambo-zh' ? '已选择曼波中文' : '留空使用系统默认声音'}{mamboVoice?.available === false ? ` · ${mamboVoice.detail}` : ''}</span></div>
         <div className="section-heading small"><Search size={16} /><div><h3>网络素材与配乐</h3><p>免费注册获取 API Key 后填入；已保存的 Key 不会显示，留空即保持不变</p></div></div>
         <div className="form-row">{secretSettings.slice(0, 2).map(([key, label, hint]) => <SecretField key={key} settingKey={key} label={label} hint={hint} configured={secretConfigured(settings, key)}
           value={secrets[key]} cleared={cleared.has(key)} disabled={busy === 'settings'} onChange={value => setSecret(key, value)} onClear={() => clearSecret(key)} />)}</div>
@@ -551,8 +554,8 @@ function WorkflowView({ project, busy, onJob, onPlan, jobs, capabilities, connec
   const speechDisabled = !speechAsset || !connected || Boolean(busy) || Boolean(speechJob) || Boolean(captionJob) || transcription?.available === false;
   const latestSpeechJob = jobs.find(job => ['transcribe', 'rough-cut'].includes(job.type) && job.params?.assetId === speechAsset?.id);
   const latestCaptionJob = jobs.find(job => job.type === 'captions' && job.params?.assetId === speechAsset?.id);
-  const voiceCapability = capabilities.find(item => item.id === 'voice');
-  const voiceLabel = voiceCapability?.voices?.find(item => item.id === (settings?.ttsVoice || ''))?.name || settings?.ttsVoice || '系统默认';
+  const voiceCapability = localVoiceCapability(capabilities);
+  const voiceLabel = voiceCapability?.voices?.find(item => item.id === (settings?.ttsVoice || ''))?.name || settings?.ttsVoice || '自然旁白';
   const voiceJob = jobs.find(job => job.type === 'voice' && job.params?.provider !== 'fal' && isActive(job));
   const lastVoiceJob = jobs.find(job => job.type === 'voice' && job.params?.provider !== 'fal');
   const captionDisabled = !connected || Boolean(busy) || Boolean(speechJob) || Boolean(captionJob)
@@ -763,6 +766,7 @@ function App() {
   const title = { studio: '制作工作台', templates: '视觉模板', audio: '音频模板', design: '设计工作台', workflow: '制作流程', jobs: '任务队列', assets: '素材与输出', maintenance: '插件维护', settings: '工作空间设置' }[view];
   const subtitle = { studio: '从一份简报，开始下一支作品。', templates: '找到适合表达的视觉语言。', audio: '选择声音，为下一段文案找到合适的表达。', design: '从设计库选择体系与模板，创作网站、幻灯片、文档与图片。', workflow: '连接素材、镜头、声音与最终成片。', jobs: '追踪每一次录制、生成与渲染。', assets: '项目素材与真实制作输出。', maintenance: '版本、更新、热重载与公告。', settings: '设置输出目录、制作画质与旁白声音。' }[view];
   const eyebrow = { studio: 'PRODUCTION STUDIO', templates: 'VISUAL LIBRARY', audio: 'AUDIO LIBRARY', design: 'DESIGN WORKSPACE', workflow: 'PRODUCTION CONTROL', jobs: 'PRODUCTION CONTROL', assets: 'PRODUCTION CONTROL', maintenance: 'PLUGIN MAINTENANCE', settings: 'WORKSPACE PREFERENCES' }[view];
+  const voiceCount = localVoiceCapability(data.capabilities)?.voices?.length;
   const newProject = () => { setForm({ ...initialForm, templateId: templateId || initialForm.templateId }); setDialog('project'); };
   if (picker) return <PickerView templates={templates} designSystems={designSystems} selectedId={templateId} connected={connected} mode={pickerModeState} kind={pickerKindState} selectedSystemId={designSystemId}
     onSelect={selectTemplate} onSelectSystem={selectDesignSystem} onKindChange={setPickerKindState}
@@ -772,7 +776,7 @@ function App() {
   return <div className="app-shell">
     <header className="app-topnav">
       <Brand compact />
-      <nav className="topnav-items" aria-label="工作空间导航">{navEntries.map(([id, Icon, label]) => <button key={id} className={`topnav-item ${view === id ? 'active' : ''}`} onClick={() => changeView(id)}><Icon size={16} strokeWidth={1.7} /><span>{label}</span>{id === 'jobs' && activeJobs.length > 0 && <span className="nav-badge">{activeJobs.length}</span>}{id === 'templates' && <span className="nav-count">{templates.length}</span>}{id === 'audio' && <span className="nav-count">2</span>}</button>)}</nav>
+      <nav className="topnav-items" aria-label="工作空间导航">{navEntries.map(([id, Icon, label]) => <button key={id} className={`topnav-item ${view === id ? 'active' : ''}`} onClick={() => changeView(id)}><Icon size={16} strokeWidth={1.7} /><span>{label}</span>{id === 'jobs' && activeJobs.length > 0 && <span className="nav-badge">{activeJobs.length}</span>}{id === 'templates' && <span className="nav-count">{templates.length}</span>}{id === 'audio' && voiceCount > 0 && <span className="nav-count">{voiceCount}</span>}</button>)}</nav>
       <div className="topnav-right">
         <ThemeControl />
         {project && !['settings', 'maintenance'].includes(view) && <span className="current-project"><Folder size={13} />{project.title}</span>}

@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { localVoiceConfiguration, localVoiceCapability } from '../src/local-voice.mjs';
+import { KOKORO_VOICES, narrationPhrases } from '../src/local-kokoro.mjs';
 import { synthesizeVoice } from '../src/media/index.mjs';
 
 const worker = fileURLToPath(new URL('../scripts/gpt-sovits-worker.py', import.meta.url));
@@ -62,6 +63,23 @@ async function waitFor(fn, timeout = 10000) {
   while (Date.now() < deadline) { const value = await fn(); if (value) return value; await new Promise(r => setTimeout(r, 30)); }
   throw new Error('Condition timeout');
 }
+
+test('local narration keeps named system voices and exposes distinct offline speakers', async () => {
+  const capability = await localVoiceCapability('Test System Voice');
+  assert.match(capability.detail, /Test System Voice/);
+  assert.equal(new Set(KOKORO_VOICES.map(v => v.speaker)).size, 4);
+  assert.deepEqual(capability.voices.filter(v => v.pack === 'kokoro').map(v => v.id), KOKORO_VOICES.map(v => v.id));
+});
+
+test('Kokoro bounds long text at clause boundaries without losing punctuation, decimals or supplementary characters', () => {
+  const first = '中文旁白'.repeat(9) + '，';
+  const text = first + '𠀀'.repeat(151) + '！\n今天是 12.31。再见！';
+  const parts = [...narrationPhrases(text)];
+  assert.equal(parts[0], first);
+  assert.equal(parts.join(''), text);
+  assert.ok(parts.some(p => p.includes('12.31')));
+  assert.ok(parts.every(p => p.isWellFormed() && [...p].length <= 72));
+});
 
 test('local voice detects configured paths and fails closed for a missing selected model', () => fixture(async ({ config, configPath, root }) => {
   assert.equal((await localVoiceConfiguration()).profileId, 'mambo-gpt-sovits-v1');

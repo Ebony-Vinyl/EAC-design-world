@@ -56,7 +56,7 @@ flowchart TD
   UI --> Policy
   Media --> FFmpeg[FFmpeg / FFprobe]
   Media --> Browser[Chromium / deterministic template worker]
-  Media --> Voice[Local SAPI / say / GPT-SoVITS]
+  Media --> Voice[Local SAPI / say / Kokoro / GPT-SoVITS]
 ```
 
 ## Boundaries to preserve
@@ -86,6 +86,12 @@ flowchart TD
   Adoption checks candidate ownership/hash and the current project revision, then
   uses normal asset import; it does not automatically change the timeline. UI guards
   unsaved drafts. Cancelling local work cannot guarantee that a remote render stops.
+- Local narration: an empty `ttsVoice` retains the tuned system default. Audio
+  templates install a shared Kokoro pack under the local data directory, verify
+  pinned downloads and a real preview before publication, and select voices via
+  the existing engine settings operation. `src/media/kokoro-worker.mjs` loads the
+  local native runtime only in a cancellable child. This keeps CPU inference off
+  the host thread and avoids requiring Python or a new host dependency on update.
 - Cloud narration: existing `voice` jobs with explicit `provider=fal` produce Kokoro
   candidates. A separate write-only credential never falls back to image/video keys.
   Language endpoints and exact voices/speed follow checked official schemas. Shared

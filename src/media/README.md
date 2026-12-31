@@ -42,9 +42,17 @@ Exports from `src/media/index.mjs`:
   through a file, never interpolated into PowerShell code); macOS uses `say -f`
   to read the UTF-8 text file and writes 16-bit PCM WAVE directly. Named voice
   must exist (macOS, see `say -v '?'`); omitted
-  voice uses the OS default. Rate is an integer -10..10, default 0; macOS maps
+  voice uses the OS default with mild EQ, compression and peak limiting.
+  `system-original` preserves unprocessed system speech. Explicit system names
+  bypass processing. Rate is an integer -10..10, default 0; macOS maps
   it onto a words-per-minute range around the 175 wpm default.
   WAV is generated then converted by FFmpeg to the requested audio extension.
+  `kokoro-zf-001` (知夏), `kokoro-zf-004` (小满), `kokoro-zm-010` (云川) and
+  `kokoro-zm-016` (松言) select the optional local Kokoro v1.1-zh int8 pack.
+  The Node worker streams 24 kHz mono PCM to staging, then FFmpeg normalizes
+  loudness. The result includes `voice: { id, name, engine: 'kokoro-local', speed }`.
+  The engine supplies the installation directory separately from job inputs.
+  Missing packs fail explicitly; synthesis never downloads or calls a cloud API.
   `voice: "mambo-zh"` selects a locally configured, pinned GPT-SoVITS v2 voice
   on any supported Python platform. Missing configuration or changed model hashes
   fail explicitly. See [local voice setup](../../docs/local-mambo-voice.md).

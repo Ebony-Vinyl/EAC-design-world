@@ -175,7 +175,7 @@ audio-generate 支持在 job_submit 顶层设置稳定的 clientRequestId。响�
 用户音乐先分析节拍；自作曲、旁白与剪辑共享节拍表。素材不足时报告缺口，不虚构画面或能力。
 处理 Review 批注时先 timeline_review get，再 reply/propose；完整 clips 保留不相关剪辑，用户在 Review 面板采纳前不得直接修改时间线或宣称已获人工认可。
 先看真实素材/分析结果再提交时间线。保留剪辑工程和源素材，使用修订号防止覆盖人工修改。
-旁白默认使用 settings.ttsVoice；本地曼波中文的 voice ID 为 mambo-zh，先确认 status 的 voice 能力可用。不可用时报告原因，不替换用户已确认的音色。
+本地旁白用 job_submit type=voice、params={text,voice?,rate?}，默认遵循 settings.ttsVoice；设置留空时使用调音后的系统声音。先查 status 中本地旁白能力的 voices 列表（含本地 Kokoro、系统原声及曼波中文 mambo-zh）；不可用时报告原因，不替换用户已确认的音色。只有明确要求云端配音时才指定 provider=fal。
 使用任务队列执行长任务，轮询至终态；检查最终文件、音量/黑场/时长和抽帧，再用视觉能力审查构图、文字和叙事。
 机器质检不等于电影级艺术验收。对未通过的项目修订并重渲，记录实际限制，不编造评分。
 读取 template_read 得到原示例时，先按用户品牌和内容定制，不直接交付他人的示例成片。

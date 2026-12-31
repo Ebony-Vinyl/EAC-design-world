@@ -302,6 +302,8 @@ async function acquireWriterLock(directory) {
 
 export async function createEngine({ dataDir, transcribeMedia: suppliedTranscriber, stagePrivateImageInputs = stagePrivateImages, videoGenerationOptions = {}, modelCatalogOptions = {}, falGenerationOptions = {} } = {}) {
   const store = new Store(dataDir);
+  // A host may override LOCALAPPDATA while explicitly mounting another EAC data directory.
+  const narrationDataDir = dataDir ? store.root : undefined;
   await mkdir(store.root, { recursive: true });
   const directory = await realpath(store.root);
   const release = await acquireWriterLock(directory);
@@ -371,7 +373,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
       { id: 'ffmpeg', name: '剪辑与编码', available: capabilityCache.get('ffmpeg') && capabilityCache.get('ffprobe'), detail: 'FFmpeg / FFprobe 本地执行' },
       { id: 'browser', name: '真实网页录制', available: Boolean(browserPath), detail: browserPath || browserError },
       { id: 'desktop', name: '桌面录制', available: ['win32', 'darwin'].includes(process.platform) && capabilityCache.get('ffmpeg'), detail: process.platform === 'darwin' ? 'macOS avfoundation（需屏幕录制权限），按任务时长录制' : 'Windows gdigrab，按任务时长录制' },
-      await localVoiceCapability(store.state.settings.ttsVoice),
+      await localVoiceCapability(store.state.settings.ttsVoice, narrationDataDir),
       { id: 'cloud-voice', name: 'Kokoro 云端配音', ...await cloudVoiceStatus(runtimeSettings()) },
       { id: 'music', name: '原创器乐', available: true, detail: '共享节拍网格的本地合成器' },
       { id: 'captions', name: '时间线字幕', available: capabilityCache.get('ffmpeg'), detail: '时间戳映射、中文 ASS 字幕与成片烧录' },
@@ -698,7 +700,8 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
       }
       case 'voice': {
         const outputPath = await jobOutput(job, 'voice.wav');
-        const result = await tools.synthesizeVoice({ ...params, voice: params.voice || store.state.settings.ttsVoice || undefined, outputPath, ...signalOptions });
+        const result = await tools.synthesizeVoice({ text: params.text, rate: params.rate,
+          voice: params.voice || store.state.settings.ttsVoice || undefined, outputPath, ...signalOptions }, narrationDataDir);
         await store.updateProject(project.id, (p) => { p.voicePath = outputPath; p.voiceInfo = result.voice || null; });
         return result;
       }
@@ -1726,7 +1729,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
   await recoveryFiles.prune({ jobs: store.state.jobs, activeJobIds: new Set(), entryBudget: 128 }).catch(() => {});
   for (const job of store.state.jobs) await refreshRecoveryView(job);
   const engine = {
-    store, designStore, capabilities, library, activeWork,
+    store, designStore, capabilities, library, activeWork, narrationDataDir,
     setMaintenanceMode(value) { maintenanceMode = value; },
     async state({ includeTemplates = true } = {}) {
       const { composer, timelineReviews, generationCatalogs, ...state } = store.snapshot();
