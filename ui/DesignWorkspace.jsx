@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDownToLine, ArrowRight, Check, ChevronLeft, ChevronRight, CircleAlert,
+  ArrowDownToLine, Check, ChevronLeft, ChevronRight, CircleAlert,
   Code2, ExternalLink, Eye, FileImage, FileText, Film, FolderOpen, Layers3,
   LayoutGrid, ListVideo, LoaderCircle, Monitor, Palette, Plus, RefreshCw, Save,
   Search, Smartphone, Sparkles, Tablet, Type, WandSparkles, X,
@@ -11,6 +11,7 @@ import { matchesTemplate } from './library-selection.mjs';
 import './design-workspace.css';
 import LibraryThumbnail from './LibraryThumbnail';
 import Dialog from './Dialog';
+import { Button, Empty } from './WorkspaceControls.jsx';
 import ThemeControl from './ThemeControl';
 import MotionEditor from './MotionEditor';
 import VideoWorkspace from './VideoWorkspace';
@@ -66,17 +67,6 @@ function storeEditorDraft(key, draft) {
     if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
     else sessionStorage.removeItem(key);
   } catch { /* Keep the in-memory draft when browser storage is full or blocked. */ }
-}
-
-function Button({ icon: Icon, children, variant = 'secondary', busy, disabled, className = '', ...props }) {
-  return <button className={`button ${variant} ${className}`} disabled={busy || disabled} {...props}>
-    {busy ? <LoaderCircle size={15} className="spin" /> : Icon && <Icon size={15} />}
-    {children}
-  </button>;
-}
-
-function Empty({ icon: Icon = Layers3, title, description, action }) {
-  return <div className="empty"><Icon size={27} strokeWidth={1.4} /><strong>{title}</strong>{description && <p>{description}</p>}{action}</div>;
 }
 
 function Swatches({ colors, size = 34 }) {
@@ -731,7 +721,7 @@ function CanvasItemPreview({ item, device }) {
   return <div className="dw-preview-frame dw-device" data-device={device} style={{ width }}><iframe key={`${item.id}:${item.revision}`} title={`${item.name} 预览`} src={previewUrl} sandbox="allow-scripts allow-downloads" loading="lazy" /></div>;
 }
 
-export function DesignCanvas({ sessionId = '', mode = 'design' }) {
+export function DesignCanvas({ sessionId = '' }) {
   const [design, setDesign] = useState([]);
   const [videos, setVideos] = useState([]);
   const [content, setContent] = useState({});

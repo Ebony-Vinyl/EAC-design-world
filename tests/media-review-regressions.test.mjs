@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { fixture, rawFrame, pixelAt, pngPixels } from './fixtures/media-frames.mjs';
 import { renderTimeline, gradePreview } from '../src/media/index.mjs';
 
 // Regression tests for the confirmed review findings: RGB (not YUV) glow blending, one preview
@@ -12,50 +11,10 @@ import { renderTimeline, gradePreview } from '../src/media/index.mjs';
 // both sides, paired per-frame clipping guardrails, and output parent creation.
 // Fixtures are tiny lavfi clips generated at test time; no binary assets are stored in the repo.
 
-async function fixture(args, path) {
-  const child = spawn('ffmpeg', ['-hide_banner', '-y', '-loglevel', 'error', ...args, path], { windowsHide: true });
-  const [code] = await once(child, 'close');
-  assert.equal(code, 0);
-}
-
 // The source options belong to the color filter; extra drawbox filters follow it.
 async function clip(path, { color = '0x808080', drawbox, size = '160x90', rate = 12, duration = 2 } = {}) {
   const graph = `color=c=${color}:s=${size}:r=${rate}:d=${duration}${drawbox ? `,drawbox=${drawbox}` : ''}`;
   await fixture(['-f', 'lavfi', '-i', graph, '-c:v', 'libx264', '-pix_fmt', 'yuv420p'], path);
-}
-
-async function rawFrame(path, at, width, height) {
-  const child = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(at), '-i', path,
-    '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { windowsHide: true });
-  const chunks = [];
-  child.stdout.on('data', (chunk) => chunks.push(chunk));
-  const [code] = await once(child, 'close');
-  assert.equal(code, 0);
-  const buffer = Buffer.concat(chunks);
-  assert.ok(buffer.length >= width * height * 3, 'expected a full decodable frame');
-  return buffer;
-}
-
-function pixelAt(buffer, width, x, y) {
-  const offset = (y * width + x) * 3;
-  return { r: buffer[offset], g: buffer[offset + 1], b: buffer[offset + 2] };
-}
-
-async function pngPixels(path) {
-  const probe = spawn('ffprobe', ['-v', 'error', '-select_streams', 'v:0',
-    '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path], { windowsHide: true });
-  const probeChunks = [];
-  probe.stdout.on('data', (chunk) => probeChunks.push(chunk));
-  const [probeCode] = await once(probe, 'close');
-  assert.equal(probeCode, 0);
-  const [width, height] = Buffer.concat(probeChunks).toString('utf8').trim().split(',').map(Number);
-  const child = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', path,
-    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { windowsHide: true });
-  const chunks = [];
-  child.stdout.on('data', (chunk) => chunks.push(chunk));
-  const [code] = await once(child, 'close');
-  assert.equal(code, 0);
-  return { buffer: Buffer.concat(chunks), width, height };
 }
 
 function luma(buffer, width, x, y) {

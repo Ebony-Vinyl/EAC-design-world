@@ -42,7 +42,7 @@ export function duckLoadCache(entries) {
   };
 }
 
-function createFiber(registry, plugin, config, { uid, entry, parent }) {
+function createFiber(config, { uid, entry, parent }) {
   const fiber = {
     uid, entry, parent, _config: config, _disposed: false,
     async await() { return fiber; },
@@ -81,7 +81,7 @@ export function createContractHarness({ cacheEntries = new Map(), cacheKind = 'm
     plugin(plugin, config) {
       let runtime = runtimes.get(plugin);
       if (!runtime) { runtime = { callback: plugin, fibers: [] }; runtimes.set(plugin, runtime); }
-      const fiber = createFiber(registry, plugin, config, { uid: nextUid++, parent: { registry } });
+      const fiber = createFiber(config, { uid: nextUid++, parent: { registry } });
       runtime.fibers.push(fiber);
       fibers.push(fiber);
       events.push(`plugin:${plugin.version ?? '?'}`);
@@ -103,6 +103,6 @@ export function createContractHarness({ cacheEntries = new Map(), cacheKind = 'm
     loader, registry,
     fiber: { runtime: { callback: pluginExports } },
   };
-  runtimes.set(pluginExports, { callback: pluginExports, fibers: [createFiber(registry, pluginExports, { from: 'harness' }, { uid: nextUid++, parent: { registry } })] });
+  runtimes.set(pluginExports, { callback: pluginExports, fibers: [createFiber({ from: 'harness' }, { uid: nextUid++, parent: { registry } })] });
   return { ctx, loader, registry, events, fibers, cache, imports, pluginExports, runtimes };
 }

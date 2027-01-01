@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ExternalLink, Palette, Plus, Redo2, RotateCcw, Scissors, Trash2, Undo2, Volume2 } from 'lucide-react';
+import { Check, ExternalLink, Palette, Redo2, RotateCcw, Scissors, Trash2, Undo2, Volume2 } from 'lucide-react';
 import { hasScalarOverride, removeScalarOverride, resolveGradingValues } from './grading-values.mjs';
 import TimelinePreview from './TimelinePreview';
 import TimelineComposition, { ClipInset } from './TimelineComposition';
@@ -287,23 +287,21 @@ export default function TimelineEditor({ project, onSave, onRestore, busy: exter
     setDirty(true);
     setClips(rows => rows.map((row, index) => {
       if (index !== drag.index) return row;
-      let next = { ...row };
       if (drag.mode === 'move') {
         const track = drag.targets.find(target => event.clientY >= target.top && event.clientY < target.bottom)?.track ?? Number(drag.clips[index].track || 0);
-        next = editTimelineClip(drag.clips, index, { track, start: Math.max(0, Math.round((drag.start + delta) * 100) / 100) });
-      } else if (drag.mode === 'trim-start') {
+        return editTimelineClip(drag.clips, index, { track, start: Math.max(0, Math.round((drag.start + delta) * 100) / 100) });
+      }
+      if (drag.mode === 'trim-start') {
         // Trimming the head converts timeline seconds to source seconds at the captured speed, so the same
         // footage stays under the cursor instead of sliding. It can only move right into the
         // clip's own footage or left over footage the clip still has before its in-point.
         const shift = Math.min(delta, drag.duration - 0.1);
-        next = editTimelineClip(drag.clips, index, { start: Math.round((drag.start + shift) * 100) / 100 }, 'trim-start');
-      } else {
-        // A trailing trim cannot run past the end of the source material, which the service
-        // rejects on save as a clip longer than its asset.
-        const limit = drag.sourceLimit === null ? Infinity : Math.max(0.1, drag.sourceLimit);
-        next = editTimelineClip(drag.clips, index, { duration: Math.min(limit, Math.max(0.1, Math.round((drag.duration + delta) * 100) / 100)) });
+        return editTimelineClip(drag.clips, index, { start: Math.round((drag.start + shift) * 100) / 100 }, 'trim-start');
       }
-      return next;
+      // A trailing trim cannot run past the end of the source material, which the service
+      // rejects on save as a clip longer than its asset.
+      const limit = drag.sourceLimit === null ? Infinity : Math.max(0.1, drag.sourceLimit);
+      return editTimelineClip(drag.clips, index, { duration: Math.min(limit, Math.max(0.1, Math.round((drag.duration + delta) * 100) / 100)) });
     }), !dragged.current);
     dragged.current = true;
   };

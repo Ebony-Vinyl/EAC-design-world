@@ -45,7 +45,7 @@ before(async () => {
   await engine.handle('asset_import', { projectId: project.id, path: shot });
   const imported = await engine.handle('project_get', { projectId: project.id });
   shot = imported.assets[0].path;
-  const seeded = await engine.handle('timeline_update', {
+  await engine.handle('timeline_update', {
     projectId: project.id, revision: imported.revision,
     clips: fixtureClips('export').map((clip) => ({ ...clip, assetId: imported.assets[0].id })),
     captions: [{ start: 0.2, end: 1.2, text: '续剪字幕' }],
@@ -224,7 +224,7 @@ test('custom grading without a preset is labelled as such and explicit zeros sur
     const scratch = await engine.handle('project_create', { title: 'Custom grading regression', width: 160, height: 90, fps: 12 });
     const imported = await engine.handle('asset_import', { projectId: scratch.id, path: shot });
     const projectId = scratch.id;
-    const seeded = await engine.handle('timeline_update', {
+    await engine.handle('timeline_update', {
       projectId, revision: imported.revision,
       clips: [{ ...fixtureClips('grading')[0], assetId: imported.assets[0].id }],
     });

@@ -20,13 +20,11 @@ import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createRequire } from 'node:module';
 import {
   selfReload, isReloading, packageUrlOf, entryUrlOf, packageCacheKeys, purgeCaches, restoreCaches, watchPackage,
 } from '../src/maintenance-reload.mjs';
 import { createContractHarness, loadCacheWithStickyDelete, duckLoadCache } from './fixtures/maintenance-host.mjs';
 
-const require = createRequire(import.meta.url);
 const CORDIS_CANDIDATES = [
   'C:/Users/HUAWEI/.dsh/profiles/desktop/node_modules/@deepseek-ai/cordis/lib/index.js',
   'D:/dsh real subagent/node_modules/@deepseek-ai/cordis/lib/index.js',
@@ -219,7 +217,6 @@ test('contract harness: a re-import failure restores caches and keeps the old re
 test('contract harness: a replacement that fails to start rolls back to the previous registration', async () => {
   const base = 'file:///D:/EAC%20design%20world/';
   const pluginKey = `${base}plugin/host.mjs`;
-  let mode = 'ok';
   const harness = createContractHarness({
     cacheEntries: new Map([[pluginKey, { row: 'old' }]]),
     importModule: async () => ({ apply() {}, version: '2.0.0' }),

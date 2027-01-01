@@ -162,7 +162,7 @@ export function resolveDesignSystems(systems) {
 export function resolveLibraryTemplates(templates) {
   return resolveTemplates(templates).map(template => ({
     ...template,
-    kind: template.kind || (/motion|video/.test(template.category || '') ? 'motion' : 'motion'),
+    kind: template.kind || 'motion',
     renderable: template.renderable !== false && Boolean(template.entry || template.preview),
   }));
 }

@@ -664,7 +664,7 @@ function motionFilter(clip, info, timeline, { phase = 0 } = {}) {
 }
 
 /** geq luminance expression for one power window, evaluated in pixels at project resolution. */
-function windowMaskExpression(window, width, height, peak = 255) {
+function windowMaskExpression(window, width, height) {
   const minSide = Math.min(width, height);
   // feather 0 would divide by zero in geq; a 0.5px band reads as a hard edge.
   const feather = Math.max(window.feather * minSide, 0.5);
@@ -686,7 +686,7 @@ function windowMaskExpression(window, width, height, peak = 255) {
     const normalY = Number(Math.sin(radians).toFixed(6));
     core = `((${normalX}*(X-${centerX})+${normalY}*(Y-${centerY}))/${exprNumber(feather)}+0.5)`;
   }
-  return `${peak}*clip(${core},0,1)*${window.opacity}`;
+  return `255*clip(${core},0,1)*${window.opacity}`;
 }
 
 function validateProject(project) {

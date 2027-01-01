@@ -278,17 +278,6 @@ function assetHints(project) {
   return hints;
 }
 
-function groupByTrack(clips, compare = (a, b) => a.start - b.start || a.index - b.index) {
-  const groups = new Map();
-  for (const clip of clips) {
-    if (!groups.has(clip.track)) groups.set(clip.track, []);
-    groups.get(clip.track).push(clip);
-  }
-  return [...groups.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([, items]) => items.sort(compare));
-}
-
 /**
  * FCP7 time-remap filter. Without it Premiere/Resolve read the stretched in/out as a simple
  * trim; `timeremap` + `speed` is what actually replays the source at the EAC speed. Audio
@@ -843,7 +832,7 @@ function audioSegment(project, key, materialId, timerange, sourceTimerange, volu
   };
 }
 
-function textSegment(project, caption, index, materialId, timerange) {
+function textSegment(project, index, materialId, timerange) {
   return {
     ...baseSegment(project, 'text', String(index), materialId, timerange),
     source_timerange: null,
@@ -1156,7 +1145,7 @@ export function buildJianYingDraft(project, { draftName } = {}) {
     if (end <= start || !caption.text.trim()) continue;
     const material = textMaterial(project, caption, caption.index);
     texts.push(material);
-    const segment = textSegment(project, caption, caption.index, material.id, {
+    const segment = textSegment(project, caption.index, material.id, {
       start: micros(start), duration: micros(end - start),
     });
     textEntries.push({ start, duration: end - start, segment });

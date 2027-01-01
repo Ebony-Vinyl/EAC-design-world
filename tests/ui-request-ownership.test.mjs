@@ -9,14 +9,26 @@ import { chromium } from 'playwright';
 import { browserLaunchOptions } from '../src/browser.mjs';
 import { createEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
+import { resolveLibraryTemplates } from '../ui/templates.js';
+
+test('library templates retain explicit kinds and default to motion across categories', () => {
+  const templates = resolveLibraryTemplates([
+    { id: 'a', category: 'video' }, { id: 'b', category: 'art' },
+    { id: 'c', category: 'motion', kind: 'website' },
+  ]);
+  assert.deepEqual(templates.map(template => template.kind), ['motion', 'motion', 'website']);
+});
+
+const controls = await readFile(new URL('../ui/WorkspaceControls.jsx', import.meta.url), 'utf8');
+const helper = controls.match(/function Button\([\s\S]*?\n}\r?\n/)?.[0];
+assert.ok(helper, 'exercise the shared workspace button');
+const { code } = await transform(helper, { loader: 'jsx' });
+const Button = new Function('React', 'LoaderCircle', `${code}; return Button;`)(React, () => null);
 
 for (const file of ['main.jsx', 'DesignWorkspace.jsx']) {
   test(`${file} busy buttons remain disabled with an explicit false or undefined prop`, async () => {
     const source = await readFile(new URL(`../ui/${file}`, import.meta.url), 'utf8');
-    const helper = source.match(/function Button\([\s\S]*?\n}\r?\n/)?.[0];
-    assert.ok(helper, 'exercise the actual local button helper');
-    const { code } = await transform(helper, { loader: 'jsx' });
-    const Button = new Function('React', 'LoaderCircle', `${code}; return Button;`)(React, () => null);
+    assert.match(source, /import\s*\{[^}]*\bButton\b[^}]*\}\s*from ['"]\.\/WorkspaceControls\.jsx['"]/);
     for (const busy of [false, true]) for (const disabled of [undefined, false, true]) {
       const element = Button({ busy, disabled, children: 'Save' });
       assert.equal(Boolean(element.props.disabled), busy || Boolean(disabled), JSON.stringify({ busy, disabled }));

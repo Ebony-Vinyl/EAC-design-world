@@ -31,7 +31,6 @@ function bundle() {
     const source = await readFile(join(root, 'ui/main.jsx'), 'utf8');
     const settingsSource = [
       source.slice(source.indexOf('const editableSettings ='), source.indexOf('const pickerIdPattern =')),
-      source.slice(source.indexOf('function Button('), source.indexOf('\nfunction Status(')),
       source.slice(source.indexOf('function SettingsView('), source.indexOf('\nfunction CapabilityList(')),
     ].join('\n');
     assert.ok(settingsSource.includes('settingKey="audioApiKey"'), 'test the actual settings field');
@@ -40,8 +39,9 @@ function bundle() {
         import React, { useState, useEffect, useRef } from 'react';
         import { createRoot } from 'react-dom/client'; import { flushSync } from 'react-dom';
         import AudioGeneration from './ui/AudioGeneration.jsx'; import VideoWorkspace from './ui/VideoWorkspace.jsx';
+        import { Button } from './ui/WorkspaceControls.jsx';
         import { api } from './ui/api.js'; import './ui/styles.css'; import './ui/design-workspace.css';
-        const Folder = () => null, Radio = Folder, Search = Folder, FileImage = Folder, Film = Folder, Check = Folder, X = Folder, LoaderCircle = Folder;
+        const Folder = () => null, Radio = Folder, Search = Folder, FileImage = Folder, Film = Folder, Check = Folder, X = Folder;
         const GenerationModels = () => null, CapabilityList = () => null;
         ${settingsSource}
         window.notifications = []; window.adoptions = [];
@@ -193,7 +193,7 @@ const uncAudioPath = '\\\\server\\share\\candidate.mp3';
 
 test('music and SFX send one exact request each, use separate defaults and real MP3 playback without automatic adoption', { timeout: 60000 }, t => fixture(t, async f => {
   const entered = f.hold(), release = f.hold();
-  f.handler = async ({ path, response, body }) => {
+  f.handler = async ({ path, body }) => {
     if (path === '/api/jobs' && body.params.kind === 'music') { entered.resolve(); await release.promise; }
     return false;
   };

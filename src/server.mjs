@@ -8,7 +8,6 @@ import { getTemplates } from './catalog.mjs';
 import { createEngine } from './engine.mjs';
 import { creationLinks } from './creation-workflow.mjs';
 import { toolErrorDetails } from './tool-error.mjs';
-import { designArtifactKinds } from './design-store.mjs';
 import { VERSION } from './version.mjs';
 import { createMaintenance } from './maintenance.mjs';
 import { RELEASE_PUBLIC_KEY } from './maintenance-key.mjs';

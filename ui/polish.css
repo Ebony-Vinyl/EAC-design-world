@@ -2,10 +2,6 @@
    and embedded views. Design tokens live in styles.css; this file layers the
    feel on top: focus rings, entrance choreography, hover physics. */
 
-:root {
-  --ease-out: cubic-bezier(.2, .7, .2, 1);
-}
-
 button, a, input, textarea, select { touch-action: manipulation; }
 button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
   outline: 2px solid var(--blue);

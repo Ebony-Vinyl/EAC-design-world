@@ -26,12 +26,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1024, height: 650 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(5000);
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => localStorage.setItem('eac:project', 'existing-project'));
   await page.route(`${app.url}/picker-host.html*`, route => {
     const layout = new URL(route.request().url()).searchParams.get('layout') || 'dialog';
     return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html><head><meta charset="utf-8"><style>
       *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%}iframe{display:block;border:0;width:100%;height:100%}
       </style></head><body><script>
+      localStorage.setItem('eac:project', 'existing-project');
       window.messages=[];
       window.addEventListener('message',event=>{
         if(event.source!==document.querySelector('iframe')?.contentWindow)return;

@@ -34,8 +34,22 @@ async function seedSettings(engine, overrides = {}) {
   return { settingsFile, settings, disk };
 }
 
+function standalone(engine, root, runningVersion = '0.3.0') {
+  return createMaintenance({ engine, root, runningVersion, feedSources: [] });
+}
+
+test('maintenance reports rollback availability from the updater even with a legacy snapshot', () => setup(async ({ root, engine }) => {
+  const maintenance = standalone(engine, root);
+  try {
+    const rollback = maintenance.updater.backupDir;
+    await mkdir(rollback, { recursive: true });
+    await writeFile(join(rollback, 'snapshot.json'), '{}');
+    assert.equal(maintenance.status().updates.rollbackAvailable, false);
+  } finally { await maintenance.close(); }
+}));
+
 test('maintenance distinguishes installed/running versions and refuses fake standalone reload', () => setup(async ({ root, engine }) => {
-  const maintenance = createMaintenance({ engine, root, runningVersion: '0.2.0', feedSources: [] });
+  const maintenance = standalone(engine, root, '0.2.0');
   try {
     const state = maintenance.status();
     assert.equal(state.runningVersion, '0.2.0');
@@ -81,7 +95,7 @@ test('active production jobs prevent maintenance without cancelling the work', (
 test('announcement acknowledgements persist and failed refresh keeps cached messages', () => setup(async ({ root, engine }) => {
   await mkdir(join(root, 'feed'));
   await writeFile(join(root, 'feed/announcements.json'), JSON.stringify({ announcements: [{ id: 'fix', title: '工具接口修复', html: '<p>修复严格 JSON 返回。</p>', level: 'update', createdAt: '2026-10-17T00:00:00Z' }] }));
-  const maintenance = createMaintenance({ engine, root, runningVersion: '0.3.0', feedSources: [] });
+  const maintenance = standalone(engine, root);
   try {
     assert.equal(maintenance.status().announcements.unread, 1);
     await maintenance.acknowledge(['fix']);

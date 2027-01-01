@@ -1718,3 +1718,64 @@ prompt assertion compares fields because the client module loads in a VM realm.
 The global motion workbench now carries the current conversation's sessionId so a
 one-click handoff can queue into it; a still-open panel reloads on session switch.
 Unsaved timeline drafts remain in `sessionStorage`.
+
+## 2027-01-01 — EAC 0.7.0 unused code review
+
+Against `c2d0084`, the architecture scanner found 140 modules and 707 imports
+(previously 709), with no cycles or violations. The two removed edges were
+`server` → `design-store` and `verify-maintenance-package` → `paths`. All 477
+first-party exports were retained. Manual review confirmed that all five
+`refreshRecoveryView` calls read the durable receipt and that the updater owns
+rollback availability. Kept positional callback parameters, generated selectors
+and the plugin's intentional iframe reload.
+
+CodeGraph MCP traced callers on `main` at `5ec9898`. Of the 140 modules in
+the cleanup baseline, 80 paths appear in that index and 29 have identical
+contents at both commits. Seven of those 29 changed during cleanup, leaving 22
+that match the working files. The cleanup worktree has no separate index.
+Checked current callers against the working files, including newer recovery and
+motion code. Removed unused private arguments, component props and four theme
+tokens.
+
+The local export audit missed 57 source references through destructured dynamic
+imports and a cached media loader. After resolving these bindings, 19 exports
+previously attributed only to tests also have callers in application code or
+scripts. All 24 local dynamic import edges have identified member references.
+The original module graph and public exports are unchanged by this audit fix.
+
+Two tests reproduced stale rollback status when a valid replacement backup had
+the same receipt size and timestamp as a damaged one. Both installation paths
+now clear the cached result immediately after replacing the backup. Rollback
+still verifies the complete snapshot. Signed local and simulated remote installs
+passed the new regression tests.
+
+The picker checks now measure settled cards and seed storage in the host page.
+Three UI suites share a browser media fixture that waits for encoded chunks;
+the old fixed recording window sometimes returned a header without frames.
+Windows, Node 26.7.0, Chromium 1248: build and architecture checks passed;
+`npm test` reported 1,224 passed, 0 failed, 16 skipped (platform, symlinks,
+host dependencies, optional assets and ASR). All 22 checks in the Open Design
+and two picker verifiers passed. Provider tests used local fixtures.
+
+### 2027-01-01 — Deep cleanup and terminal recovery status
+
+`WorkspaceControls.jsx` now owns the identical workspace button and empty
+state. The motion editor retains its toolbar button with different sizing and
+accessibility behavior. The library keeps explicit template kinds and defaults
+to `motion`. Three demo commands share job polling, grading and state helpers in
+`scripts/demo-session.mjs`; each keeps its own input, preview and render policy.
+Three media test suites share real FFmpeg frame decoding and RGB checks.
+
+A failed generation could be visible to polling before receipt refresh, with
+both recovery flags absent. A regression test pauses execution after the Store
+commits a rejected Kokoro submission. The engine now derives recovery state
+from the job and receipt together, without a second view cache. An unreadable
+receipt disables both actions. Recovery admission still reads the durable
+receipt and checks the execution epoch and credentials.
+
+The staged snapshot passed clean installation, build, 22 browser checks and
+`npm test` (1,228 passed, 0 failed, the same 16 skipped). Architecture: 142
+modules, 714 imports, 0 cycles, 0 violations. The original 477 exports and 32
+entry points remain; three internal exports support the shared helpers. No
+package entry points changed. The full ASR and DSH host cases require their
+local dependencies. No deployment or remote push was performed.

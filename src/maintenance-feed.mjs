@@ -249,7 +249,7 @@ export class AnnouncementFeed {
     const defaults = this.deps.defaultSources
     if (override === '') return defaults
     const expanded = override.includes('{repo}') ? override.replace('{repo}', REPO) : override
-    let parsed = null
+    let parsed
     try { parsed = new URL(expanded) } catch { parsed = null }
     // URL.hostname retains IPv6 brackets; 127.* must be an IP literal, not a domain prefix.
     const host = (parsed?.hostname ?? '').toLowerCase()

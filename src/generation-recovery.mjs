@@ -481,7 +481,7 @@ export function createGenerationRecovery({ root, now = Date.now, ttlMs = 7 * 24 
   }
   const summaryFor = () => ({ scanned: 0, removedFiles: 0, removedDirectories: 0, preserved: 0, errors: [] });
   async function finishCleanup(plan) {
-    const { owner, context, receipt, retain, summary } = plan;
+    const { owner, context, retain, summary } = plan;
     live(context); await checkOwner(owner);
     if (!retain) {
       const current = await fileInfo(owner, receiptName);

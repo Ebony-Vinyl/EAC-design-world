@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { browserLaunchOptions } from '../src/browser.mjs';
+import { capturePreview, wave } from './fixtures/generation-media.mjs';
 
 // First-party public HTTP contract fixtures. No generation/provider services or backend runtime.
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -392,27 +393,10 @@ test('a list snapshot from an older execution cannot replace the current recover
   assert.equal(await control.getByRole('status').filter({ hasText: '第 1 次执行' }).count(), 0); assert.equal(recoverPosts(f).length, 1); f.done();
 });
 
-function wave() {
-  const samples = 4000, bytes = Buffer.alloc(44 + samples * 2);
-  bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8); bytes.writeUInt32LE(16, 16);
-  bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22); bytes.writeUInt32LE(16000, 24); bytes.writeUInt32LE(32000, 28);
-  bytes.writeUInt16LE(2, 32); bytes.writeUInt16LE(16, 34); bytes.write('data', 36); bytes.writeUInt32LE(samples * 2, 40);
-  for (let i = 0; i < samples; ++i) bytes.writeInt16LE(Math.round(Math.sin(i / 16000 * 440 * Math.PI * 2) * 4000), 44 + i * 2);
-  return bytes;
-}
 async function media(f) {
-  const generated = await f.page.evaluate(async () => {
-    const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
-    const context = canvas.getContext('2d'); context.fillStyle = '#3060d0'; context.fillRect(0, 0, 64, 64);
-    const png = canvas.toDataURL('image/png'), stream = canvas.captureStream(15), chunks = [];
-    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
-    recorder.ondataavailable = event => chunks.push(event.data); const stopped = new Promise(resolve => { recorder.onstop = resolve; }); recorder.start();
-    let frame; const paint = () => { context.fillRect(0, 0, 64, 64); frame = requestAnimationFrame(paint); }; paint();
-    await new Promise(resolve => setTimeout(resolve, 300)); recorder.stop(); await stopped; cancelAnimationFrame(frame); stream.getTracks().forEach(track => track.stop());
-    return { png, movie: [...new Uint8Array(await new Blob(chunks).arrayBuffer())] };
-  });
-  f.state.candidateSrc = generated.png;
-  const png = Buffer.from(generated.png.split(',')[1], 'base64'), movie = Buffer.from(generated.movie), audio = wave();
+  const { png: image, movie } = await capturePreview(f.page);
+  f.state.candidateSrc = image;
+  const png = Buffer.from(image.split(',')[1], 'base64'), audio = wave();
   f.state.files.set('/fixture/recovered.png', { type: 'image/png', bytes: png });
   f.state.files.set('/fixture/recovered.webm', { type: 'video/webm', bytes: movie });
   f.state.files.set('/fixture/recovered.wav', { type: 'audio/wav', bytes: audio });

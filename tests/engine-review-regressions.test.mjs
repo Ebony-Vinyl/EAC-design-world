@@ -160,7 +160,7 @@ test('replacing the music bed clears old auto music credits and offset across al
   await engine.handle('asset_import', { projectId: project.id, path: video });
   await engine.handle('asset_import', { projectId: project.id, path: first });
   await engine.handle('asset_import', { projectId: project.id, path: second });
-  const planned = await engine.handle('timeline_plan', { projectId: project.id, duration: 0.5 });
+  await engine.handle('timeline_plan', { projectId: project.id, duration: 0.5 });
   const wait = async (job) => {
     const deadline = Date.now() + 30000;
     while (Date.now() < deadline) {

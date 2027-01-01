@@ -1175,13 +1175,13 @@ export class MaintenanceUpdater {
    * whole (multi-thousand-file, ~200 MB) backup on every call. The receipt's
    * own mtime+size is used as a cheap validity hint and cached; a full hash
    * verification still runs inside {@link restoreBackup} when a rollback is
-   * actually performed. The cache is invalidated whenever a transaction writes
-   * a new receipt (apply, rollback).
+   * actually performed. Both install paths invalidate this cache when they
+   * replace the backup, even if the new receipt has the same size and mtime.
    */
   rollbackAvailable() {
     const receipt = path.join(this.backupDir, '.eac-backup.json')
     let stat
-    try { stat = fs.statSync(receipt) } catch { this._rollbackCache = undefined; return false }
+    try { stat = fs.statSync(receipt) } catch { this.invalidateRollbackCache(); return false }
     const stamp = `${stat.mtimeMs}:${stat.size}`
     if (this._rollbackCache?.stamp === stamp) return this._rollbackCache.ok
     let ok = true
@@ -1193,6 +1193,13 @@ export class MaintenanceUpdater {
   /** Drop the rollback-availability cache after any transaction touches the receipt. */
   invalidateRollbackCache() {
     this._rollbackCache = undefined
+  }
+
+  #backupForInstall(manifest) {
+    const previousOwned = this.loadOwnedFiles()
+    const backedUp = backupPackage(this.deps.pkgDir, this.backupDir, { owned: previousOwned, installed: manifest.files.map(file => file.path) })
+    this.invalidateRollbackCache()
+    return { previousOwned, backedUp }
   }
 
   /** Manifest sources. Deliberately immune to the `feedUrl` setting: an update
@@ -1276,8 +1283,7 @@ export class MaintenanceUpdater {
       verifyStaged(this.stageDir, manifest)
 
       onProgress({ phase: 'install' })
-      const previousOwned = this.loadOwnedFiles()
-      const backedUp = backupPackage(this.deps.pkgDir, this.backupDir, { owned: previousOwned, installed: manifest.files.map(file => file.path) })
+      const { previousOwned, backedUp } = this.#backupForInstall(manifest)
       // The receipt names the files the PREVIOUS install owned; only those may
       // be pruned when the new release drops them. A first managed update has an
       // empty receipt and therefore prunes nothing.
@@ -1287,7 +1293,7 @@ export class MaintenanceUpdater {
       const result = { version: manifest.version, previous, files: manifest.files.length, bytes: staged.bytes, signed: true }
       try {
         installed = true
-        const applied = await installStaged(this.stageDir, this.deps.pkgDir, manifest.files.map(file => file.path), { previousOwned: [...previousOwned] })
+        await installStaged(this.stageDir, this.deps.pkgDir, manifest.files.map(file => file.path), { previousOwned: [...previousOwned] })
         verifyInstalled(this.deps.pkgDir, manifest)
         this.saveOwnedFiles(new Set(manifest.files.map(file => file.path)))
         if (activate !== undefined) {
@@ -1403,7 +1409,7 @@ export class MaintenanceUpdater {
     // Local packages stage from disk: copy each manifest file into the staging
     // directory and verify size + sha256 exactly as a download would.
     return this.#installVerified({
-      manifest, onProgress, activate, allowUnsigned, version,
+      manifest, onProgress, activate, version,
       stage: async () => {
         const stageDir = this.stageDir
         fs.rmSync(stageDir, { recursive: true, force: true })
@@ -1432,7 +1438,7 @@ export class MaintenanceUpdater {
     })
   }
 
-  /** Shared install transaction for remote and local sources. */
+  /** Install a local package after checking its manifest and signature policy. */
   async #installVerified({ manifest, onProgress, activate, version, stage, signed }) {
     if (upgradeLocks.has(this.deps.pkgDir)) throw new Error('an upgrade is already running')
     this.reconcileRecovery()
@@ -1456,8 +1462,7 @@ export class MaintenanceUpdater {
       verifyStaged(this.stageDir, manifest)
 
       onProgress({ phase: 'install' })
-      const previousOwned = this.loadOwnedFiles()
-      const backedUp = backupPackage(this.deps.pkgDir, this.backupDir, { owned: previousOwned, installed: manifest.files.map(file => file.path) })
+      const { previousOwned, backedUp } = this.#backupForInstall(manifest)
       // The receipt names the files the PREVIOUS install owned; only those may
       // be pruned when the new release drops them. A first managed update has an
       // empty receipt and therefore prunes nothing.
@@ -1466,7 +1471,7 @@ export class MaintenanceUpdater {
       const result = { version: manifest.version, previous, files: manifest.files.length, bytes: staged.bytes, signed }
       try {
         installed = true
-        const applied = await installStaged(this.stageDir, this.deps.pkgDir, manifest.files.map(file => file.path), { previousOwned: [...previousOwned] })
+        await installStaged(this.stageDir, this.deps.pkgDir, manifest.files.map(file => file.path), { previousOwned: [...previousOwned] })
         verifyInstalled(this.deps.pkgDir, manifest)
         // Record the new managed set only after the install verifies.
         this.saveOwnedFiles(new Set(manifest.files.map(file => file.path)))

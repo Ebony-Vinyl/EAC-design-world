@@ -360,8 +360,8 @@ function quantizeExposure(value) {
   return Number((Math.sign(value) * magnitude).toFixed(2));
 }
 
-function round(value, digits = 2) {
-  return Number(value.toFixed(digits));
+function round(value) {
+  return Number(value.toFixed(2));
 }
 
 /**

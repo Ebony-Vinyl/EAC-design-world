@@ -37,9 +37,9 @@ async function ffmpeg(args) {
   });
 }
 
-async function request(path, body, method = 'POST') {
+async function request(path, body) {
   const response = await fetch(`${app.url}/api${path}`, body === undefined ? {} : {
-    method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
   const result = await response.json();
   assert.ok(response.ok, `${path}: ${JSON.stringify(result)}`);

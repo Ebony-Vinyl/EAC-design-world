@@ -65,7 +65,7 @@ export function createMaintenance({ engine, root = ROOT, runningVersion = VERSIO
       instanceId, startedAt, root, dataDir: engine.store.root, mode,
       reload: { available: canReload, watching: Boolean(watcher), last: currentOperation?.type === 'reload' ? currentOperation : null },
       busy: { activeJobs: activeJobs(), operation: currentOperation?.status === 'running' },
-      updates: { ...update, signingConfigured: Boolean(manifestPublicKey), rollbackAvailable: update.rollbackAvailable ?? existsSync(join(updater.backupDir, 'snapshot.json')) },
+      updates: { ...update, signingConfigured: Boolean(manifestPublicKey) },
       announcements: feed.view({ ackedIds: settings.announcementsAcked }),
       settings: { autoReloadWatch: settings.autoReloadWatch, feedPollMinutes: settings.feedPollMinutes, updateCheckHours: settings.updateCheckHours },
       operation: currentOperation });

@@ -61,11 +61,6 @@ function kindFromName(name, content) {
   return 'markdown';
 }
 
-function fileStem(name) {
-  const stem = basename(name).replace(/\.[a-z0-9]+$/i, '');
-  return stem.replace(/[^A-Za-z0-9._\u4e00-\u9fff-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'artifact';
-}
-
 const resourcePath = validatePackagePath;
 
 const pathKey = value => value.normalize('NFC').toLowerCase();

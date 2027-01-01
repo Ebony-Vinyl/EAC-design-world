@@ -2,10 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs';
 import { resolve, join, relative, isAbsolute } from 'node:path';
-import * as Library from '../src/open-design-library.mjs';
 import {
   openDesignTemplates, designSystems, creationModes, readLibraryItem,
-  librarySkills, libraryPrompts, libraryAtoms, libraryScenarios,
+  librarySkills, libraryAtoms, libraryScenarios,
   libraryStats, libraryProvenance, isOpenDesignLibraryAvailable,
   searchLibrary, listLibraryIds, resolveLibraryPath, libraryFileUrl, SAFE_ID,
 } from '../src/open-design-library.mjs';

@@ -15,6 +15,9 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`${server.url}/?view=templates&mode=design&kind=website&layout=inline`);
   await page.locator('.library-card').nth(7).waitFor();
+  // The entrance transform temporarily increases the grid's scroll height.
+  await page.locator('.library-card').evaluateAll(cards =>
+    Promise.all(cards.flatMap(card => card.getAnimations().map(animation => animation.finished))));
   assert.equal(await page.locator('.library-card').count(), 8);
   assert.deepEqual(await page.locator('.library-card').evaluateAll(nodes => [...new Set(nodes.map(node => node.dataset.templateKind))]), ['website']);
   const rows = await page.locator('.library-card').evaluateAll(nodes => new Set(nodes.map(node => node.offsetTop)).size);

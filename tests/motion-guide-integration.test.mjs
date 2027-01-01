@@ -102,8 +102,8 @@ test('Guide reuse creates independent unbound shots and leaves source revisions,
 test('DESIGN.md references pin the selected immutable Markdown revision and survive later design changes', async t => {
   const f = await fixture(t), project = await f.plan();
   const design = await f.engine.handle('design_project_create', { title: 'Brand rules', kind: 'document' });
-  let artifact = await f.engine.handle('design_artifact_save', { projectId: design.id, name: 'DESIGN', content: '# Original brand\nUse approved palette.' });
-  artifact = await f.engine.handle('design_artifact_save', { projectId: design.id, name: 'DESIGN', content: '<!doctype html><h1>Current HTML</h1>', revision: 1 });
+  await f.engine.handle('design_artifact_save', { projectId: design.id, name: 'DESIGN', content: '# Original brand\nUse approved palette.' });
+  let artifact = await f.engine.handle('design_artifact_save', { projectId: design.id, name: 'DESIGN', content: '<!doctype html><h1>Current HTML</h1>', revision: 1 });
   const saved = await guide(f.engine, project, 'save-guide', { source: 'plan', designReference: { artifactId: artifact.id, revision: 1 } });
   assert.equal(saved.guide.designReference.revision, 1); assert.match(saved.markdown, /Original brand/); assert.equal(saved.guide.designReference.sha256.length, 64);
   artifact = await f.engine.handle('design_artifact_save', { projectId: design.id, name: 'DESIGN', content: '# Later palette', revision: 2 });

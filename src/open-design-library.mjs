@@ -28,7 +28,7 @@ import { ROOT } from './paths.mjs';
 
 export const OPEN_DESIGN_ROOT = 'vendor/open-design';
 export const OPEN_DESIGN_SOURCE = 'open-design';
-export const LIBRARY_SOURCE = 'open-design';
+export const LIBRARY_SOURCE = OPEN_DESIGN_SOURCE;
 export const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 export const CATALOG_PATH = join(ROOT, OPEN_DESIGN_ROOT, 'catalog.json');
 

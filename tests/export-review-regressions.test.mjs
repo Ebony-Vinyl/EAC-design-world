@@ -319,7 +319,6 @@ test('issue 11: music loops split at repeat boundaries in XML and JianYing from 
     const next = musicSegments[index + 1];
     if (next) {
       const nextList = next.common_keyframes.find((entry) => entry.property_type === 'KFTypeVolume');
-      const nextStart = next.target_timerange.start / 1e6;
       closeTo(keys[keys.length - 1].values[0], nextList.keyframe_list[0].values[0], 1e-4,
         `the fade envelope is continuous at the ${start + duration}s loop boundary`);
     }

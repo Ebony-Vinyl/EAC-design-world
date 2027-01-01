@@ -179,7 +179,7 @@ test('charts, annotations and static HTML are editable motion layers with undo h
 });
 
 test('selected motion layers save as reusable component files and insert at a fixed revision', async t => {
-  const { page, project, source } = await editor(t, [{ type: 'text', text: 'Reusable title' }]);
+  const { page, project } = await editor(t, [{ type: 'text', text: 'Reusable title' }]);
   await button(page, '组件').click();
   const dialog = page.getByRole('dialog', { name: '组件' });
   await field(dialog, '组件文件名').fill('title-component.html');

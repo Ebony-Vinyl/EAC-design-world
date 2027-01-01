@@ -11,7 +11,6 @@ import './motion-tools.css';
 const palettes = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#0ea5e9'];
 const defaultRows = [{ label: '第一项', value: '72' }, { label: '第二项', value: '46' }, { label: '第三项', value: '88' }];
 const names = { component: '组件', chart: '图表', edit: '编辑图表', annotation: '标注', html: 'HTML 图层' };
-const uid = () => `layer-${crypto.randomUUID()}`;
 const Button = ({ children, className = '', ...props }) => <button type="button" className={`button secondary ${className}`} {...props}>{children}</button>;
 
 export default function MotionTools({ tool, project, artifact, composition, selected, canExport, saving, onSave, onBusy, onApply, onClose }) {

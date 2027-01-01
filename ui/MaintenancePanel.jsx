@@ -143,8 +143,8 @@ function PanelButton({ icon: Icon, children, variant = '', busy, disabled, ...pr
   </button>;
 }
 
-function Pill({ tone = '', children, title }) {
-  return <span className={`mt-pill ${tone}`} title={title}>{children}</span>;
+function Pill({ tone = '', children }) {
+  return <span className={`mt-pill ${tone}`}>{children}</span>;
 }
 
 function Section({ icon: Icon, title, hint, actions, children }) {

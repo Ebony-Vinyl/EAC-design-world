@@ -517,9 +517,7 @@ function hsvToRgb(hue, sat, val) {
   const chroma = v * s;
   const hp = hue / 60;
   const second = chroma * (1 - Math.abs((hp % 2) - 1));
-  let r = 0;
-  let g = 0;
-  let b = 0;
+  let r, g, b;
   if (hp < 1) [r, g, b] = [chroma, second, 0];
   else if (hp < 2) [r, g, b] = [second, chroma, 0];
   else if (hp < 3) [r, g, b] = [0, chroma, second];

@@ -29,8 +29,8 @@ function persistDraft(key, draft) {
 function Button({ icon: Icon, children, label, ...props }) {
   return <button type="button" className="button secondary" title={label} aria-label={label} {...props}>{Icon && <Icon size={14} />}{children}</button>;
 }
-function Numeric({ label, value, onChange, min, max, step = 1, disabled }) {
-  return <label>{label}<input type="number" aria-label={label} value={rounded(value)} min={min} max={max} step={step} disabled={disabled}
+function Numeric({ label, value, onChange, min, max, step = 1 }) {
+  return <label>{label}<input type="number" aria-label={label} value={rounded(value)} min={min} max={max} step={step}
     onChange={event => { if (event.target.value !== '' && Number.isFinite(event.target.valueAsNumber)) onChange(event.target.valueAsNumber); }} /></label>;
 }
 

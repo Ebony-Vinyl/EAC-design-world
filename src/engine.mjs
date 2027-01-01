@@ -2,7 +2,7 @@
 // 'proper-lockfile' import would break existing installs until a manual npm install.
 import lockfile from '../vendor/eac-runtime/proper-lockfile.cjs';
 import { browserLaunchOptions } from './browser.mjs';
-import { mkdir, mkdtemp, open, readFile, writeFile, readdir, realpath, stat, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readFile, writeFile, realpath, stat, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, join, extname, basename, dirname, relative, isAbsolute } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -336,13 +336,18 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
   const generationFaults = new Map();
   let generationFaultReconciliation = null;
   const identityJobs = new Map(store.state.jobs.filter(job => job.generation?.identity).map(job => [job.generation.identity.clientRequestId, job.id]));
-  const recoveryViews = new Map();
+  const unreadableReceipt = Symbol('unreadable recovery receipt');
   const recoveryReceipts = new Map();
   const recoveryAdmissions = new Map();
-   const publicJob = job => {
-     if (job?.generation?.binding && recoveryReceipts.has(job.id)) recoveryViews.set(job.id, recoveryViewFor(job, recoveryReceipts.get(job.id)));
-     return publicGenerationJob(job, { halted: generationFaults.has(job.id), recovery: recoveryViews.get(job?.id) });
-   };
+  const publicJob = job => {
+    // The Store publishes a terminal job before the asynchronous receipt refresh.
+    // Derive both flags from that same job snapshot, even when no receipt exists.
+    const receipt = recoveryReceipts.get(job.id);
+    const terminal = job.status === 'failed' || job.status === 'cancelled';
+    const recovery = job.generation?.binding && job.status !== 'completed' && (terminal || receipt !== undefined)
+      ? recoveryViewFor(job, receipt) : undefined;
+    return publicGenerationJob(job, { halted: generationFaults.has(job.id), recovery });
+  };
   const catalogRequests = new Map();
   const catalogTasks = new Set();
   let catalogCommit = Promise.resolve();
@@ -930,16 +935,14 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
   }
   const recoveryCount = (job, outputs) => job.type === 'image-generate' ? job.generation?.intent?.[1]
     : mediaBatch(job) ? Math.min(maxMediaOutputs, Math.max(1, outputs?.length || 0)) : 1;
-  function recoveryRemote(job, receipt) {
-    return receipt?.remote;
-  }
   function recoveryViewFor(job, receipt) {
+    if (receipt === unreadableReceipt) return { reason: 'recovery_unavailable', canResume: false, canRetrySave: false };
     const expiry = receipt?.expiresAt ?? job.generation?.recovery?.expiresAt;
     const expired = typeof expiry === 'string' && Date.parse(expiry) <= Date.now();
     const outputs = Array.isArray(receipt?.outputs) ? receipt.outputs : [], count = recoveryCount(job, outputs);
     const outputReady = Number.isInteger(count) && outputs.length === count && outputs.every(item => item?.complete === true || item?.source !== undefined);
     const allSealed = Number.isInteger(count) && outputs.length === count && outputs.every(item => item?.complete === true);
-    const remote = recoveryRemote(job, receipt), binding = job.generation?.binding;
+    const remote = receipt?.remote, binding = job.generation?.binding;
     const cloudRemote = cloudMediaProviders.some(item => item.id === remote?.provider);
     const hasRemote = Boolean(remote && remote.model === binding?.fullModelEndpoint && remote.provider === binding?.provider
       && (['fal', 'compatible'].includes(remote.provider) || cloudRemote));
@@ -967,24 +970,21 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
       ...(credentialBlocked ? { blockedReason: 'generation_credential_mismatch' } : {}),
       canResume: Boolean(canResume), canRetrySave: Boolean(canRetrySave) };
   }
-  async function refreshRecoveryView(job, receipt) {
-    if (!generationJob(job) || !job.generation?.binding) { recoveryViews.delete(job?.id); return null; }
+  async function refreshRecoveryView(job) {
+    if (!generationJob(job) || !job.generation?.binding || job.status === 'completed') {
+      recoveryReceipts.delete(job?.id);
+      return;
+    }
     try {
-      const value = receipt === undefined ? await recoveryFiles.read({ job }) : receipt;
-      if (value) recoveryReceipts.set(job.id, value); else recoveryReceipts.delete(job.id);
-      recoveryViews.set(job.id, recoveryViewFor(job, value));
-      return value;
+      recoveryReceipts.set(job.id, await recoveryFiles.read({ job }));
     } catch {
-      recoveryReceipts.delete(job.id);
-      recoveryViews.set(job.id, { reason: 'recovery_unavailable', canResume: false, canRetrySave: false });
-      return null;
+      recoveryReceipts.set(job.id, unreadableReceipt);
     }
   }
   async function commitRecoveryReceipt(jobId, epoch, receipt, check) {
     const job = store.state.jobs.find(item => item.id === jobId);
     if (!job) throw generationFailure('GENERATION_EXECUTION_STALE', '生成执行已失效');
     recoveryReceipts.set(jobId, receipt);
-    recoveryViews.set(jobId, recoveryViewFor(job, receipt));
     try {
       await store.commitGenerationJob({ jobId, expectedEpoch: epoch, check, mutate: next => {
         next.generation.recovery = { receiptVersion: 1, checkpointSequence: receipt.checkpointSequence, expiresAt: receipt.expiresAt };
@@ -993,7 +993,6 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
       if (error.code === 'GENERATION_EXECUTION_STALE') throw error;
       throw generationFailure('GENERATION_PERSISTENCE_UNAVAILABLE', '生成执行保存失败，已停止后续处理');
     }
-    recoveryViews.set(jobId, recoveryViewFor(job, receipt));
   }
   function recoveryPort(jobId, epoch, signal) {
     const current = () => store.state.jobs.find(item => item.id === jobId);
@@ -1094,7 +1093,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
       outputDir: await jobOutput(job, 'audio-generation'), ...options });
     if (action === 'resume') {
       const durable = await recoveryFiles.read({ job });
-      const remote = recoveryRemote(job, durable);
+      const remote = durable?.remote;
       if (!remote) throw generationFailure('RECOVERY_UNAVAILABLE', '原任务当前没有可用的恢复材料');
       await port.checkpoint({ kind: 'remote', remote });
       if (job.type === 'audio-generate') return audio({ remote });
@@ -1208,7 +1207,7 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
           const current = store.state.jobs.find(item => item.id === job.id);
           if (status === 'completed') {
             await recoveryFiles.removeOwned({ job: current, reason: 'completed', preservePublished: true }).catch(() => {});
-            recoveryViews.delete(job.id); recoveryReceipts.delete(job.id);
+            recoveryReceipts.delete(job.id);
           } else if (status === 'cancelled') {
             await recoveryFiles.removeOwned({ job: current, reason: 'cancel', preservePublished: true }).catch(() => {});
             await refreshRecoveryView(current);
@@ -1683,7 +1682,6 @@ export async function createEngine({ dataDir, transcribeMedia: suppliedTranscrib
           if (!receipt) throw generationFailure('RECOVERY_UNAVAILABLE', '原任务当前没有可用的恢复材料');
           recoveryReceipts.set(job.id, receipt);
           const view = recoveryViewFor(job, receipt);
-          recoveryViews.set(job.id, view);
           if (view.expiresAt && Date.parse(view.expiresAt) <= Date.now()) throw generationFailure('RECOVERY_EXPIRED', '本地恢复材料已过期');
           if (action === 'resume' && view.blockedReason === 'generation_credential_mismatch') {
             throw generationFailure('GENERATION_CREDENTIAL_MISMATCH', '原生成服务设置已变化或密钥已变化');

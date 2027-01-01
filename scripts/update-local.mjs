@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { pathToFileURL, fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import lockfile from '../vendor/eac-runtime/proper-lockfile.cjs';
 import { MaintenanceUpdater } from '../src/maintenance-updater.mjs';

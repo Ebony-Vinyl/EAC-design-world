@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { fixture, rawFrame } from './fixtures/media-frames.mjs';
 import { createEngine } from '../src/engine.mjs';
 import { renderTimeline, gradePreview } from '../src/media/index.mjs';
 
@@ -14,22 +13,8 @@ async function setup(fn) {
   try { return await fn(engine, directory); }
   finally { await engine.close(); await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
-async function fixture(args, path) {
-  const child = spawn('ffmpeg', ['-hide_banner', '-y', '-loglevel', 'error', ...args, path], { windowsHide: true });
-  const [code] = await once(child, 'close');
-  assert.equal(code, 0);
-}
 async function grayClip(path) {
   await fixture(['-f', 'lavfi', '-i', 'color=c=0x808080:s=96x64:r=12:d=1.2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p'], path);
-}
-async function rawFrame(path, at = 0.5) {
-  const child = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(at), '-i', path,
-    '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { windowsHide: true });
-  const chunks = [];
-  child.stdout.on('data', (chunk) => chunks.push(chunk));
-  const [code] = await once(child, 'close');
-  assert.equal(code, 0);
-  return Buffer.concat(chunks);
 }
 async function finished(engine, id) {
   const deadline = Date.now() + 90000;
@@ -51,8 +36,8 @@ test('renderTimeline bakes grading into the output pixels', async () => {
     const warm = join(directory, 'warm.mp4');
     await renderTimeline({ project: base, outputPath: plain });
     await renderTimeline({ project: { ...base, look: { preset: 'clean-landscape', temperature: 0.5, exposure: 0 } }, outputPath: warm });
-    const plainFrame = rawFrameSync(await rawFrame(plain));
-    const warmFrame = rawFrameSync(await rawFrame(warm));
+    const plainFrame = rawFrameSync(await rawFrame(plain, 0.5, base.width, base.height));
+    const warmFrame = rawFrameSync(await rawFrame(warm, 0.5, base.width, base.height));
     // A warm grade on neutral gray must raise red and lower blue measurably.
     assert.ok(warmFrame.r > plainFrame.r + 4, `expected red to rise: ${plainFrame.r} -> ${warmFrame.r}`);
     assert.ok(warmFrame.b < plainFrame.b - 2, `expected blue to drop: ${plainFrame.b} -> ${warmFrame.b}`);

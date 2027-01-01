@@ -13,7 +13,10 @@ const dataDir = await mkdtemp(join(directory, 'data-'));
 const engine = await createEngine({ dataDir });
 const app = await startServer({ engine, port: 0 });
 const { createServer } = await import('vite');
-const fixture = await createServer({ server: { host: '127.0.0.1', port: 0 } });
+const fixture = await createServer({
+  server: { host: '127.0.0.1', port: 0 },
+  optimizeDeps: { entries: ['tests/fixtures/composer.html'] },
+});
 await fixture.listen();
 const fixtureUrl = fixture.resolvedUrls.local[0].replace(/\/$/, '');
 const browser = await chromium.launch(browserLaunchOptions(chromium));
@@ -67,8 +70,8 @@ try {
   const videoProject = await engine.handle('project_create', { title: 'Timeline UI verification', templateId: '01-flat-vector' });
   await engine.handle('asset_import', { projectId: videoProject.id, path: media });
   await engine.handle('timeline_plan', { projectId: videoProject.id, duration: 2 });
-  await page.goto(app.url, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('tab', { name: '时间线编辑', exact: true }).click();
+  await page.goto(`${app.url}/?view=design&panel=video`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: '多轨时间线', exact: true }).waitFor();
   const durationInput = page.getByRole('spinbutton', { name: '片段 1 保留时长 / 秒', exact: true });
   await durationInput.fill('1');
   await page.getByRole('button', { name: '保存编排', exact: true }).click();

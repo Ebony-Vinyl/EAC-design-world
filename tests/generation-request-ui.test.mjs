@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { browserLaunchOptions } from '../src/browser.mjs';
+import { capturePreview, wave } from './fixtures/generation-media.mjs';
 
 // Real HTTP plus bundled production components. No provider, engine, or reference-project runtime.
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -478,33 +479,14 @@ test('acknowledgement storage failure keeps the known original job visible and b
   assert.equal((await stored(f))[0].acknowledged, true); assert.equal(posts(f).length, 1); f.done();
 });
 
-function wave() {
-  const samples = 4000, bytes = Buffer.alloc(44 + samples * 2);
-  bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8); bytes.writeUInt32LE(16, 16);
-  bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22); bytes.writeUInt32LE(16000, 24); bytes.writeUInt32LE(32000, 28);
-  bytes.writeUInt16LE(2, 32); bytes.writeUInt16LE(16, 34); bytes.write('data', 36); bytes.writeUInt32LE(samples * 2, 40);
-  for (let i = 0; i < samples; ++i) bytes.writeInt16LE(Math.round(Math.sin(i / 16000 * 440 * Math.PI * 2) * 4000), 44 + i * 2);
-  return bytes;
-}
-
 test('completed candidates retain image reference/count/size, real media preview, explicit adoption, dirty drafts and cancellation', { timeout: 90000 }, async t => {
   const f = await fixture(t), images = panel(f, families[0]), video = panel(f, families[1]), voice = panel(f, families[2]);
+  const { movie } = await capturePreview(f.page), audio = wave();
   f.state.files.set('/fixture/candidate.png', { type: 'image/png', bytes: file(pixel, 'candidate.png').buffer });
-  f.state.files.set('/fixture/candidate.wav', { type: 'audio/wav', bytes: wave() });
-  const movie = await f.page.evaluate(async () => {
-    const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
-    const context = canvas.getContext('2d'); context.fillStyle = '#3060d0'; context.fillRect(0, 0, 64, 64);
-    const stream = canvas.captureStream(15), chunks = [], recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
-    recorder.ondataavailable = event => chunks.push(event.data);
-    const stopped = new Promise(resolve => { recorder.onstop = resolve; }); recorder.start();
-    let frame; const paint = () => { context.fillRect(0, 0, 64, 64); frame = requestAnimationFrame(paint); }; paint();
-    // This bounded capture produces real browser media; it is not a request-state timing guess.
-    await new Promise(resolve => setTimeout(resolve, 300)); recorder.stop(); await stopped; cancelAnimationFrame(frame); stream.getTracks().forEach(track => track.stop());
-    return [...new Uint8Array(await new Blob(chunks).arrayBuffer())];
-  });
-  f.state.files.set('/fixture/candidate.webm', { type: 'video/webm', bytes: Buffer.from(movie) });
-  await writeFile(join(f.directory, 'candidate.webm'), Buffer.from(movie));
-  await writeFile(join(f.directory, 'candidate.wav'), wave());
+  f.state.files.set('/fixture/candidate.wav', { type: 'audio/wav', bytes: audio });
+  f.state.files.set('/fixture/candidate.webm', { type: 'video/webm', bytes: movie });
+  await writeFile(join(f.directory, 'candidate.webm'), movie);
+  await writeFile(join(f.directory, 'candidate.wav'), audio);
   await images.getByLabel('图像生成方式', { exact: true }).selectOption('edit');
   await images.getByLabel('图像生成描述', { exact: true }).fill('Reference edit remains separate from image adoption');
   await images.getByLabel('图像候选数量', { exact: true }).selectOption('3'); await images.getByLabel('图像生成尺寸', { exact: true }).selectOption('1536x1024');

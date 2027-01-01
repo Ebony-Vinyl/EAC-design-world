@@ -5,7 +5,7 @@
 //   node scripts/demo-merged.mjs preview      全片调色对比 + 护栏
 //   node scripts/demo-merged.mjs render       渲染 + 质检
 //   node scripts/demo-merged.mjs export       导出剪映/XML/SRT/LUT
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createDemoSession } from './demo-session.mjs';
 import { resolve } from 'node:path';
 import { ROOT } from '../src/paths.mjs';
 
@@ -16,7 +16,6 @@ const music = process.env.EAC_DEMO_MUSIC;
 const fps = 30;
 // 音乐 55s 起为蓄力→副歌段（能量抬升），55→110s 全部落在实测节拍网格内。
 const MUSIC_FROM = 55.0;
-const BEAT = 1.1626; // 51.7BPM 实测均值，仅用于窗口余量估算；剪辑点仍取实测节拍。
 
 // 源窗口池：全部唯一，一次一用。mountain 8 个（素材 51.96s），park 22 个（素材 145s）。
 const MOUNTAIN_SHOTS = [0.8, 7.0, 13.5, 20.0, 26.5, 33.0, 39.5, 45.5];
@@ -95,24 +94,7 @@ const engine = await createEngine();
 const args = process.argv.slice(2);
 const command = args[0] || 'help';
 
-async function loadState() {
-  try { return JSON.parse(await readFile(stateFile, 'utf8')); } catch { return {}; }
-}
-async function saveState(state) {
-  await mkdir(resolve(ROOT, 'artifacts'), { recursive: true });
-  await writeFile(stateFile, JSON.stringify(state, null, 2), 'utf8');
-}
-async function awaitJob(jobId) {
-  for (;;) {
-    const job = await engine.handle('job_status', { jobId });
-    if (['completed', 'failed', 'cancelled'].includes(job.status)) {
-      if (job.status !== 'completed') throw new Error(`任务 ${job.type} ${job.status}：${job.error}`);
-      return job.result;
-    }
-    await new Promise((done) => setTimeout(done, 1500));
-  }
-}
-const submit = async (type, params) => awaitJob((await engine.handle('job_submit', { projectId: (await loadState()).projectId, type, params })).id);
+const { loadState, saveState, submit, render, exportAll } = createDemoSession(engine, stateFile);
 
 function buildCutPlan(beats) {
   const grid = [];
@@ -204,26 +186,11 @@ async function preview() {
   await saveState({ ...(await loadState()), lastPreview: result.path });
 }
 
-async function render() {
-  const result = await submit('render', {});
-  console.log(`成片：${result.path}`);
-  console.log(`质检：${result.qa?.ok ? '通过' : '失败'} · 时长 ${result.qa?.duration?.toFixed?.(2)}s · 抽帧 ${result.review?.path}`);
-  for (const warning of result.qa?.warnings || []) console.log(`警告：${warning}`);
-  await saveState({ ...(await loadState()), lastRender: result.path });
-}
-
-async function exportAll() {
-  const result = await submit('export', {});
-  console.log(`导出完成：${result.files?.length ?? 0} 个文件`);
-  for (const file of result.files || []) console.log(`  ${file}`);
-  if (result.jianYingDraftInstalled) console.log(`剪映草稿已安装：${result.jianYingDraftInstalled}`);
-}
-
 try {
   if (command === 'setup-film') await setupFilm();
   else if (command === 'preview') await preview();
   else if (command === 'render') await render();
-  else if (command === 'export') await exportAll();
+  else if (command === 'export') await exportAll({ notes: false });
   else console.log('用法：node scripts/demo-merged.mjs <setup-film|preview|render|export>');
 } finally {
   await engine.close();

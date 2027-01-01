@@ -11,7 +11,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, utimes } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -20,8 +20,8 @@ import {
   parseVersion, compareVersions, parseManifest, stableStringify,
   signManifest, verifyManifestSignature, isProtectedPath, isOptionalMediaPath, isExcludedPath,
   listPackageFiles, verifyPackageIdentity, PACKAGE_IDENTITY,
-  backupPackage, restoreBackup, installStaged, verifyStaged, verifyInstalled,
-  stageRelease, MaintenanceUpdater, PINNED_MANIFEST_PUBLIC_KEY, NO_SIGNING_KEY_ERROR,
+  backupPackage, restoreBackup, installStaged,
+  MaintenanceUpdater, NO_SIGNING_KEY_ERROR,
   LICENSE_EXCLUDED_PATHS, LICENSE_EXCLUDED_PREFIXES,
 } from '../src/maintenance-updater.mjs'
 import { buildManifest, copyRelease } from '../scripts/build-update-manifest.mjs'
@@ -35,25 +35,36 @@ function keypair() {
   }
 }
 
-/** A minimal fake fetch that serves a manifest + file map keyed by URL suffix. */
-function fakeFetch(routes, { status = {} } = {}) {
+/** Serve the signed fixture and its files locally, including non-streaming responses. */
+async function releaseFetch(release, manifest, tampered = false) {
+  const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
+  for (const file of manifest.files) {
+    routes[`/${file.path}`] = tampered ? 'tampered body' : await readFile(join(release, ...file.path.split('/')), 'utf8')
+  }
   return async url => {
     const href = String(url)
     for (const [suffix, body] of Object.entries(routes)) {
-      if (href.endsWith(suffix) || href.includes(suffix)) {
-        const code = status[suffix] ?? 200
+      if (href.includes(suffix)) {
         return {
-          ok: code >= 200 && code < 300,
-          status: code,
+          ok: true,
+          status: 200,
           headers: { get: () => null },
-          text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
-          arrayBuffer: async () => Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)),
+          text: async () => body,
+          arrayBuffer: async () => Buffer.from(body),
           body: null,
         }
       }
     }
     return { ok: false, status: 404, headers: { get: () => null }, text: async () => '', arrayBuffer: async () => Buffer.alloc(0), body: null }
   }
+}
+
+async function releaseUpdater({ dir, pkg, release, manifest, publicKey, tampered = false }) {
+  return new MaintenanceUpdater({
+    pkgDir: pkg, dataDir: join(dir, 'data'), settings: () => ({}),
+    manifestPublicKey: publicKey, defaultSources: ['https://example.test/feed/manifest.json'],
+    fetchImpl: await releaseFetch(release, manifest, tampered), runningVersion: '1.0.0',
+  })
 }
 
 /**
@@ -242,13 +253,7 @@ test('a signed release carrying the wrong package name is refused before the swa
     // Same key, but the package is a different project.
     await makePackage(release, { version: '1.1.0', name: 'another-plugin', files: { 'src/a.mjs': 'new' } })
     const { manifest } = buildManifest({ root: release, privateKey, base: './' })
-    const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
-    for (const file of manifest.files) routes[`/${file.path}`] = await readFile(join(release, ...file.path.split('/')), 'utf8')
-    const updater = new MaintenanceUpdater({
-      pkgDir: pkg, dataDir: join(dir, 'data'), settings: () => ({}),
-      manifestPublicKey: publicKey, defaultSources: ['https://example.test/feed/manifest.json'],
-      fetchImpl: fakeFetch(routes), runningVersion: '1.0.0',
-    })
+    const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey })
     await assert.rejects(updater.apply(), /not eac-design-world|foreign package/)
     // The installed package is untouched.
     assert.equal(JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8')).version, '1.0.0')
@@ -271,17 +276,7 @@ test('remote apply fails closed with no signing key and works with an injected k
     const release = join(dir, 'release')
     await makePackage(release, { version: '1.1.0', files: { 'index.js': 'export const version = "1.1.0"\n', 'src/a.mjs': 'new' } })
     const { manifest } = buildManifest({ root: release, privateKey, base: './' })
-    const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
-    for (const file of manifest.files) {
-      routes[`/${file.path}`] = await readFile(join(release, ...file.path.split('/')), 'utf8')
-    }
-    const updater = new MaintenanceUpdater({
-      pkgDir: pkg, dataDir: data, settings: () => ({}),
-      manifestPublicKey: publicKey,
-      defaultSources: ['https://example.test/feed/manifest.json'],
-      fetchImpl: fakeFetch(routes),
-      runningVersion: '1.0.0',
-    })
+    const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey })
     const check = await updater.check()
     assert.equal(check.available, true)
     assert.equal(check.latest, '1.1.0')
@@ -295,6 +290,32 @@ test('remote apply fails closed with no signing key and works with an injected k
   })
 })
 
+for (const mode of ['local', 'remote']) {
+  test(`${mode} install refreshes rollback status when two receipts share a timestamp and size`, async () => {
+    await withTemp(async dir => {
+      const pkg = await makePackage(join(dir, 'pkg'))
+      const release = await makePackage(join(dir, 'release'), { version: '1.1.0' })
+      const { publicKey, privateKey } = keypair()
+      const { manifest } = await writeManifest(release, { privateKey, base: './' })
+      const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey })
+      // Cache a failed verification, then replace the damaged backup with a fresh copy.
+      backupPackage(pkg, updater.backupDir, { owned: new Set(), installed: manifest.files.map(file => file.path) })
+      const receipt = join(updater.backupDir, '.eac-backup.json')
+      const original = await readFile(receipt, 'utf8')
+      const stamp = new Date('2026-01-01T00:00:00Z')
+      await writeFile(join(updater.backupDir, 'index.js'), 'incomplete')
+      await utimes(receipt, stamp, stamp)
+      assert.equal(updater.status().rollbackAvailable, false)
+
+      if (mode === 'local') await updater.applyLocal({ packageDir: release })
+      else await updater.apply()
+      await utimes(receipt, stamp, stamp)
+      assert.equal(await readFile(receipt, 'utf8'), original)
+      assert.equal(updater.status().rollbackAvailable, true)
+    })
+  })
+}
+
 test('a tampered file body aborts staging and leaves the install untouched', async () => {
   await withTemp(async dir => {
     const pkg = join(dir, 'pkg')
@@ -303,13 +324,7 @@ test('a tampered file body aborts staging and leaves the install untouched', asy
     const release = join(dir, 'release')
     await makePackage(release, { version: '1.1.0', files: { 'index.js': 'v1.1.0\n' } })
     const { manifest } = buildManifest({ root: release, privateKey, base: './' })
-    const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
-    for (const file of manifest.files) routes[`/${file.path}`] = 'tampered body'
-    const updater = new MaintenanceUpdater({
-      pkgDir: pkg, dataDir: join(dir, 'data'), settings: () => ({}),
-      manifestPublicKey: publicKey, defaultSources: ['https://example.test/feed/manifest.json'],
-      fetchImpl: fakeFetch(routes), runningVersion: '1.0.0',
-    })
+    const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey, tampered: true })
     await assert.rejects(updater.apply(), /sha256 mismatch|staging failed/)
     assert.equal(JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8')).version, '1.0.0')
     assert.equal(await readFile(join(pkg, 'index.js'), 'utf8'), 'export const version = "1.0.0"\n')
@@ -324,13 +339,7 @@ test('a failed activation restores the previous files from the backup', async ()
     const release = join(dir, 'release')
     await makePackage(release, { version: '1.1.0', files: { 'index.js': 'new\n' } })
     const { manifest } = buildManifest({ root: release, privateKey, base: './' })
-    const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
-    for (const file of manifest.files) routes[`/${file.path}`] = await readFile(join(release, ...file.path.split('/')), 'utf8')
-    const updater = new MaintenanceUpdater({
-      pkgDir: pkg, dataDir: join(dir, 'data'), settings: () => ({}),
-      manifestPublicKey: publicKey, defaultSources: ['https://example.test/feed/manifest.json'],
-      fetchImpl: fakeFetch(routes), runningVersion: '1.0.0',
-    })
+    const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey })
     await assert.rejects(updater.apply({ activate: async () => ({ ok: false, error: 'boom', restored: false }) }), /boom|previous files restored/)
     assert.equal(await readFile(join(pkg, 'index.js'), 'utf8'), 'old\n')
     assert.equal(JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8')).version, '1.0.0')
@@ -392,13 +401,7 @@ test('rollback reports failure when activation returns the wrong version', async
     const release = join(dir, 'release')
     await makePackage(release, { version: '1.1.0', files: { 'src/a.mjs': 'new' } })
     const { manifest } = buildManifest({ root: release, privateKey, base: './' })
-    const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
-    for (const file of manifest.files) routes[`/${file.path}`] = await readFile(join(release, ...file.path.split('/')), 'utf8')
-    const updater = new MaintenanceUpdater({
-      pkgDir: pkg, dataDir: join(dir, 'data'), settings: () => ({}),
-      manifestPublicKey: publicKey, defaultSources: ['https://example.test/feed/manifest.json'],
-      fetchImpl: fakeFetch(routes), runningVersion: '1.0.0',
-    })
+    const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey })
     await updater.apply({ activate: async r => ({ ok: true, version: r.version }) })
     // Activation claims success but names the wrong version: not a real rollback.
     const rolled = await updater.rollback({ activate: async () => ({ ok: true, version: '9.9.9' }) })
@@ -436,13 +439,7 @@ test('license-excluded paths are preserved, not deleted, by an update', async ()
     const release = join(dir, 'release')
     await makePackage(release, { version: '1.1.0', files: { 'src/a.mjs': 'new' } })
     const { manifest } = buildManifest({ root: release, privateKey, base: './' })
-    const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
-    for (const file of manifest.files) routes[`/${file.path}`] = await readFile(join(release, ...file.path.split('/')), 'utf8')
-    const updater = new MaintenanceUpdater({
-      pkgDir: pkg, dataDir: join(dir, 'data'), settings: () => ({}),
-      manifestPublicKey: publicKey, defaultSources: ['https://example.test/feed/manifest.json'],
-      fetchImpl: fakeFetch(routes), runningVersion: '1.0.0',
-    })
+    const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey })
     await updater.apply({ activate: async r => ({ ok: true, version: r.version }) })
     assert.equal(await readFile(excludedTarget, 'utf8'), 'LICENSED-LOCAL')
     assert.equal(await readFile(fontPrefixFile, 'utf8'), 'FONT')
@@ -515,13 +512,7 @@ test('an update preserves unknown user files and prunes only previously-owned on
     const release = join(dir, 'release')
     await makePackage(release, { version: '1.1.0', files: { 'src/a.mjs': 'a2' } })
     const { manifest } = buildManifest({ root: release, privateKey, base: './' })
-    const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
-    for (const file of manifest.files) routes[`/${file.path}`] = await readFile(join(release, ...file.path.split('/')), 'utf8')
-    const updater = new MaintenanceUpdater({
-      pkgDir: pkg, dataDir: join(dir, 'data'), settings: () => ({}),
-      manifestPublicKey: publicKey, defaultSources: ['https://example.test/feed/manifest.json'],
-      fetchImpl: fakeFetch(routes), runningVersion: '1.0.0',
-    })
+    const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey })
     await updater.apply({ activate: async r => ({ ok: true, version: r.version }) })
     // The user file survives; the never-owned stale file also survives the first update.
     assert.equal(await readFile(join(pkg, 'user-notes.md'), 'utf8'), 'mine')
@@ -534,9 +525,7 @@ test('an update preserves unknown user files and prunes only previously-owned on
     const release2 = join(dir, 'release2')
     await makePackage(release2, { version: '1.2.0', files: { 'src/a.mjs': 'a3' } })
     const { manifest: manifest2 } = buildManifest({ root: release2, privateKey, base: './' })
-    const routes2 = { '/feed/manifest.json': JSON.stringify(manifest2) }
-    for (const file of manifest2.files) routes2[`/${file.path}`] = await readFile(join(release2, ...file.path.split('/')), 'utf8')
-    updater.deps.fetchImpl = fakeFetch(routes2)
+    updater.deps.fetchImpl = await releaseFetch(release2, manifest2)
     updater.deps.runningVersion = '1.1.0'
     await updater.apply({ activate: async r => ({ ok: true, version: r.version }) })
     assert.ok(!existsSync(join(pkg, 'src', 'gone.mjs')), 'previously-owned dropped file is pruned')
@@ -612,13 +601,7 @@ test('rollback({activate}) restores the backup and reports activation', async ()
     const release = join(dir, 'release')
     await makePackage(release, { version: '1.1.0', files: { 'index.js': 'new\n' } })
     const { manifest } = buildManifest({ root: release, privateKey, base: './' })
-    const routes = { '/feed/manifest.json': JSON.stringify(manifest) }
-    for (const file of manifest.files) routes[`/${file.path}`] = await readFile(join(release, ...file.path.split('/')), 'utf8')
-    const updater = new MaintenanceUpdater({
-      pkgDir: pkg, dataDir: join(dir, 'data'), settings: () => ({}),
-      manifestPublicKey: publicKey, defaultSources: ['https://example.test/feed/manifest.json'],
-      fetchImpl: fakeFetch(routes), runningVersion: '1.0.0',
-    })
+    const updater = await releaseUpdater({ dir, pkg, release, manifest, publicKey })
     await updater.apply({ activate: async r => ({ ok: true, version: r.version }) })
     assert.equal(await readFile(join(pkg, 'index.js'), 'utf8'), 'new\n')
     const rolled = await updater.rollback({ activate: async r => ({ ok: true, version: r.version }) })

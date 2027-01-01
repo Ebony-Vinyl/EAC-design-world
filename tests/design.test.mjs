@@ -1,25 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createEngine, designContextFor } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
-import { loadLibrary, resolveTemplate, libraryCatalogEntry } from '../src/catalog.mjs';
+import { loadLibrary, libraryCatalogEntry } from '../src/catalog.mjs';
 
 const libraryModule = resolve('src', 'open-design-library.mjs');
 
 async function setup(fn) {
   const directory = await mkdtemp(join(tmpdir(), 'eac-design-'));
   const engine = await createEngine({ dataDir: directory });
-  try { return await fn(engine, directory); }
+  try { return await fn(engine); }
   finally { await engine.close(); await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 async function withServer(fn) {
-  return setup(async (engine, dir) => {
+  return setup(async engine => {
     const app = await startServer({ engine, port: 0 });
-    try { return await fn(engine, app, dir); }
+    try { return await fn(engine, app); }
     finally { await app.close(); }
   });
 }
@@ -293,7 +293,7 @@ test('AI library search returns compact real ids and reads selected source', () 
 }));
 
 test('template_read rejects prompt-only items but serves renderable sources', async () => {
-  await setup(async (engine, dir) => {
+  await setup(async engine => {
     // A local template always has both entry and prompt, so template_read works.
     const local = await engine.handle('template_read', { templateId: 'motion-promo-film-v2', source: true });
     assert.match(local.content, /</);
@@ -302,7 +302,7 @@ test('template_read rejects prompt-only items but serves renderable sources', as
 });
 
 test('imported OpenDesign HTML/SVG is served sandboxed but legacy templates stay same-origin', async () => {
-  await withServer(async (engine, app, dir) => {
+  await withServer(async (engine, app) => {
     const vendorRoot = resolve('vendor');
     const odDir = join(vendorRoot, 'open-design');
     const created = !existsSync(odDir);

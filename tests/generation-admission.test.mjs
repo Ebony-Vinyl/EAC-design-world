@@ -303,9 +303,9 @@ test('destroying the actual HTTP submit response after durable admission preserv
   // startServer keeps its Server private. Capture its real response object at
   // construction, then destroy only the submitted response after the commit.
   await app.close();
-  let actualServer, destroySocket;
+  let destroySocket;
   http.createServer = (...args) => {
-    const server = originalCreateServer(...args); actualServer = server;
+    const server = originalCreateServer(...args);
     server.prependListener('request', (request, response) => { if (request.url === '/api/jobs' && request.method === 'POST') destroySocket = () => response.socket?.destroy(); });
     return server;
   };

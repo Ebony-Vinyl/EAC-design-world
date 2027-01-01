@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { browserLaunchOptions } from '../src/browser.mjs';
+import { capturePreview } from './fixtures/generation-media.mjs';
 
 // Component integration over real HTTP. These API fixtures never call a model/provider.
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -361,19 +362,7 @@ test('I2V requires one actual first frame, submits resolution only, preserves di
   const body = await f.state.postStarted.promise;
   assert.deepEqual(body.params, { prompt: 'Pan across this exact first frame', seconds: 10, resolution: '1080p', referenceImage: red });
   f.state.jobGate.resolve(); await waitIdle(f.video); await barrier(f); assert.equal(jobPosts(f).length, 1);
-  const media = await f.page.evaluate(async () => {
-    const canvas = document.createElement('canvas'); canvas.width = 400; canvas.height = 400;
-    const context = canvas.getContext('2d'); context.fillStyle = '#3060d0'; context.fillRect(0, 0, 400, 400);
-    const stream = canvas.captureStream(10), chunks = [], recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
-    recorder.ondataavailable = event => chunks.push(event.data);
-    const stopped = new Promise(resolve => { recorder.onstop = resolve; });
-    recorder.start();
-    let frame; const paint = () => { context.fillRect(0, 0, 400, 400); frame = requestAnimationFrame(paint); }; paint();
-    await new Promise(resolve => setTimeout(resolve, 350)); recorder.stop(); await stopped;
-    cancelAnimationFrame(frame); stream.getTracks().forEach(track => track.stop());
-    return [...new Uint8Array(await new Blob(chunks).arrayBuffer())];
-  });
-  const bytes = Buffer.from(media);
+  const { movie: bytes } = await capturePreview(f.page, { size: 400, fps: 10, durationMs: 350 });
   f.state.files.set('/fixtures/candidate.webm', { type: 'video/webm', bytes });
   f.state.videoJobs = [{ id: 'video-candidate', params: body.params, status: 'completed', result: { path: '/fixtures/candidate.webm', width: 400, height: 400, duration: 0.35 } }];
   await f.page.getByLabel('测试时间线草稿', { exact: true }).fill('unsaved timing 2.5 seconds');

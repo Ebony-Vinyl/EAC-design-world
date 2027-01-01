@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -205,6 +205,35 @@ test('Kokoro failures preserve project state, sanitize provider errors and never
   }
   assert.equal(f.requests.filter(row => row.method === 'POST').length, 9);
   f.done();
+});
+
+test('Kokoro publishes recovery flags with the first failed status before receipt refresh', { timeout: 15000 }, async t => {
+  const f = await fixture(t);
+  f.setFault('foreign-status');
+  const { store } = f.engine;
+  const commit = store.commitGenerationJob.bind(store);
+  const committed = Promise.withResolvers(), release = Promise.withResolvers();
+  t.mock.method(store, 'commitGenerationJob', async options => {
+    const job = await commit(options);
+    if (job.status === 'failed') {
+      committed.resolve(job.id);
+      await release.promise;
+    }
+    return job;
+  });
+  try {
+    const queued = await f.submit();
+    assert.equal(await committed.promise, queued.id);
+    const first = await f.engine.handle('job_status', { jobId: queued.id });
+    assert.equal(first.status, 'failed');
+    assert.equal(first.remote, undefined);
+    assert.equal(first.recovery?.canResume, false);
+    assert.equal(first.recovery?.canRetrySave, false);
+    assert.equal(f.requests.filter(row => row.method === 'POST').length, 1);
+    f.done();
+  } finally {
+    release.resolve();
+  }
 });
 
 test('Kokoro cancellation and close remove private staged downloads and cannot serve their directory', async t => {

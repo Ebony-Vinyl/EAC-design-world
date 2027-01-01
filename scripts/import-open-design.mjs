@@ -19,7 +19,7 @@
 
 import { existsSync, statSync, readdirSync, readFileSync, mkdirSync, cpSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { resolve, join, relative, isAbsolute } from 'node:path';
+import { resolve, join, relative } from 'node:path';
 import { ROOT } from '../src/paths.mjs';
 
 const TARGET = join(ROOT, 'vendor', 'open-design');
@@ -286,7 +286,6 @@ function itemFiles(relDir) {
   return walk(abs, { skip: [...COPY_EXCLUDE] }).map((rel) => posix(`${relDir}/${rel}`)).sort();
 }
 
-const KIND_BY_MODE = { prototype: 'website', deck: 'deck', video: 'motion', image: 'image', audio: 'document', 'design-system': 'website', utility: 'document', template: 'website' };
 function kindFromMode(mode, surface, tags = []) {
   const t = tags.map((x) => String(x).toLowerCase());
   if (surface === 'video' || surface === 'hyperframes' || mode === 'video') return 'motion';

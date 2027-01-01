@@ -9,7 +9,7 @@ import {
   Sparkles, Square, WandSparkles, Workflow, Wrench, X,
 } from 'lucide-react';
 import { api, downloadUrl, fileUrl, jobNames, outputPaths, resultWarnings, statusNames } from './api';
-import { kindLabel, localTemplates, resolveDesignSystems, resolveTemplates, sourceLabel } from './templates';
+import { localTemplates, resolveDesignSystems, resolveTemplates } from './templates';
 import DesignWorkspace, { DesignCanvas } from './DesignWorkspace';
 import TemplatePickerGallery from './TemplatePickerGallery';
 import { TemplateDetail } from './TemplatePreview';
@@ -17,6 +17,7 @@ import MaintenancePanel from './MaintenancePanel';
 import AudioTemplates from './AudioTemplates';
 import ProductionBoard from './ProductionBoard';
 import Dialog from './Dialog';
+import { Button, Empty } from './WorkspaceControls.jsx';
 import ThemeControl from './ThemeControl';
 import GenerationModels from './GenerationModels';
 import GenerationConnections from './GenerationConnections';
@@ -59,7 +60,6 @@ const maintenancePage = pickerQuery.get('view') === 'maintenance';
 const pickerMode = ['normal', 'edit', 'design'].includes(pickerQuery.get('mode')) ? pickerQuery.get('mode') : 'edit';
 const pickerKind = pickerQuery.get('kind') || 'website';
 const appSessionId = pickerQuery.get('sessionId') || '';
-const canvasMode = pickerQuery.get('mode') === 'edit' ? 'edit' : 'design';
 const pickerInitialPresentation = pickerQuery.get('layout') === 'inline' ? 'inline' : 'dialog';
 const pickerInitialTemplateId = pickerIdPattern.test(pickerQuery.get('selected') || '') ? pickerQuery.get('selected') : '';
 const designKinds = ['website', 'motion', 'deck', 'document', 'image'];
@@ -90,34 +90,23 @@ function parsePickerState(data) {
   return { templateId, designSystemId, presentation, mode, kind };
 }
 
-function IconButton({ icon: Icon, label, className = '', ...props }) {
-  return <button type="button" className={`icon-button ${className}`} title={label} aria-label={label} {...props}><Icon size={17} /></button>;
-}
-
-function Button({ icon: Icon, children, variant = 'secondary', className = '', busy, disabled, ...props }) {
-  return <button className={`button ${variant} ${className}`} disabled={busy || disabled} {...props}>
-    {busy ? <LoaderCircle size={15} className="spin" /> : Icon && <Icon size={15} />}
-    {children}
-  </button>;
+function IconButton({ icon: Icon, label, ...props }) {
+  return <button type="button" className="icon-button" title={label} aria-label={label} {...props}><Icon size={17} /></button>;
 }
 
 function Status({ status }) {
   return <span className={`status ${status}`}><span className="status-dot" />{statusNames[status] || status}</span>;
 }
 
-function Thumbnail({ template, className = '' }) {
+function Thumbnail({ template }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [template?.thumbnail]);
   return template?.thumbnail && !failed
-    ? <img className={`template-image ${className}`} src={template.thumbnail} alt={template.name} loading="lazy" onError={() => setFailed(true)} />
-    : <div className={`template-placeholder ${className}`}><Monitor size={30} strokeWidth={1.25} /><span>{template?.name || '选择视觉模板'}</span><small>产品界面动效</small></div>;
+    ? <img className="template-image" src={template.thumbnail} alt={template.name} loading="lazy" onError={() => setFailed(true)} />
+    : <div className="template-placeholder"><Monitor size={30} strokeWidth={1.25} /><span>{template?.name || '选择视觉模板'}</span><small>产品界面动效</small></div>;
 }
 
-function Empty({ icon: Icon = Layers3, title, description, action }) {
-  return <div className="empty"><Icon size={27} strokeWidth={1.4} /><strong>{title}</strong>{description && <p>{description}</p>}{action}</div>;
-}
-
-function TemplateGallery({ templates, selectedId, onSelect, compact = false, inline = false, onBrowseAll, designSystems = [], mode = 'edit', kind = 'website', selectedSystemId = '', onSelectSystem, onKindChange, onImportShots }) {
+function TemplateGallery({ templates, selectedId, onSelect, inline = false, onBrowseAll, designSystems = [], mode = 'edit', kind = 'website', selectedSystemId = '', onSelectSystem, onKindChange, onImportShots }) {
   const [detail, setDetail] = useState(null);
   return <>
     <TemplatePickerGallery templates={templates} selectedId={selectedId} onSelect={onSelect} inline={inline}
@@ -182,12 +171,12 @@ function PickerView({ templates, designSystems, selectedId, connected, onSelect,
   const count = design ? designSystems.length + templates.length : templates.length;
   return <main ref={shell} className={`picker-shell ${inline ? 'inline-picker inline-bounded' : ''} ${window.parent !== window && !inline ? 'embedded-picker' : ''}`} data-presentation={presentation}>
     <header className="picker-header"><Brand /><ThemeControl /><span className="picker-title">{design ? '设计库' : '选择视觉模板'}</span>{!inline && <span className="tag">{count} {design ? 'ITEMS' : 'STYLES'}</span>}</header>
-    <div className="picker-body" style={inline ? { display: 'flex', flex: '1 1 0%', minHeight: 0, overflow: 'hidden' } : undefined}><TemplateGallery templates={templates} selectedId={selectedId} onSelect={select} compact inline={inline} onBrowseAll={onBrowseAll} designSystems={designSystems} mode={mode} kind={kind} onKindChange={onKindChange} selectedSystemId={selectedSystemId} onSelectSystem={onSelectSystem} /></div>
+    <div className="picker-body" style={inline ? { display: 'flex', flex: '1 1 0%', minHeight: 0, overflow: 'hidden' } : undefined}><TemplateGallery templates={templates} selectedId={selectedId} onSelect={select} inline={inline} onBrowseAll={onBrowseAll} designSystems={designSystems} mode={mode} kind={kind} onKindChange={onKindChange} selectedSystemId={selectedSystemId} onSelectSystem={onSelectSystem} /></div>
     {!inline && <footer className="picker-footer"><span><span className={`availability ${connected ? 'available' : ''}`} />{connected ? '模板库已同步' : '本地模板目录'}</span><span role="status">{notice || 'DeepSeek Harness'}</span></footer>}
   </main>;
 }
 
-function ProjectForm({ form, setForm, templates, onSubmit, busy, onTemplateChange, existing = false }) {
+function ProjectForm({ form, setForm, templates, onSubmit, busy, onTemplateChange }) {
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
   const ratio = form.width === 1080 && form.height === 1920 ? 'portrait' : form.width === 1080 && form.height === 1080 ? 'square' : form.width === 1920 && form.height === 1080 ? 'landscape' : 'custom';
   const dimensions = { landscape: [1920, 1080], portrait: [1080, 1920], square: [1080, 1080] };
@@ -197,7 +186,7 @@ function ProjectForm({ form, setForm, templates, onSubmit, busy, onTemplateChang
     <label>视觉模板<select aria-label="视觉模板" value={form.templateId} onChange={event => { set('templateId', event.target.value); onTemplateChange?.(event.target.value); }}>{templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label>
     <fieldset><legend>画面比例</legend><div className="ratio-control">{[['landscape', Monitor, '16:9'], ['portrait', FileVideo, '9:16'], ['square', Square, '1:1']].map(([id, Icon, text]) => <button type="button" className={ratio === id ? 'selected' : ''} key={id} onClick={() => setForm(current => ({ ...current, width: dimensions[id][0], height: dimensions[id][1] }))}><Icon size={16} />{text}</button>)}</div></fieldset>
     <div className="form-row three"><label>宽度<input type="number" min={160} max={7680} step={2} required value={form.width} onChange={event => set('width', Number(event.target.value))} /></label><label>高度<input type="number" min={90} max={7680} step={2} required value={form.height} onChange={event => set('height', Number(event.target.value))} /></label><label>帧率<select aria-label="帧率" value={form.fps} onChange={event => set('fps', Number(event.target.value))}>{[24, 25, 30, 50, 60].map(fps => <option key={fps} value={fps}>{fps} fps</option>)}</select></label></div>
-    <Button variant="primary" icon={Plus} busy={busy} type="submit" className="full-width">{existing ? '以此简报新建项目' : '创建项目'}</Button>
+    <Button variant="primary" icon={Plus} busy={busy} type="submit" className="full-width">创建项目</Button>
   </form>;
 }
 
@@ -248,8 +237,8 @@ function TimelineCaptions({ project }) {
   </div>;
 }
 
-function JobList({ jobs, onCancel, busy, projects, minimal = false }) {
-  return jobs.length ? <div className={`job-list ${minimal ? 'minimal' : ''}`}>{jobs.map(job => <article className="job-row" key={job.id}>
+function JobList({ jobs, onCancel, busy, projects }) {
+  return jobs.length ? <div className="job-list">{jobs.map(job => <article className="job-row" key={job.id}>
     <div className={`job-symbol ${job.status}`}>{job.status === 'running' ? <LoaderCircle size={18} className="spin" /> : job.status === 'failed' ? <CircleAlert size={18} /> : job.status === 'completed' ? <CheckCheck size={18} /> : <Film size={18} />}</div>
     <div className="job-info"><strong>{jobNames[job.type] || job.type}</strong><span>{projects.find(project => project.id === job.projectId)?.title || job.projectId || job.id}</span>{job.error && <p className="inline-error">{typeof job.error === 'string' ? job.error : JSON.stringify(job.error)}</p>}
       {job.stage && <span className="job-stage">{job.stage}</span>}
@@ -813,7 +802,7 @@ function App() {
       </div>
       {view !== 'settings' && <footer className="page-footer"><span>EAC design world<span className="footer-divider">/</span>让创作有序发生</span><span><span className={`availability ${connected ? 'available' : ''}`} />{connected ? '工作空间已同步' : loading ? '正在连接' : '离线浏览'}</span></footer>}
     </main>
-    {dialog === 'project' && <Dialog title="新建制作项目" onClose={() => setDialog(null)}><div className="project-dialog-body"><ProjectForm form={form} setForm={setForm} templates={templates} onSubmit={createProject} busy={busy === 'project'} existing={false} onTemplateChange={setTemplateId} /></div></Dialog>}
+    {dialog === 'project' && <Dialog title="新建制作项目" onClose={() => setDialog(null)}><div className="project-dialog-body"><ProjectForm form={form} setForm={setForm} templates={templates} onSubmit={createProject} busy={busy === 'project'} onTemplateChange={setTemplateId} /></div></Dialog>}
     {previewTemplate && <TemplateDetail template={previewTemplate} selectedId={templateId} onClose={() => setPreviewTemplate(null)} onSelect={template => { selectTemplate(template); setPreviewTemplate(null); }} />}
     {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
   </div>;
@@ -828,6 +817,6 @@ function Toast({ toast, onClose }) {
 }
 
 createRoot(document.getElementById('root')).render(canvasPage
-  ? <DesignCanvas sessionId={appSessionId} mode={canvasMode} />
+  ? <DesignCanvas sessionId={appSessionId} />
   : designPage ? <div className="route-page"><DesignWorkspace sessionId={appSessionId} initialView={['motion', 'video'].includes(pickerQuery.get('panel')) ? pickerQuery.get('panel') : 'library'} embedded={embeddedInHost} /></div>
     : <App />);

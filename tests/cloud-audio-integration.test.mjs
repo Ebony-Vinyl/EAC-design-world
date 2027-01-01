@@ -644,7 +644,7 @@ test('audio cancellation after completed rename loses to the durable completed r
   f.engine.store.writeState = originalWriteState;
 });
 
-test('Store preserves a real rename if injected post-rename cleanup fails and still throws ordinary precommit rename errors', { timeout: 20000 }, async t => {
+test('Store preserves a real rename if injected post-rename cleanup fails and still throws ordinary precommit rename errors', { timeout: 20000 }, async () => {
   const directory = await mkdtemp(join(root, 'store-cleanup-')), store = new Store(directory);
   const nextState = { version: 1, projects: [], jobs: [], settings: { marker: 'published-before-cleanup' } };
   const originalRemove = fsPromises.rm; let injected = false, observedPublishedBytes = false;

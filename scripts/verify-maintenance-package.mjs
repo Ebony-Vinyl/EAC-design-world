@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { existsSync, createReadStream } from 'node:fs';
-import { mkdtemp, mkdir, readFile, writeFile, rm, cp, symlink, readdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, basename, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { ROOT } from '../src/paths.mjs';
 import { VERSION } from '../src/version.mjs';
 import { backupPackage, installStaged, restoreBackup, verifyInstalled } from '../src/maintenance-updater.mjs';
 

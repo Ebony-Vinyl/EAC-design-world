@@ -57,11 +57,11 @@ export function prepareImageGeneration(params = {}, settings, { internal = false
   return { prompt: params.prompt.trim(), count, ...(size !== undefined ? { size } : {}), base: provider.base, model: provider.model, credentialId,
     ...(references ? internal ? { references: references.map(reference => ({ ...reference })) } : { referenceImages: references } : {}) };
 }
-async function verifiedBytes(candidate, label = '候选图片') {
+async function verifiedBytes(candidate) {
   const info = await stat(candidate.path);
-  if (info.size !== candidate.bytes || info.size > maxImageBytes) throw new Error(`${label}已变化，请重新生成`);
+  if (info.size !== candidate.bytes || info.size > maxImageBytes) throw new Error('候选图片已变化，请重新生成');
   const bytes = await readFile(candidate.path);
-  if (createHash('sha256').update(bytes).digest('hex') !== candidate.sha256) throw new Error(`${label}已变化，请重新生成`);
+  if (createHash('sha256').update(bytes).digest('hex') !== candidate.sha256) throw new Error('候选图片已变化，请重新生成');
   return bytes;
 }
 async function decodeRaster(path, signal) {
