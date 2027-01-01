@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { createHash, randomUUID } from 'node:crypto';
 import { join, resolve, dirname, basename } from 'node:path';
 import { createGenerationRecovery } from '../src/generation-recovery.mjs';
 
-const fixtureRoot = process.env.EAC_RECOVERY_STORE_FIXTURES || 'C:/Users/Administrator/AppData/Local/Temp/opencode/eac-generation-recovery-store-fixtures-2026-12-12';
+const fixtureRoot = resolve(process.env.EAC_RECOVERY_STORE_FIXTURES || tmpdir());
 const projectId = '11111111-1111-4111-8111-111111111111';
 const bindingHash = 'a'.repeat(64);
 const initialTime = Date.UTC(2026, 11, 12);
@@ -438,7 +439,12 @@ test('R03 symbolic file links cannot expose or remove outside files', async t =>
   try { await fs.symlink(outside, output.path, 'file'); }
   catch (error) { if (error.code === 'EPERM') { t.skip('Actual symlink creation returned EPERM on this machine'); return; } throw error; }
   await assert.rejects(api(f).read({ job }), code('RECOVERY_UNSAFE_PATH'));
-  await f.store.removeOwned({ job, reason: 'completed' }); assert.deepEqual(await fs.readFile(outside), png);
+  await assert.rejects(f.store.removeOwned({ job, reason: 'completed' }), code('RECOVERY_CONFLICT'));
+  job.status = 'completed';
+  const summary = await f.store.removeOwned({ job, reason: 'completed' });
+  assert.ok(summary.errors.some(error => error.code === 'RECOVERY_UNSAFE_PATH'));
+  assert.ok((await fs.lstat(output.path)).isSymbolicLink());
+  assert.deepEqual(await fs.readFile(outside), png);
 });
 
 test('R03 job-directory junctions and root-directory junctions are rejected independently of file-symlink support', async t => {

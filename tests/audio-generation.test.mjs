@@ -20,7 +20,8 @@ let root, audio, measured;
 before(async () => {
   const scratch = process.env.EAC_AUDIO_TEST_ROOT || join(tmpdir(), 'eac-cloud-audio-fixtures');
   await fs.mkdir(scratch, { recursive: true });
-  root = await fs.mkdtemp(join(scratch, 'run-'));
+  // Match the physical output root recorded by engine.generationOutputDirectory.
+  root = await fs.realpath(await fs.mkdtemp(join(scratch, 'run-')));
   const path = join(root, 'tone.mp3');
   await runMediaProcess('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
     'sine=frequency=523:sample_rate=44100:duration=2', '-c:a', 'libmp3lame', '-b:a', '128k', path]);
@@ -408,6 +409,13 @@ test('discard only removes the recorded UUID-owned candidate and stages, leaving
     { id: f.id, projectId: randomUUID(), audioOutputDir: f.directory },
     { id: '../unsafe', projectId: f.projectId, audioOutputDir: f.directory }]) await discardAudioCandidate(job);
   assert.equal(await fs.readFile(join(f.directory, 'candidate.mp3'), 'utf8'), 'owned');
+  const alias = join(root, 'output-alias'), physical = join(root, 'physical-output');
+  const relative = join(f.projectId, f.id, 'audio-generation');
+  await fs.mkdir(join(physical, relative), { recursive: true });
+  await fs.writeFile(join(physical, relative, 'candidate.mp3'), 'aliased');
+  await fs.symlink(physical, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  await discardAudioCandidate({ id: f.id, projectId: f.projectId, audioOutputDir: join(alias, relative) });
+  assert.equal(await fs.readFile(join(physical, relative, 'candidate.mp3'), 'utf8'), 'aliased');
   await discardAudioCandidate({ id: f.id, projectId: f.projectId, audioOutputDir: f.directory, result: { path: join(outside, 'candidate.mp3') } });
   assert.deepEqual((await entries(f.directory)).sort(), ['.stage-LiNk00', '.stage-too-long', 'keep.txt']);
   assert.equal(await fs.readFile(join(outside, 'candidate.mp3'), 'utf8'), 'outside');

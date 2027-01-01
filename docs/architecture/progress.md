@@ -1779,3 +1779,24 @@ modules, 714 imports, 0 cycles, 0 violations. The original 477 exports and 32
 entry points remain; three internal exports support the shared helpers. No
 package entry points changed. The full ASR and DSH host cases require their
 local dependencies. No deployment or remote push was performed.
+
+### 2027-01-01 — Cross-platform release checks for 0.8.0
+
+The hosted Windows temp directory may use a short name; macOS may expose
+`/var` through `/private/var`. With Node 22 a directory alias reproduced four
+failures locally. Audio fixtures now use the physical root recorded by the
+engine, and cleanup explicitly leaves an aliased ancestor untouched. Import
+tests compare canonical paths and check the stock download's `assetPath`.
+Store tests compare the reported rename failure with a direct filesystem
+operation in the same directory. Recovery fixtures use the OS temporary
+directory; the symbolic-link case checks both the failed-job conflict and
+the completed-job cleanup guard. Production path and epoch checks stay intact.
+
+The queue test holds the provider before headers, checks that private cleanup
+starts before cancellation resolves, and releases its gate on test abort.
+The separate stream-abort test still exercises cancellation during a body.
+The hosted serial suite previously took up to 16 minutes before setup time;
+the job budget is now 45 minutes. Test discovery and concurrency are unchanged.
+On Windows with Node 22, the focused run passed 168 tests; the alias run
+passed 10. Both skipped file symlink creation due to EPERM. The hosted
+runners provide the remaining file-symlink and macOS checks.

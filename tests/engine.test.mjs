@@ -82,7 +82,8 @@ test('real queued production imports, composes, renders and validates a playable
   const project = await engine.handle('project_get', { projectId: p.id });
   assert.ok(project.lastOutput.revision);
   assert.equal(project.assets.length, 2);
-  assert.equal(project.assets.filter(asset => asset.kind === 'video' && asset.path === path).length, 1);
+  const importedPath = await realpath(path);
+  assert.equal(project.assets.filter(asset => asset.kind === 'video' && asset.path === importedPath).length, 1);
   assert.equal(project.assets.filter(asset => asset.kind === 'audio' && asset.path === project.musicPath).length, 1);
   assert.ok((await readFile(project.musicPath)).length > 1000, 'composed audio remains an actual reusable asset');
 }));

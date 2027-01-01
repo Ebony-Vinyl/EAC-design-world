@@ -679,13 +679,16 @@ for (const outcome of ['completed', 'failed', 'cancelled']) {
   });
 }
 test('queued cancellation keeps its capacity and blocks pumping until the private group is removed', { timeout: 30000 }, async t => {
-  const started = Promise.withResolvers();
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
   const f = await fixture(t, ({ response }) => {
-    response.writeHead(200, { 'content-type': 'application/json' }); response.write('{"data":['); started.resolve();
+    // Hold the provider before headers. The stream-abort case is tested separately.
+    t.signal.addEventListener('abort', () => { release.resolve(); response.destroy(); }, { once: true });
+    started.resolve();
   });
   const running = await submit(f); await started.promise;
   const queued = await submit(f, { referenceImage: f.composition.layers[0].src });
-  const cleanupStarted = Promise.withResolvers(), release = Promise.withResolvers();
+  assert.equal(queued.status, 'queued');
+  const cleanupStarted = Promise.withResolvers();
   const target = join(f.engine.store.root, 'image-inputs', queued.id);
   const removeDirectory = fileSystem.rmdir.bind(fileSystem);
   const held = t.mock.method(fileSystem, 'rmdir', async (...args) => {
@@ -696,7 +699,8 @@ test('queued cancellation keeps its capacity and blocks pumping until the privat
   let cancelled;
   try {
     cancelled = f.engine.handle('job_cancel', { jobId: queued.id });
-    await cleanupStarted.promise;
+    const first = await Promise.race([cleanupStarted.promise.then(() => 'cleanup'), cancelled.then(() => 'cancelled')]);
+    assert.equal(first, 'cleanup', 'queued cancellation must wait for its private group to be removed');
     assert.equal((await f.engine.handle('job_status', { jobId: queued.id })).status, 'queued');
     assert.equal(JSON.parse(await readFile(f.engine.store.file, 'utf8')).jobs.find(job => job.id === queued.id).status, 'queued');
     await f.engine.handle('job_cancel', { jobId: running.id });

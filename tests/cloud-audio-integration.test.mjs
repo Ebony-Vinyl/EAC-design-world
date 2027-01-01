@@ -525,7 +525,9 @@ test('B17 real stock HTTP download retains new media and attribution while a new
   const selected = await manualMusic(f, ''); release.resolve();
   const completed = await until(f.engine, job.id); assert.equal(completed.status, 'completed', completed.error);
   assert.deepEqual(await readFile(completed.result.path), audio); assert.equal(requests.length, 1);
-  const after = await f.current(), asset = after.assets.find(asset => asset.path === completed.result.path);
+  // Downloads expose the requested output path and the imported asset's canonical path.
+  assert.equal(completed.result.assetPath, await realpath(completed.result.path));
+  const after = await f.current(), asset = after.assets.find(asset => asset.path === completed.result.assetPath);
   assert.ok(asset); assert.equal(asset.source.author, 'Fixture artist'); assert.match(asset.source.license, /creativecommons/);
   assert.equal(after.musicPath, selected.musicPath); assert.equal(after.musicStart, selected.musicStart);
   assert.equal(after.musicSelectionRevision, selected.musicSelectionRevision); assert.deepEqual(after.credits, selected.credits);
@@ -670,8 +672,18 @@ test('Store preserves a real rename if injected post-rename cleanup fails and st
   assert.ok(!summary.includes('.tmp')); assert.ok(!summary.includes('EIO path'));
   const backup = join(directory, 'retained-valid-state.json');
   await rename(store.file, backup); await mkdir(store.file);
+  // Compare with the actual file-over-directory failure on this filesystem.
+  const probe = join(directory, 'rename-probe');
+  await writeFile(probe, 'probe');
+  let renameCode;
+  await assert.rejects(rename(probe, store.file), error => {
+    assert.equal(error.syscall, 'rename');
+    assert.ok(['EPERM', 'EACCES', 'EISDIR', 'ENOTDIR'].includes(error.code));
+    renameCode = error.code;
+    return true;
+  });
   await assert.rejects(store.writeState({ ...nextState, settings: { marker: 'must-not-publish' } }), error => {
-    assert.equal(error.syscall, 'rename'); assert.ok(['EPERM', 'EACCES'].includes(error.code));
+    assert.equal(error.syscall, 'rename'); assert.equal(error.code, renameCode);
     assert.ok(String(error.path).startsWith(store.file + '.')); assert.equal(error.dest, store.file); return true;
   }, 'ordinary precommit rename failure remains the original filesystem error');
   assert.deepEqual(JSON.parse(await readFile(backup, 'utf8')), nextState);
