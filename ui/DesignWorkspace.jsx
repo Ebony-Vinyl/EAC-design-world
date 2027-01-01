@@ -258,7 +258,12 @@ function SourceMotionExport({ projectId, artifact, revision }) {
   const [height, setHeight] = useState(720);
   const [duration, setDuration] = useState('');
   const [fps, setFps] = useState(30);
-  const [confirmed, setConfirmed] = useState(false);
+  // A confirmation belongs to one revision and one set of output settings.
+  // Invalidate it in the render that changes them, before another submit can run.
+  const spec = useMemo(() => ({ projectId, artifactId: artifact.id, revision, width, height, duration, fps }),
+    [projectId, artifact.id, revision, width, height, duration, fps]);
+  const [confirmation, setConfirmation] = useState(null);
+  const confirmed = confirmation === spec;
   const [job, setJob] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -270,7 +275,6 @@ function SourceMotionExport({ projectId, artifact, revision }) {
     && Number.isInteger(fps) && fps >= 1 && fps <= 60
     && (duration === '' || Number.isFinite(Number(duration)) && Number(duration) > 0 && Number(duration) <= 600);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useEffect(() => { setConfirmed(false); }, [revision, width, height, duration, fps]);
   useEffect(() => {
     if (!activeJob || pollError) return;
     let active = true;
@@ -289,7 +293,7 @@ function SourceMotionExport({ projectId, artifact, revision }) {
       const result = await api('/jobs', { method: 'POST', body: { projectId, type: 'render-template', params: {
         artifactId: artifact.id, revision, width, height, fps, ...(duration !== '' ? { duration: Number(duration) } : {}),
       } } });
-      if (mounted.current) { setJob(result); setConfirmed(false); }
+      if (mounted.current) { setJob(result); setConfirmation(null); }
     } catch (failure) { if (mounted.current) setError(failure.message); }
     finally { submitLock.current = false; if (mounted.current) setSubmitting(false); }
   };
@@ -309,7 +313,7 @@ function SourceMotionExport({ projectId, artifact, revision }) {
           <label>视频高度<input type="number" min={16} max={4096} step={1} required value={height} onChange={event => setHeight(event.target.value === '' ? '' : event.target.valueAsNumber)} /></label>
           <label>时长（秒，可选）<input type="number" min={0.01} max={600} step={0.01} value={duration} placeholder="使用作品时长" onChange={event => setDuration(event.target.value)} /></label>
           <label>帧率<input type="number" min={1} max={60} step={1} required value={fps} onChange={event => setFps(event.target.value === '' ? '' : event.target.valueAsNumber)} /></label>
-        </div><label className="dw-source-export-confirm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />确认使用已保存修订 v{revision} 与以上输出规格</label></fieldset>
+        </div><label className="dw-source-export-confirm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmation(event.target.checked ? spec : null)} />确认使用已保存修订 v{revision} 与以上输出规格</label></fieldset>
         <Button type="submit" icon={Film} variant="primary" busy={submitting} disabled={Boolean(activeJob) || !confirmed || !valid}>导出已保存版本 MP4</Button>
       </form>
     </details>

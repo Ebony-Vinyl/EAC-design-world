@@ -405,6 +405,14 @@ test('source motion exports only confirmed saved revisions, keeps dirty drafts a
   await panel.getByRole('spinbutton', { name: '时长（秒，可选）', exact: true }).fill('0.3');
   await panel.getByRole('spinbutton', { name: '帧率', exact: true }).fill('10');
   assert.equal(await panel.getByRole('checkbox').isChecked(), false, 'changing output settings requires confirmation again');
+  assert.equal(await button(panel, '导出已保存版本 MP4').isDisabled(), true);
+  await panel.getByRole('checkbox').check();
+  const frameRate = panel.getByRole('spinbutton', { name: '帧率', exact: true });
+  await frameRate.fill('12');
+  await frameRate.fill('10');
+  assert.equal(await panel.getByRole('checkbox').isChecked(), false, 'restoring earlier settings cannot reuse a stale confirmation');
+  await panel.locator('form').evaluate(element => element.requestSubmit());
+  assert.equal(calls.filter(call => call.path === '/api/jobs' && call.method === 'POST').length, 0);
   await panel.getByRole('checkbox').check();
   const hold = fixture.hold();
   await page.route('**/api/jobs', async route => { await hold.promise; await route.continue(); });

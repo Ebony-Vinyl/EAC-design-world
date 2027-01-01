@@ -260,6 +260,12 @@ test('timeline dragging changes layers and leaves adjustable gaps without changi
     const track = page.getByRole('spinbutton', { name: '片段 2 轨道序号', exact: true });
     const sourceIn = page.getByRole('spinbutton', { name: '片段 2 素材入点 / 秒', exact: true });
     const duration = page.getByRole('spinbutton', { name: '片段 2 保留时长 / 秒', exact: true });
+    const waitForEdit = async (field, expected) => {
+      const label = await field.getAttribute('aria-label');
+      await page.waitForFunction(({ label, expected }) =>
+        document.querySelector(`input[aria-label="${label}"]`)?.valueAsNumber === expected,
+      { label, expected }, { timeout: 5000 });
+    };
     const block = () => page.locator('.timeline-block').filter({ has: page.getByRole('separator', { name: '裁剪片段 2 开头', exact: true }) });
     await block().waitFor();
     const upperRow = page.locator('.timeline-track').filter({ hasText: '图层 2' });
@@ -271,6 +277,7 @@ test('timeline dragging changes layers and leaves adjustable gaps without changi
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, dropRow.y + dropRow.height / 2, { steps: 8 });
     await page.mouse.up();
+    await waitForEdit(track, 1);
     assert.equal(Number(await track.inputValue()), 1, 'dragging up creates a separate upper video layer');
     assert.equal(Number(await start.inputValue()), 1.5, 'a vertical move preserves the timeline position');
     await start.fill('0');
@@ -292,8 +299,10 @@ test('timeline dragging changes layers and leaves adjustable gaps without changi
     assert.equal(Number(await track.inputValue()), 0);
     assert.equal(Number(await start.inputValue()), 1.5, 'moving to an occupied track respects its neighbour');
     await page.getByRole('button', { name: '撤销剪辑', exact: true }).click();
+    await waitForEdit(track, 1);
     assert.equal(Number(await track.inputValue()), 1);
     await page.getByRole('button', { name: '重做剪辑', exact: true }).click();
+    await waitForEdit(track, 0);
     assert.equal(Number(await track.inputValue()), 0);
     await page.locator('.timeline-surface').scrollIntoViewIfNeeded();
     box = await block().boundingBox();
@@ -308,8 +317,10 @@ test('timeline dragging changes layers and leaves adjustable gaps without changi
     assert.equal(Number(await sourceIn.inputValue()), 1.5);
     assert.equal(Number(await duration.inputValue()), 1.5);
     await page.getByRole('button', { name: '撤销剪辑', exact: true }).click();
+    await waitForEdit(start, before);
     assert.equal(Number(await start.inputValue()), before, 'one undo restores the whole multi-step gesture');
     await page.getByRole('button', { name: '重做剪辑', exact: true }).click();
+    await waitForEdit(start, spaced);
     assert.equal(Number(await start.inputValue()), spaced);
     await page.getByRole('button', { name: '保存编排', exact: true }).click();
     await page.waitForFunction(revision => [...document.querySelectorAll('[role=status]')].some(node => node.textContent === `已保存 · 修订 ${revision}`), seeded.revision + 1);

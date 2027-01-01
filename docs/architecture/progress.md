@@ -1800,3 +1800,13 @@ the job budget is now 45 minutes. Test discovery and concurrency are unchanged.
 On Windows with Node 22, the focused run passed 168 tests; the alias run
 passed 10. Both skipped file symlink creation due to EPERM. The hosted
 runners provide the remaining file-symlink and macOS checks.
+
+The hosted fix branch passed both platforms, including the file symlink check.
+Two follow-up macOS runs exposed timing races in source export confirmation,
+timeline redo and watcher events. The export panel now binds confirmation to
+the current revision and output settings in the same render. Changing a field
+and restoring its previous value still requires a new confirmation. Browser
+tests check submission without renewed consent and wait for undo/redo field
+values. The watcher test uses the production debounce interval and counts
+callbacks across quiet periods. Five local repetitions of these three cases
+passed. The focused suite passed 45 with five real-host checks skipped.

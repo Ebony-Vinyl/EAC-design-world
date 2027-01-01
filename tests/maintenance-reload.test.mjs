@@ -326,19 +326,22 @@ test('real kernel: replacement start failure restores the previous version', { s
   assert.equal(ctx.registry.size, 3, 'registry holds the loader, the fixture runtime and one re-registration');
 });
 
-test('watchPackage fires on source edits but ignores state, output, deps and vendor trees', async (t) => {
+test('watchPackage fires on source edits but ignores state, output, deps and vendor trees', { timeout: 15000 }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'eac-watch-'));
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   for (const sub of ['src', 'node_modules/dep', '.eac', 'artifacts', 'runtime', 'release', 'vendor', '.git']) {
     await mkdir(join(dir, sub), { recursive: true });
   }
-  let fired = 0;
-  const stop = watchPackage(dir, { debounceMs: 25, logger: silentLogger, onChange: () => { fired++; } });
+  // macOS can deliver separate create/write events. Exercise the production
+  // debounce window and observe the callback instead of guessing its arrival.
+  let fired = 0, next = Promise.withResolvers();
+  const stop = watchPackage(dir, { logger: silentLogger, onChange: () => { fired++; next.resolve(); } });
   t.after(() => stop());
   await wait(250); // let the recursive watcher become ready
 
   await writeFile(join(dir, 'src', 'engine.mjs'), 'export const x = 1;\n'); // real source change
-  await wait(150);
+  await next.promise;
+  await wait(800);
   assert.equal(fired, 1, 'a source edit triggers exactly one reload');
 
   for (const ignored of [
@@ -348,18 +351,20 @@ test('watchPackage fires on source edits but ignores state, output, deps and ven
     await writeFile(join(dir, ignored[0], ignored[1]), '{}\n');
   }
   await writeFile(join(dir, 'README.md'), 'docs\n'); // unsupported extension
-  await wait(200);
+  await wait(800);
   assert.equal(fired, 1, 'state, output, dependency, vendor and doc changes must not reload');
 
   // A change that must not loop: writing to .eac repeatedly stays quiet.
   await writeFile(join(dir, '.eac', 'state.json'), '{"n":1}\n');
   await wait(120);
   await writeFile(join(dir, '.eac', 'state.json'), '{"n":2}\n');
-  await wait(150);
+  await wait(800);
   assert.equal(fired, 1, 'no reload loop from repeated user-state writes');
 
+  next = Promise.withResolvers();
   await writeFile(join(dir, 'src', 'server.mjs'), 'export const y = 2;\n');
-  await wait(150);
+  await next.promise;
+  await wait(800);
   assert.equal(fired, 2, 'a later real source edit still fires');
   stop();
 });
